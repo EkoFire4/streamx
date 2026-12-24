@@ -1,0 +1,35 @@
+name: Live beta checks
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/live-check.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public endpoints
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const base='https://streamx-addon.ekoile123.workers.dev';
+          async function check(path){
+            const start=Date.now();
+            const r=await fetch(base+path,{signal:AbortSignal.timeout(15000)});
+            console.log(path,r.status,Date.now()-start+'ms');
+            assert.equal(r.status,200);
+            return r.json();
+          }
+          await check('/health');
+          const manifest=await check('/manifest.json');
+          assert.ok(manifest.resources.includes('stream'));
+          assert.deepEqual(manifest.catalogs,[]);
+          const result=await check('/stream/movie/tt1254207.json');
+          assert.ok(result.streams.some(s=>typeof s.url==='string'&&s.url.startsWith('https://')));
+          const unknown=await check('/stream/movie/tt999999999999.json');
+          assert.ok(Array.isArray(unknown.streams));
+          console.log('Live endpoint checks passed');
+          JS
