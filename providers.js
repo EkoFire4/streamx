@@ -20,7 +20,7 @@ export async function resolveAsset(asset,providers){
  return null;
 }
 // Native Real-Debrid adapter for explicitly authorised HTTPS hoster links.
-export function realDebrid(token,fetcher=fetch){return {name:'Real-Debrid',async resolve(asset){const input=new URL(asset);if(input.protocol!=='https:'||input.username||input.password)throw Error('Invalid asset');const r=await fetcher('https://api.real-debrid.com/rest/1.0/unrestrict/link',{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({link:input.href}),redirect:'error',signal:AbortSignal.timeout(2500)});if(!r.ok)throw Error('Provider unavailable');const data=await boundedJson(r,65536);const u=httpsUrl(data.download);if(u.protocol!=='https:'||u.username||u.password)throw Error('Invalid playback URL');return u.href;}}}
+export function realDebrid(token,fetcher=fetch){return {name:'Real-Debrid',async resolve(asset){const input=new URL(asset);if(input.protocol!=='https:'||input.username||input.password)throw Error('Invalid asset');const r=await fetcher('https://api.real-debrid.com/rest/1.0/unrestrict/link',{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({link:input.href}),redirect:'error',signal:AbortSignal.timeout(2500)});if(!r.ok)throw Error('Provider unavailable');const data=await boundedJson(r,65536);const u=httpsUrl(data.download);if(u.protocol!=='https:'||u.username||u.password)throw Error('Invalid playback URL');if(u.href.includes(token)||decodeURIComponent(u.href).includes(token))throw Error('Unsafe playback link');return u.href;}}}
 
 export async function resolveLibraryTorrent(token,hash,fileIdx,fetcher=fetch,expected=null){
  if(typeof hash!=='string'||!/^[a-f0-9]{40}$/i.test(hash)||!Number.isSafeInteger(fileIdx)||fileIdx<0)return null;
@@ -47,7 +47,7 @@ export function allDebrid(token,fetcher=fetch){
  if(!r.ok)throw Error('Provider unavailable');
  const data=await boundedJson(r,65536);
  if(data?.status!=='success'||data.data?.delayed||typeof data.data?.link!=='string')throw Error('Link unavailable');
- return httpsUrl(data.data.link).href;
+ const link=httpsUrl(data.data.link);if(link.href.includes(token)||decodeURIComponent(link.href).includes(token))throw Error('Unsafe playback link');return link.href;
  }};
 }
 
