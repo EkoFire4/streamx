@@ -9,5 +9,5 @@ test('indexer returns only explicitly matched file references',async()=>{
 });
 test('indexers disabled by default and bounded when enabled',()=>{
  assert.equal(indexerAdapters({...env,ENABLE_TORRENTS:'false'}).length,0);
- assert.equal(indexerAdapters({...env,AUTHORISED_INDEXERS:JSON.stringify(Array(12).fill({url:'https://example.test/api'}))}).length,8);
+ assert.equal(indexerAdapters({...env,AUTHORISED_INDEXERS:JSON.stringify(Array.from({length:12},(_,i)=>({url:'https://example.test/api/'+i})))}).length,8);
 });
