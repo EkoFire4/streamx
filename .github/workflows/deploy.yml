@@ -1,6 +1,11 @@
 name: Deploy beta
 on:
   workflow_dispatch:
+    inputs:
+      enable_debrid:
+        description: Enable personal Debrid configurations (requires KV and vault secret)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -20,7 +25,16 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          USER_VAULT_ID: ${{ vars.USER_VAULT_ID }}
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+          ENABLE_DEBRID: ${{ inputs.enable_debrid }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
-          npx --yes wrangler@4 deploy --var ENABLE_CREDENTIALS:false --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:true --var ENABLE_ARCHIVE:true
+          if [ "$ENABLE_DEBRID" = true ]; then
+            [[ "$USER_VAULT_ID" =~ ^[a-f0-9]{32}$ ]]
+            [[ "$VAULT_KEY" =~ ^[a-f0-9]{64}$ ]]
+            printf '\n[[kv_namespaces]]\nbinding = "USER_VAULT"\nid = "%s"\n' "$USER_VAULT_ID" >> wrangler.toml
+            printf '%s' "$VAULT_KEY" | npx --yes wrangler@4 secret put VAULT_KEY
+          fi
+          npx --yes wrangler@4 deploy --var ENABLE_CREDENTIALS:"$ENABLE_DEBRID" --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:true --var ENABLE_ARCHIVE:true
