@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {configuredProviders,resolveAsset} from '../providers.js';import {rank} from '../discovery.js';
+test('no credentials no provider',()=>assert.equal(configuredProviders({}).length,0));
+test('authenticated HTTPS resolver',async()=>{const p=configuredProviders({RESOLVER_PRIMARY_URL:'https://example.test/resolve',RESOLVER_PRIMARY_TOKEN:'secret'},async(u,opts)=>{assert.equal(opts.headers.authorization,'Bearer secret');assert.equal(opts.redirect,'error');assert.deepEqual(JSON.parse(opts.body),{assetId:'demo'});return Response.json({url:'https://example.test/movie.mp4'})});assert.equal((await resolveAsset('demo',p)).url,'https://example.test/movie.mp4')});
+test('failover',async()=>assert.equal((await resolveAsset('demo',[{resolve:async()=>{throw Error('offline')}},{name:'secondary',resolve:async()=> 'https://example.test/movie'}])).provider,'secondary'));
+test('all providers unavailable',async()=>assert.equal(await resolveAsset('demo',[]),null));
+test('reject insecure playback',async()=>{const p=configuredProviders({RESOLVER_PRIMARY_URL:'https://example.test',RESOLVER_PRIMARY_TOKEN:'secret'},async()=>Response.json({url:'http://example.test/movie'}));assert.equal(await resolveAsset('demo',p),null)});
+test('cinema favours HDR',()=>assert.equal(rank([{url:'a',quality:2160},{url:'b',quality:2160,hdr:true}],'cinema')[0].url,'b'));
