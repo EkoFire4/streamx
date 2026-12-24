@@ -11,7 +11,7 @@ test('beta manifest to catalog to metadata to stream',async()=>{
  assert.deepEqual(manifest.idPrefixes,['tt']);
  const c={type:'movie',id:'streamx-open'};
  const {metas}=await (await call(`/cfg-balanced-10-any/catalog/${c.type}/${c.id}.json`)).json();
- const id=metas[0].id;
+ const id=metas.find(m=>m.id==='streamx:tears-of-steel').id;
  const {meta}=await (await call(`/cfg-balanced-10-any/meta/movie/${id}.json`)).json();
  assert.equal(meta.id,id);
  const {streams}=await (await call(`/cfg-balanced-10-any/stream/movie/${id}.json`)).json();
