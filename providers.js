@@ -86,3 +86,21 @@ export function debridLink(token,fetcher=fetch){
  return link.href;
  }};
 }
+
+export function easyDebrid(token,fetcher=fetch){
+ return {name:'EasyDebrid',async resolve(asset){
+ if(typeof asset!=='string'||!/^magnet:\?xt=urn:btih:[a-f0-9]{40}$/i.test(asset))throw Error('Invalid asset');
+ const signal=AbortSignal.timeout(2500);
+ const post=async(path,body)=>{
+ const r=await fetcher('https://easydebrid.com/api/v1/link/'+path,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body),redirect:'error',signal});
+ if(!r.ok)throw Error('Provider unavailable');return boundedJson(r,65536);
+ };
+ const state=await post('lookup',{urls:[asset]});if(state?.cached?.length!==1||state.cached[0]!==true)throw Error('Not cached');
+ const data=await post('generate',{url:asset});
+ if(!Array.isArray(data?.files)||data.files.length>1000)throw Error('Invalid files');
+ const videos=data.files.filter(f=>typeof f?.filename==='string'&&/\.(mp4|mkv|webm|mov|avi|m4v)$/i.test(f.filename));
+ if(videos.length!==1)throw Error('Ambiguous video');
+ const link=httpsUrl(videos[0].url);if(link.href.includes(token)||decodeURIComponent(link.href).includes(token))throw Error('Unsafe playback link');
+ return link.href;
+ }};
+}
