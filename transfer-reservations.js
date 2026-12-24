@@ -2,10 +2,12 @@
 export class TransferReservations {
  constructor(state){this.storage=state.storage}
  async fetch(request){
- if(request.method!=='POST'||new URL(request.url).pathname!=='/claim')return new Response(null,{status:405});
+ const path=new URL(request.url).pathname;
+ if(request.method==='GET'&&path==='/status')return Response.json({claimed:!!(await this.storage.get('claimed')),createdAt:(await this.storage.get('createdAt'))??null});
+ if(request.method!=='POST'||path!=='/claim')return new Response(null,{status:405});
  const claimed=await this.storage.transaction(async txn=>{
  if(await txn.get('claimed'))return false;
- await txn.put('claimed',true);return true;
+ await txn.put('claimed',true);await txn.put('createdAt',Date.now());return true;
  });
  return Response.json({claimed});
  }
