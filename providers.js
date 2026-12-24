@@ -34,3 +34,14 @@ export async function resolveLibraryTorrent(token,hash,fileIdx,fetcher=fetch){
  if(info.files.length!==1||fileIdx!==0||info.files[0].selected!==1||info.links.length!==1)return null;
  return realDebrid(token,fetcher).resolve(info.links[0]);
 }
+
+export function allDebrid(token,fetcher=fetch){
+ return {name:'AllDebrid',async resolve(asset){
+ const input=httpsUrl(asset);
+ const r=await fetcher('https://api.alldebrid.com/v4/link/unlock',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({link:input.href}),redirect:'error',signal:AbortSignal.timeout(2500)});
+ if(!r.ok)throw Error('Provider unavailable');
+ const data=await boundedJson(r,65536);
+ if(data?.status!=='success'||data.data?.delayed||typeof data.data?.link!=='string')throw Error('Link unavailable');
+ return httpsUrl(data.data.link).href;
+ }};
+}
