@@ -158,3 +158,20 @@ export async function resolveTorBoxLibrary(token,hash,expected,fetcher=fetch){
  if(!Number.isSafeInteger(f?.id)||f.id<0||!matchProviderFile([{index:0,path:f.name,sizeBytes:f.size}],expected))return null;
  return torBox(token,fetcher).resolve('torbox:torrent:'+item.id+':'+f.id);
 }
+
+ // Read-only lookup of an already completed authorised web download.
+export async function resolveTorBoxWebLibrary(token,source,expected,fetcher=fetch){
+ const target=httpsUrl(source).href;
+ if(typeof expected?.filename!=='string'||!Number.isSafeInteger(expected.sizeBytes)||expected.sizeBytes<=0)return null;
+ const r=await fetcher('https://api.torbox.app/v1/api/webdl/mylist?bypass_cache=false&limit=100',{headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(2500)});
+ if(!r.ok)return null;
+ const data=await boundedJson(r);
+ if(data?.success!==true||!Array.isArray(data.data)||data.data.length>100)return null;
+ const hits=data.data.filter(x=>x?.download_finished===true&&x.url===target);
+ if(hits.length!==1)return null;
+ const item=hits[0];
+ if(!Number.isSafeInteger(item.id)||item.id<0||!Array.isArray(item.files)||item.files.length!==1)return null;
+ const f=item.files[0];
+ if(!Number.isSafeInteger(f?.id)||f.id<0||f.name!==expected.filename||f.size!==expected.sizeBytes)return null;
+ return torBox(token,fetcher).resolve('torbox:web:'+item.id+':'+f.id);
+}
