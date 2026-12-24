@@ -14,6 +14,12 @@ jobs:
       - run: |
           node --input-type=module <<'JS'
           const urls=[
+            'https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_720p_h264.mp4',
+            'https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_480p_h264.mp4',
+            'https://download.blender.org/durian/movies/Sintel.2010.720p.mp4',
+            'https://download.blender.org/durian/movies/sintel-1280-surround.mp4',
+            'https://download.blender.org/demo/movies/BBB/bbb_sunflower_1080p_30fps_normal.mp4',
+            'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mp4',
             'https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4',
             'https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_480p_h264.mov',
             'https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_720p_h264.mov',
