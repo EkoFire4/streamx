@@ -60,3 +60,16 @@ export function torBox(token,fetcher=fetch){
  return link.href;
  }};
 }
+
+export function premiumize(token,fetcher=fetch){
+ return {name:'Premiumize',async resolve(asset){
+ const input=httpsUrl(asset);
+ const r=await fetcher('https://www.premiumize.me/api/transfer/directdl',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({src:input.href}),redirect:'error',signal:AbortSignal.timeout(2500)});
+ if(!r.ok)throw Error('Provider unavailable');
+ const data=await boundedJson(r,65536);
+ if(data?.status!=='success'||!Array.isArray(data.content)||data.content.length!==1)throw Error('Ambiguous or unavailable file');
+ const file=data.content[0];if(typeof file?.path!=='string'||!/\.(mp4|mkv|webm|mov|avi|m4v)$/i.test(file.path))throw Error('Invalid video');
+ const link=httpsUrl(file.link);if(link.href.includes(token)||decodeURIComponent(link.href).includes(token))throw Error('Unsafe playback link');
+ return link.href;
+ }};
+}
