@@ -10,6 +10,10 @@ on:
         description: Generate a new private vault key (invalidates existing private links)
         type: boolean
         default: false
+      enable_debrid_open_test:
+        description: Enable experimental Debrid resolution of the licensed Blender test film
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -32,6 +36,7 @@ jobs:
           USER_VAULT_ID: ${{ vars.USER_VAULT_ID }}
           ROTATE_VAULT_KEY: ${{ inputs.rotate_vault_key }}
           ENABLE_DEBRID: ${{ inputs.enable_debrid }}
+          ENABLE_DEBRID_OPEN_TEST: ${{ inputs.enable_debrid_open_test }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
@@ -44,4 +49,4 @@ jobs:
               npx --yes wrangler@4 secret list | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{if(!JSON.parse(s).some(x=>x.name==="VAULT_KEY"))process.exit(1)})'
             fi
           fi
-          npx --yes wrangler@4 deploy --keep-vars --var ENABLE_CREDENTIALS:"$ENABLE_DEBRID" --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:true --var ENABLE_ARCHIVE:true
+          npx --yes wrangler@4 deploy --keep-vars --var ENABLE_CREDENTIALS:"$ENABLE_DEBRID" --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:true --var ENABLE_ARCHIVE:true --var ENABLE_DEBRID_OPEN_TEST:"$ENABLE_DEBRID_OPEN_TEST"
