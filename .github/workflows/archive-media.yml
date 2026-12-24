@@ -1,0 +1,30 @@
+name: Archive media verification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/archive-media.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          node --input-type=module <<'JS'
+          const items=[
+            ['satplus-big-buck-bunny','big_buck_bunny_1080p_h264.mp4',59958470],
+            ['satplus-sintel','Sintel.2010.1080p.mp4',88011395],
+            ['satplus-tears-of-steel','tears_of_steel_1080p.mp4',74193710]
+          ];
+          for(const [id,file,size] of items){
+            const url='https://archive.org/download/'+id+'/'+encodeURIComponent(file);
+            try{
+              const r=await fetch(url,{headers:{Range:'bytes=0-1023'},signal:AbortSignal.timeout(15000)});
+              const range=r.headers.get('content-range'),type=r.headers.get('content-type');
+              console.log(JSON.stringify({id,url,status:r.status,type,range,verified:r.status===206&&range==='bytes 0-1023/'+size&&/^video\//i.test(type||'')}));
+              await r.body?.cancel();
+            }catch(e){console.log(JSON.stringify({id,error:e.name}));}
+          }
+          JS
