@@ -6,7 +6,10 @@ const call=(path,env={},init={})=>worker.fetch(new Request(origin+path,init),env
 test('beta manifest to catalog to metadata to stream',async()=>{
  const manifest=await (await call('/cfg-balanced-10-any/manifest.json')).json();
  assert.equal(manifest.version,'0.9.0');
- const c=manifest.catalogs[0];
+ assert.deepEqual(manifest.catalogs,[]);
+ assert.deepEqual(manifest.resources,['stream']);
+ assert.deepEqual(manifest.idPrefixes,['tt']);
+ const c={type:'movie',id:'streamx-open'};
  const {metas}=await (await call(`/cfg-balanced-10-any/catalog/${c.type}/${c.id}.json`)).json();
  const id=metas[0].id;
  const {meta}=await (await call(`/cfg-balanced-10-any/meta/movie/${id}.json`)).json();
