@@ -29,6 +29,13 @@ jobs:
           assert.deepEqual(manifest.catalogs,[]);
           const result=await check('/stream/movie/tt1254207.json');
           assert.ok(result.streams.some(s=>typeof s.url==='string'&&s.url.startsWith('https://')));
+          const stream=result.streams.find(s=>typeof s.url==='string'&&s.url.startsWith('https://'));
+          const media=await fetch(stream.url,{headers:{Range:'bytes=0-1023'},signal:AbortSignal.timeout(15000)});
+          try {
+            console.log('Media origin',media.status,media.headers.get('content-type'));
+            assert.ok([200,206].includes(media.status));
+            assert.match(media.headers.get('content-type')||'',/^(video\/|application\/octet-stream)/i);
+          } finally {await media.body?.cancel();}
           const unknown=await check('/stream/movie/tt999999999999.json');
           assert.ok(Array.isArray(unknown.streams));
           console.log('Live endpoint checks passed');
