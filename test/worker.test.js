@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import worker,{rank} from '../worker.js';
 const get=p=>worker.fetch(new Request('https://example.test'+p));
 test('manifest',async()=>assert.equal((await (await get('/manifest.json')).json()).id,'org.streamx.discovery'));
-test('demo stream',async()=>assert.equal((await (await get('/stream/movie/streamx:big-buck-bunny.json')).json()).streams.length,1));
+test('demo stream',async()=>assert.equal((await (await get('/stream/movie/streamx:tears-of-steel.json')).json()).streams.length,1));
 test('unknown ID',async()=>assert.deepEqual((await (await get('/stream/movie/unknown.json')).json()).streams,[]));
 test('health',async()=>assert.equal((await get('/health')).status,200));
 test('dedup and rank',()=>assert.equal(rank([{url:'a',quality:720},{url:'a',quality:720},{url:'b',quality:1080}])[0].url,'b'));
@@ -12,6 +12,6 @@ test('profile manifest',async()=>assert.match((await (await get('/mobile/manifes
 test('mobile ranking',()=>assert.equal(rank([{url:'a',quality:720},{url:'b',quality:1080}],'mobile')[0].url,'a'));
 test('source failure isolated',async()=>{const r=await discover('movie',local[0].id,{},[{search:async()=>local},{search:async()=>{throw Error('offline')}}]);assert.equal(r.items.length,1);assert.equal(r.degraded,true)});
 test('cache hit',async()=>{const r=await discover('movie',local[0].id,{STREAM_CACHE:{get:async()=>local}},[]);assert.equal(r.cache,'hit')});
-test('cache write',async()=>{let written;await discover('movie',local[0].id,{STREAM_CACHE:{get:async()=>null,put:async(...a)=>{written=a}}});assert.equal(written[2].expirationTtl,900)});
+test('cache write',async()=>{let written;await discover('movie','streamx:tears-of-steel',{STREAM_CACHE:{get:async()=>null,put:async(...a)=>{written=a}}});assert.equal(written[2].expirationTtl,900)});
 test('configured feed',async()=>{const sources=adapters({AUTHORISED_FEED_URL:'https://example.test/feed'},async()=>new Response(JSON.stringify(local)));assert.equal((await sources[1].search('movie',local[0].id)).length,1)});
 test('preflight',async()=>assert.equal((await worker.fetch(new Request('https://example.test/manifest.json',{method:'OPTIONS'}))).status,204));
