@@ -73,3 +73,16 @@ export function premiumize(token,fetcher=fetch){
  return link.href;
  }};
 }
+
+export function debridLink(token,fetcher=fetch){
+ return {name:'Debrid-Link',async resolve(asset){
+ const input=httpsUrl(asset);
+ const r=await fetcher('https://debrid-link.com/api/v2/downloader/add',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({url:input.href}),redirect:'error',signal:AbortSignal.timeout(2500)});
+ if(!r.ok)throw Error('Provider unavailable');
+ const data=await boundedJson(r,65536);
+ if(data?.success!==true||typeof data.value?.downloadUrl!=='string')throw Error('Link unavailable');
+ const link=httpsUrl(data.value.downloadUrl);
+ if(link.href.includes(token)||decodeURIComponent(link.href).includes(token))throw Error('Unsafe playback link');
+ return link.href;
+ }};
+}
