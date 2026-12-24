@@ -15,3 +15,22 @@ export async function prepareTorBoxRetrieval({token,hash,authorised=false,consen
  return {state:cache[hash]==='cached'?'ready':'unknown'};
  }catch{return {state:'unknown'}}
 }
+
+// Internal operation only. claim must atomically reserve a durable account/hash
+// key and retain it on uncertain outcomes. No stream GET route invokes this.
+export async function submitTorBoxCachedTransfer(input,{claim,fetcher=fetch}={}){
+ if(typeof claim!=='function'||!input?.authorised||!input?.consent||typeof input.token!=='string'||!input.token||typeof input.hash!=='string'||!/^[a-f0-9]{40}$/i.test(input.hash))return {state:'blocked'};
+ const hash=input.hash.toLowerCase();
+ try{
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input.token+':'+hash));
+ const key=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+ if(await claim(key)!==true)return {state:'reserved'};
+ const prepared=await prepareTorBoxRetrieval({...input,hash},fetcher);
+ if(prepared.state!=='ready')return prepared;
+ const form=new FormData();form.set('magnet','magnet:?xt=urn:btih:'+hash);form.set('allow_zip','false');
+ const r=await fetcher('https://api.torbox.app/v1/api/torrents/createtorrent',{method:'POST',headers:{authorization:'Bearer '+input.token},body:form,redirect:'error',signal:AbortSignal.timeout(2500)});
+ if(!r.ok)return {state:'unknown'};
+ const d=await boundedJson(r,65536);
+ return {state:d?.success===true?'submitted':'unknown'};
+ }catch{return {state:'unknown'}}
+}
