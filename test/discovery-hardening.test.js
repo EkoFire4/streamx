@@ -13,7 +13,7 @@ test('oversized feed entry count is rejected',async()=>{
 });
 test('invalid configured feed preserves local discovery',async()=>{
  const env={AUTHORISED_FEED_URL:'http://example.test/feed'};
- const result=await discover('movie',local[0].id,env,adapters(env));
+ const result=await discover('movie','streamx:tears-of-steel',env,adapters(env));
  assert.equal(result.degraded,true);
  assert.equal(result.items.length,1);
 });
