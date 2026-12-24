@@ -23,4 +23,4 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
-          npx --yes wrangler@4 deploy --var ENABLE_CREDENTIALS:false --var PUBLIC_MODE:true
+          npx --yes wrangler@4 deploy --var ENABLE_CREDENTIALS:false --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:true --var ENABLE_ARCHIVE:true
