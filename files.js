@@ -11,3 +11,10 @@ export function selectVideoFile(files,type,id){
  });
  return hits.length===1?hits[0]:null;
 }
+
+export function matchProviderFile(files,expected){
+ if(!Array.isArray(files)||files.length>10000||!expected||!Number.isSafeInteger(expected.index)||expected.index<0||typeof expected.path!=='string'||!expected.path)return null;
+ const normalize=p=>p.replace(/\\/g,'/').replace(/^\.\//,'').normalize('NFC');
+ const matches=files.filter(f=>f&&f.index===expected.index&&typeof f.path==='string'&&normalize(f.path)===normalize(expected.path)&&/\.(mp4|mkv|webm|mov|avi|m4v)$/i.test(f.path)&&(!Number.isSafeInteger(expected.sizeBytes)||expected.sizeBytes<=0||f.sizeBytes===expected.sizeBytes));
+ return matches.length===1?matches[0]:null;
+}
