@@ -3,18 +3,16 @@ import assert from 'node:assert/strict';
 import worker from '../worker.js';
 const origin='https://beta.example.test';
 const call=(path,env={},init={})=>worker.fetch(new Request(origin+path,init),env);
-test('beta manifest to catalog to metadata to stream',async()=>{
+test('beta manifest to IMDb stream without catalogue',async()=>{
  const manifest=await (await call('/cfg-balanced-10-any/manifest.json')).json();
  assert.equal(manifest.version,'0.9.0');
  assert.deepEqual(manifest.catalogs,[]);
  assert.deepEqual(manifest.resources,['stream']);
  assert.deepEqual(manifest.idPrefixes,['tt']);
- const c={type:'movie',id:'streamx-open'};
- const {metas}=await (await call(`/cfg-balanced-10-any/catalog/${c.type}/${c.id}.json`)).json();
- const id=metas.find(m=>m.id==='streamx:tears-of-steel').id;
- const {meta}=await (await call(`/cfg-balanced-10-any/meta/movie/${id}.json`)).json();
- assert.equal(meta.id,id);
- const {streams}=await (await call(`/cfg-balanced-10-any/stream/movie/${id}.json`)).json();
+ const id='tt2285752';
+ assert.equal((await call('/catalog/movie/streamx-open.json')).status,404);
+ assert.equal((await call('/meta/movie/'+id+'.json')).status,404);
+ const {streams}=await (await call(`/cfg-balanced-10-any/stream/movie/${id}.json`,{ENABLE_OPEN_FILMS:'true'})).json();
  assert.equal(new URL(streams[0].url).protocol,'https:');
 });
 test('credential collection disabled by default',async()=>{
