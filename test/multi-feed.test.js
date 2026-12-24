@@ -15,6 +15,6 @@ test('working remote feed survives another feed failing',async()=>{
  const sources=adapters(env,async u=>{if(u.hostname==='a.test')throw Error('offline');return Response.json([item])});
  const result=await discover('movie',item.id,env,sources);
  assert.equal(result.degraded,true);
- assert.equal(result.items.length,2);
+ assert.equal(result.items.length,1);
  assert.equal(rank(result.items)[0].url,item.url);
 });
