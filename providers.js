@@ -131,6 +131,10 @@ export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,
  const url=await resolveLibraryTorrent(token,hash,fileIdx,fetcher,expected);
  if(url)return {url,provider:'Real-Debrid'};
  }
+ if(name==='torBox'&&expected?.index===0){
+ const url=await resolveTorBoxLibrary(token,hash,expected,fetcher);
+ if(url)return {url,provider:'TorBox'};
+ }
  if(name==='easyDebrid'&&expected?.index===0&&typeof expected.path==='string'&&expected.path){
  const url=await easyDebrid(token,fetcher,expected).resolve('magnet:?xt=urn:btih:'+hash.toLowerCase());
  if(url)return {url,provider:'EasyDebrid'};
@@ -138,4 +142,19 @@ export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,
  }catch{}
  }
  return null;
+}
+
+export async function resolveTorBoxLibrary(token,hash,expected,fetcher=fetch){
+ if(!/^[a-f0-9]{40}$/i.test(hash)||expected?.index!==0)return null;
+ const r=await fetcher('https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=false&limit=100',{headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(2500)});
+ if(!r.ok)return null;
+ const data=await boundedJson(r);
+ if(data?.success!==true||!Array.isArray(data.data)||data.data.length>100)return null;
+ const hits=data.data.filter(x=>typeof x?.hash==='string'&&x.hash.toLowerCase()===hash.toLowerCase()&&x.download_finished===true);
+ if(hits.length!==1)return null;
+ const item=hits[0];
+ if(!Number.isSafeInteger(item.id)||item.id<0||!Array.isArray(item.files)||item.files.length!==1)return null;
+ const f=item.files[0];
+ if(!Number.isSafeInteger(f?.id)||f.id<0||!matchProviderFile([{index:0,path:f.name,sizeBytes:f.size}],expected))return null;
+ return torBox(token,fetcher).resolve('torbox:torrent:'+item.id+':'+f.id);
 }
