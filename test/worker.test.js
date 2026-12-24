@@ -6,7 +6,7 @@ test('unknown ID',async()=>assert.deepEqual((await (await get('/stream/movie/unk
 test('health',async()=>assert.equal((await get('/health')).status,200));
 test('dedup and rank',()=>assert.equal(rank([{url:'a',quality:720},{url:'a',quality:720},{url:'b',quality:1080}])[0].url,'b'));
 import {discover,adapters,local} from '../discovery.js';
-test('catalog',async()=>assert.equal((await (await get('/catalog/movie/streamx-open.json')).json()).metas.length,1));
+test('catalog',async()=>assert.equal((await (await get('/catalog/movie/streamx-open.json')).json()).metas.length,3));
 test('metadata',async()=>assert.equal((await (await get('/meta/movie/streamx:big-buck-bunny.json')).json()).meta.name,'Big Buck Bunny'));
 test('profile manifest',async()=>assert.match((await (await get('/mobile/manifest.json')).json()).name,/mobile/));
 test('mobile ranking',()=>assert.equal(rank([{url:'a',quality:720},{url:'b',quality:1080}],'mobile')[0].url,'a'));
