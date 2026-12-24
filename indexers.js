@@ -1,4 +1,21 @@
 import {httpsUrl,boundedJson} from './security.js';
+// Restricted RSS subset; reject DTDs and custom entities.
+export async function xmlItems(response){
+ const reader=response.body?.getReader();if(!reader)throw Error('Missing XML body');
+ const chunks=[];let size=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>500000)throw Error('XML too large');chunks.push(value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+ const xml=await new Blob(chunks).text();
+ if(/<!DOCTYPE|<!ENTITY/i.test(xml)||!/<rss\b/i.test(xml)||/<error\b/i.test(xml))throw Error('Invalid indexer XML');
+ const decode=s=>s.replace(/&(?:amp|lt|gt|quot|apos);/g,v=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'"})[v]);
+ return [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(m=>{
+ const title=m[1].match(/<title>([\s\S]*?)<\/title>/i)?.[1]||'';
+ const attr=[...m[1].matchAll(/<(?:torznab|newznab):attr\s+([^>]*?)\/?\s*>/gi)].map(a=>{
+ const fields=Object.fromEntries([...a[1].matchAll(/\b(name|value)\s*=\s*(["'])(.*?)\2/g)].map(v=>[v[1],decode(v[3])]));
+ return fields;
+ });
+ return {title:decode(title),attr};
+ });
+}
 export function indexerAdapters(env={},fetcher=fetch){
  if(env.ENABLE_TORRENTS!=='true')return [];
  let configs;try{configs=JSON.parse(env.AUTHORISED_INDEXERS||'[]')}catch{return []}
@@ -6,11 +23,11 @@ export function indexerAdapters(env={},fetcher=fetch){
  return configs.slice(0,8).filter(c=>c&&typeof c.url==='string').map((c,i)=>({name:'indexer-'+(i+1),async search(type,id){
  const m=/^tt(\d{7,12})(?::(\d{1,4}):(\d{1,4}))?$/.exec(id);
  if(!m||!(type==='movie'&&!m[2]||type==='series'&&m[2]))return [];
- const u=httpsUrl(c.url);u.searchParams.set('t',type==='movie'?'movie':'tvsearch');u.searchParams.set('imdbid',m[1]);u.searchParams.set('o','json');u.searchParams.set('limit','50');
+ const u=httpsUrl(c.url);u.searchParams.set('t',type==='movie'?'movie':'tvsearch');u.searchParams.set('imdbid',m[1]);u.searchParams.set('o',c.format==='xml'?'xml':'json');u.searchParams.set('limit','50');
  if(m[2]){u.searchParams.set('season',m[2]);u.searchParams.set('ep',m[3])}
  if(typeof c.apiKey==='string')u.searchParams.set('apikey',c.apiKey);
  const r=await fetcher(u,{signal:AbortSignal.timeout(2500),redirect:'error'});if(!r.ok)throw Error('Indexer unavailable');
- const data=await boundedJson(r);const items=data?.channel?.item??data?.rss?.channel?.item??[];
+ const items=c.format==='xml'||/xml/i.test(r.headers.get('content-type')||'')?await xmlItems(r):await boundedJson(r).then(data=>data?.channel?.item??data?.rss?.channel?.item??[]);
  if(!Array.isArray(items)||items.length>50)throw Error('Invalid indexer response');
  return items.flatMap(x=>{
  if(!x||typeof x.title!=='string')return [];
