@@ -1,0 +1,34 @@
+name: Live installation smoke
+on:
+  push:
+    paths:
+      - '.github/workflows/install-smoke.yml'
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check live configuration and manifest
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const base='https://streamx-addon.ekoile123.workers.dev';
+          async function get(path){const r=await fetch(base+path,{signal:AbortSignal.timeout(20000)});assert.equal(r.status,200,path);return r}
+          const html=await (await get('/')).text();
+          assert.ok(html.includes('id="stremio-web"'));
+          const script=await (await get('/configure.js')).text();
+          assert.ok(script.includes('https://web.stremio.com/'));
+          new Function(script);
+          const health=await (await get('/health')).json();
+          console.log('Health endpoint responds:', JSON.stringify(health));
+          for(const path of ['/manifest.json','/cfg-balanced-10-any/manifest.json']){
+            const m=await (await get(path)).json();
+            assert.deepEqual(m.catalogs,[]);
+            assert.ok(m.resources.includes('stream'));
+            console.log('Stream-only manifest OK:',path);
+          }
+          const result=await (await get('/cfg-balanced-10-any/stream/movie/tt2285752.json')).json();
+          assert.ok(Array.isArray(result.streams));
+          console.log('Stream endpoint responds; candidate count:',result.streams.length);
+          assert.ok(result.streams.length>0,'Expected authorised test film stream');
+          JS
