@@ -1,3 +1,4 @@
+export {TransferReservations} from './transfer-reservations.js';
 import {checkCredentials} from './provider-checks.js';
 import {streamMetadata} from './stream-metadata.js';
 import {mapLimited} from './security.js';
