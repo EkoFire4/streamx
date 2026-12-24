@@ -1,0 +1,29 @@
+name: Archive metadata diagnostics
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/archive-metadata.yml'
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          node --input-type=module <<'JS'
+          for(const [id,title] of [['tt1254207','Big Buck Bunny'],['tt1727587','Sintel'],['tt2285752','Tears of Steel']]){
+            for(const query of ['imdb:'+id,'title:"'+title+'"']){
+              const u=new URL('https://archive.org/advancedsearch.php');
+              u.searchParams.set('q','mediatype:movies AND '+query);
+              for(const f of ['identifier','title','imdb','licenseurl'])u.searchParams.append('fl[]',f);
+              u.searchParams.set('rows','5');u.searchParams.set('output','json');
+              try{
+                const r=await fetch(u,{signal:AbortSignal.timeout(10000)});
+                const d=await r.json();
+                console.log(JSON.stringify({id,query,status:r.status,total:d.response?.numFound,docs:d.response?.docs}));
+              }catch(e){console.log(JSON.stringify({id,query,error:e.name}));}
+            }
+          }
+          JS
