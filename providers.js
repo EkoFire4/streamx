@@ -117,3 +117,17 @@ export function userProviders(credentials={},fetcher=fetch){
  const registry={realDebrid,allDebrid,torBox,premiumize,debridLink,easyDebrid};
  return Object.entries(credentials).filter(([k,v])=>Object.hasOwn(registry,k)&&typeof v==='string').map(([k,v])=>registry[k](v,fetcher));
 }
+
+export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch){
+ if(!/^[a-f0-9]{40}$/i.test(hash)||fileIdx!==0)return null;
+ for(const [name,token] of Object.entries(credentials||{})){
+ try{
+ if(name==='realDebrid'){
+ const url=await resolveLibraryTorrent(token,hash,fileIdx,fetcher);
+ if(url)return {url,provider:'Real-Debrid'};
+ }
+ // EasyDebrid does not expose a verified file-index mapping yet.
+ }catch{}
+ }
+ return null;
+}
