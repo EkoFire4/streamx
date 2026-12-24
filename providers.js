@@ -45,3 +45,18 @@ export function allDebrid(token,fetcher=fetch){
  return httpsUrl(data.data.link).href;
  }};
 }
+
+ // Resolve an existing, explicitly selected TorBox library file; never expose API-key permalinks.
+export function torBox(token,fetcher=fetch){
+ return {name:'TorBox',async resolve(asset){
+ const m=/^torbox:(torrent|web):(\d{1,15}):(\d{1,15})$/.exec(asset);if(!m)throw Error('Invalid asset');
+ const kind=m[1]==='torrent'?'torrents':'webdl';
+ const u=new URL('https://api.torbox.app/v1/api/'+kind+'/requestdl');
+ u.searchParams.set('token',token);u.searchParams.set(m[1]==='torrent'?'torrent_id':'web_id',m[2]);u.searchParams.set('file_id',m[3]);u.searchParams.set('redirect','false');
+ const r=await fetcher(u,{redirect:'error',signal:AbortSignal.timeout(2500)});
+ if(!r.ok)throw Error('Provider unavailable');
+ const data=await boundedJson(r,65536);if(data?.success!==true||typeof data.data!=='string')throw Error('Link unavailable');
+ const link=httpsUrl(data.data);if(link.hostname==='api.torbox.app'||link.href.includes(token)||decodeURIComponent(link.href).includes(token))throw Error('Unsafe playback link');
+ return link.href;
+ }};
+}
