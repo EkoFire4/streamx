@@ -5,7 +5,7 @@ const origin='https://beta.example.test';
 const call=(path,env={},init={})=>worker.fetch(new Request(origin+path,init),env);
 test('beta manifest to IMDb stream without catalogue',async()=>{
  const manifest=await (await call('/cfg-balanced-10-any/manifest.json')).json();
- assert.equal(manifest.version,'0.9.0');
+ assert.equal(manifest.version,'0.10.0');
  assert.deepEqual(manifest.catalogs,[]);
  assert.deepEqual(manifest.resources,['stream']);
  assert.deepEqual(manifest.idPrefixes,['tt']);
@@ -21,4 +21,4 @@ test('credential collection disabled by default',async()=>{
 });
 test('public beta fails closed without limiter',async()=>assert.equal((await call('/stream/movie/streamx:big-buck-bunny.json',{PUBLIC_MODE:'true'})).status,503));
 test('admin status requires authentication',async()=>assert.equal((await call('/api/admin/status')).status,401));
-test('beta health version consistent',async()=>assert.equal((await (await call('/health')).json()).version,'0.9.0'));
+test('beta health version consistent',async()=>assert.equal((await (await call('/health')).json()).version,'0.10.0'));
