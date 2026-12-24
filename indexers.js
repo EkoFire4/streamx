@@ -17,11 +17,14 @@ export async function xmlItems(response){
  return {title:decode(title),attr};
  });
 }
-export function indexerAdapters(env={},fetcher=fetch){
- if(env.ENABLE_TORRENTS!=='true')return [];
+export function indexerConfigs(env={}){
  let configs;try{configs=JSON.parse(env.AUTHORISED_INDEXERS||'[]')}catch{return []}
  if(!Array.isArray(configs))return [];
- return configs.slice(0,8).filter(c=>c&&typeof c.url==='string').map((c,i)=>({name:'indexer-'+(i+1),async search(type,id){
+ const seen=new Set();return configs.slice(0,8).flatMap(c=>{try{if(!c||typeof c.url!=='string'||(c.format!=null&&!['xml','json'].includes(c.format))||(c.apiKey!=null&&(typeof c.apiKey!=='string'||c.apiKey.length>512)))return [];const u=httpsUrl(c.url);if(u.hash||seen.has(u.href))return [];seen.add(u.href);return [{url:u.href,format:c.format,apiKey:c.apiKey}]}catch{return []}});
+}
+export function indexerAdapters(env={},fetcher=fetch){
+ if(env.ENABLE_TORRENTS!=='true')return [];
+ return indexerConfigs(env).map((c,i)=>({name:'indexer-'+(i+1),async search(type,id){
  const m=/^tt(\d{7,12})(?::(\d{1,4}):(\d{1,4}))?$/.exec(id);
  if(!m||!(type==='movie'&&!m[2]||type==='series'&&m[2]))return [];
  const u=httpsUrl(c.url);u.searchParams.set('t',type==='movie'?'movie':'tvsearch');u.searchParams.set('imdbid',m[1]);u.searchParams.set('o',c.format==='json'?'json':'xml');u.searchParams.set('limit','50');
