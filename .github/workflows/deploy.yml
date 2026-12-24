@@ -6,6 +6,10 @@ on:
         description: Enable personal Debrid configurations (requires KV and vault secret)
         type: boolean
         default: false
+      rotate_vault_key:
+        description: Generate a new private vault key (invalidates existing private links)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -26,15 +30,18 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           USER_VAULT_ID: ${{ vars.USER_VAULT_ID }}
-          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+          ROTATE_VAULT_KEY: ${{ inputs.rotate_vault_key }}
           ENABLE_DEBRID: ${{ inputs.enable_debrid }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           if [ "$ENABLE_DEBRID" = true ]; then
             [[ "$USER_VAULT_ID" =~ ^[a-f0-9]{32}$ ]]
-            [[ "$VAULT_KEY" =~ ^[a-f0-9]{64}$ ]]
             printf '\n[[kv_namespaces]]\nbinding = "USER_VAULT"\nid = "%s"\n' "$USER_VAULT_ID" >> wrangler.toml
-            printf '%s' "$VAULT_KEY" | npx --yes wrangler@4 secret put VAULT_KEY
+            if [ "$ROTATE_VAULT_KEY" = true ]; then
+              node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' | npx --yes wrangler@4 secret put VAULT_KEY
+            else
+              npx --yes wrangler@4 secret list | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{if(!JSON.parse(s).some(x=>x.name==="VAULT_KEY"))process.exit(1)})'
+            fi
           fi
-          npx --yes wrangler@4 deploy --var ENABLE_CREDENTIALS:"$ENABLE_DEBRID" --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:true --var ENABLE_ARCHIVE:true
+          npx --yes wrangler@4 deploy --keep-vars --var ENABLE_CREDENTIALS:"$ENABLE_DEBRID" --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:true --var ENABLE_ARCHIVE:true
