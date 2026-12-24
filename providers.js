@@ -5,7 +5,7 @@ export function configuredProviders(env={},fetcher=fetch){
  for(const name of ['PRIMARY','SECONDARY']){
   const endpoint=env[`RESOLVER_${name}_URL`], token=env[`RESOLVER_${name}_TOKEN`];
   if(!endpoint||!token)continue;
-  const u=new URL(endpoint);if(u.protocol!=='https:'||u.username||u.password)continue;
+  let u;try{u=httpsUrl(endpoint)}catch{continue}
   providers.push({name,async resolve(asset){
    const r=await fetcher(u,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({assetId:asset}),redirect:'error',signal:AbortSignal.timeout(1500)});
    if(!r.ok)throw Error('Resolver unavailable');const data=await boundedJson(r,65536);
