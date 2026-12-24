@@ -4,7 +4,7 @@ import {parseSettings,rateGuard,page,script} from './config.js';
 import {createUser,readUser,deleteUser,tokenValid} from './vault.js';
 import {realDebrid,configuredProviders,resolveAsset} from './providers.js';
 import {rank,discover,profiles,local} from './discovery.js';export {rank};
-const manifest={id:'org.streamx.discovery',version:'0.9.0',name:'StreamX',description:'Authorised media discovery',resources:['stream','catalog','meta'],types:['movie','series'],catalogs:[{type:'movie',id:'streamx-open',name:'StreamX Open Movies'}],idPrefixes:['streamx:']};
+const manifest={id:'org.streamx.discovery',version:'0.9.0',name:'StreamX',description:'Authorised media discovery',resources:['stream'],types:['movie','series'],catalogs:[],idPrefixes:['tt']};
 const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET, OPTIONS','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{...headers,'content-type':'application/json'}});
 const meta=x=>({id:x.id,type:x.type,name:x.title,description:'Openly licensed film by Blender Foundation'});
