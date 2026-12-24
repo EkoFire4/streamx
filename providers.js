@@ -1,3 +1,4 @@
+import {checkTorBoxCache} from './torbox-cache.js';
 import {matchProviderFile} from './files.js';
 import {boundedJson,httpsUrl} from './security.js';
 // Operator-configured authorised link resolvers; credentials never enter client URLs.
@@ -132,8 +133,8 @@ export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,
  if(url)return {url,provider:'Real-Debrid'};
  }
  if(name==='torBox'&&expected?.index===0){
- const url=await resolveTorBoxLibrary(token,hash,expected,fetcher);
- if(url)return {url,provider:'TorBox'};
+ const result=await inspectTorBoxSource(token,hash,expected,fetcher);
+ if(result.state==='playable')return {url:result.url,provider:'TorBox'};
  }
  if(name==='easyDebrid'&&expected?.index===0&&typeof expected.path==='string'&&expected.path){
  const url=await easyDebrid(token,fetcher,expected).resolve('magnet:?xt=urn:btih:'+hash.toLowerCase());
@@ -174,4 +175,12 @@ export async function resolveTorBoxWebLibrary(token,source,expected,fetcher=fetc
  const f=item.files[0];
  if(!Number.isSafeInteger(f?.id)||f.id<0||f.name!==expected.filename||f.size!==expected.sizeBytes)return null;
  return torBox(token,fetcher).resolve('torbox:web:'+item.id+':'+f.id);
+}
+
+// Separate availability from playback; no account mutation on stream lookup.
+export async function inspectTorBoxSource(token,hash,expected,fetcher=fetch){
+ if(!/^[a-f0-9]{40}$/i.test(hash)||expected?.index!==0||typeof expected.path!=='string')return {state:'unknown'};
+ try{const url=await resolveTorBoxLibrary(token,hash,expected,fetcher);if(url)return {state:'playable',url};}catch{}
+ const cache=await checkTorBoxCache(token,[hash],fetcher);
+ return {state:cache[hash.toLowerCase()]==='cached'?'cached-not-resolved':'unknown'};
 }
