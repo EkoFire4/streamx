@@ -1,3 +1,4 @@
+import {createAdapterRegistry} from './adapters/registry.js';
 import {selectVideoFile} from './files.js';
 import {httpsUrl,boundedJson} from './security.js';
 // Restricted RSS subset; reject DTDs and custom entities.
@@ -24,7 +25,8 @@ export function indexerConfigs(env={}){
 }
 export function indexerAdapters(env={},fetcher=fetch){
  if(env.ENABLE_TORRENTS!=='true')return [];
- return indexerConfigs(env).map((c,i)=>({name:'indexer-'+(i+1),async search(type,id){
+ const registry=createAdapterRegistry();
+ registry.register('torznab',(c,fetcher)=>({name:c.name,async search(type,id){
  const m=/^tt(\d{7,12})(?::(\d{1,4}):(\d{1,4}))?$/.exec(id);
  if(!m||!(type==='movie'&&!m[2]||type==='series'&&m[2]))return [];
  const u=httpsUrl(c.url);u.searchParams.set('t',type==='movie'?'movie':'tvsearch');u.searchParams.set('imdbid',m[1]);u.searchParams.set('o',c.format==='json'?'json':'xml');u.searchParams.set('limit','50');
@@ -45,4 +47,5 @@ export function indexerAdapters(env={},fetcher=fetch){
  return [{id,type,title:x.title,infoHash:hash.toLowerCase(),fileIdx:idx,quality,...(filePath?{filePath,filename:filePath.split(/[\\/]/).pop(),sizeBytes}:{}),source:'Authorised indexer '+(i+1)}];
  });
  }}));
+ return indexerConfigs(env).map((c,i)=>registry.create({...c,name:'indexer-'+(i+1)},fetcher));
 }
