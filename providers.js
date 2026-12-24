@@ -104,3 +104,16 @@ export function easyDebrid(token,fetcher=fetch){
  return link.href;
  }};
 }
+
+export function parseCredentials(body){
+ const input=body?.credentials??{realDebrid:body?.token};
+ if(!input||typeof input!=='object'||Array.isArray(input))return null;
+ const allowed=['realDebrid','allDebrid','torBox','premiumize','debridLink','easyDebrid'];
+ const entries=Object.entries(input);
+ if(!entries.length||entries.length>allowed.length||entries.some(([k,v])=>!allowed.includes(k)||typeof v!=='string'||!/^[A-Za-z0-9._-]{8,256}$/.test(v)))return null;
+ return Object.fromEntries(entries);
+}
+export function userProviders(credentials={},fetcher=fetch){
+ const registry={realDebrid,allDebrid,torBox,premiumize,debridLink,easyDebrid};
+ return Object.entries(credentials).filter(([k,v])=>Object.hasOwn(registry,k)&&typeof v==='string').map(([k,v])=>registry[k](v,fetcher));
+}
