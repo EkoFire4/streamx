@@ -91,7 +91,7 @@ export function debridLink(token,fetcher=fetch){
  }};
 }
 
-export function easyDebrid(token,fetcher=fetch){
+export function easyDebrid(token,fetcher=fetch,expected=null){
  return {name:'EasyDebrid',async resolve(asset){
  if(typeof asset!=='string'||!/^magnet:\?xt=urn:btih:[a-f0-9]{40}$/i.test(asset))throw Error('Invalid asset');
  const signal=AbortSignal.timeout(2500);
@@ -104,6 +104,7 @@ export function easyDebrid(token,fetcher=fetch){
  if(!Array.isArray(data?.files)||data.files.length>1000)throw Error('Invalid files');
  const videos=data.files.filter(f=>typeof f?.filename==='string'&&/\.(mp4|mkv|webm|mov|avi|m4v)$/i.test(f.filename));
  if(videos.length!==1)throw Error('Ambiguous video');
+ if(expected&&(data.files.length!==1||!matchProviderFile([{index:0,path:videos[0].filename,sizeBytes:videos[0].size}],expected)))throw Error('File identity mismatch');
  const link=httpsUrl(videos[0].url);if(link.href.includes(token)||decodeURIComponent(link.href).includes(token))throw Error('Unsafe playback link');
  return link.href;
  }};
@@ -130,7 +131,10 @@ export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,
  const url=await resolveLibraryTorrent(token,hash,fileIdx,fetcher,expected);
  if(url)return {url,provider:'Real-Debrid'};
  }
- // EasyDebrid does not expose a verified file-index mapping yet.
+ if(name==='easyDebrid'&&expected?.index===0&&typeof expected.path==='string'&&expected.path){
+ const url=await easyDebrid(token,fetcher,expected).resolve('magnet:?xt=urn:btih:'+hash.toLowerCase());
+ if(url)return {url,provider:'EasyDebrid'};
+ }
  }catch{}
  }
  return null;
