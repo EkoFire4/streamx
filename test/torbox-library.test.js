@@ -7,6 +7,6 @@ test('TorBox resolves matching finished single-file library entry',async()=>{
  assert.deepEqual(await resolveUserTorrent({torBox:'fixture123'},hash,0,fetcher,expected),{provider:'TorBox',url:'https://example.test/video.mkv'});
 });
 test('unfinished library entry is skipped',async()=>{
- let calls=0;const fetcher=async()=>{calls++;return Response.json({success:true,data:[{id:5,hash,download_finished:false}]})};
- assert.equal(await resolveUserTorrent({torBox:'fixture123'},hash,0,fetcher,expected),null);assert.equal(calls,1);
+ let calls=0;const fetcher=async u=>{calls++;assert.ok(/\/(mylist|checkcached)$/.test(new URL(u).pathname));return Response.json({success:true,data:String(u).includes('mylist')?[{id:5,hash,download_finished:false}]:[]})};
+ assert.equal(await resolveUserTorrent({torBox:'fixture123'},hash,0,fetcher,expected),null);assert.equal(calls,2);
 });
