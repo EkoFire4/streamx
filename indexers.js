@@ -33,16 +33,19 @@ export function indexerAdapters(env={},fetcher=fetch){
  const r=await fetcher(u,{signal:AbortSignal.timeout(2500),redirect:'error'});if(!r.ok)throw Error('Indexer unavailable');
  const contentType=r.headers.get('content-type')||'';const items=/json/i.test(contentType)||(!/xml/i.test(contentType)&&c.format==='json')?await boundedJson(r).then(data=>{const item=data?.channel?.item??data?.rss?.channel?.item??[];return item&&typeof item==='object'&&!Array.isArray(item)?[item]:item}):await xmlItems(r);
  if(!Array.isArray(items)||items.length>50)throw Error('Invalid indexer response');
- return items.flatMap(x=>{
- if(!x||typeof x.title!=='string')return [];
- const attrs=x['torznab:attr']??x.attr??[];if(!Array.isArray(attrs))return [];
+ const rejected={};const reject=reason=>{rejected[reason]=(rejected[reason]||0)+1;return []};
+ const accepted=items.flatMap(x=>{
+ if(!x||typeof x.title!=='string')return reject('invalid-title');
+ const attrs=x['torznab:attr']??x.attr??[];if(!Array.isArray(attrs))return reject('invalid-attributes');
  const a=Object.fromEntries(attrs.filter(v=>v&&typeof (v.name??v['@name'])==='string').map(v=>[v.name??v['@name'],v.value??v['@value']]));
  // Require explicit matching metadata and file index; never guess a file in a pack.
- if(String(a.imdb??a.imdbid).replace(/^tt/,'')!==m[1]||m[2]&&(Number(a.season)!==Number(m[2])||Number(a.episode)!==Number(m[3])))return [];
+ if(String(a.imdb??a.imdbid).replace(/^tt/,'')!==m[1]||m[2]&&(Number(a.season)!==Number(m[2])||Number(a.episode)!==Number(m[3])))return reject('identity-mismatch');
  const hash=a.infohash;const selected=a.fileidx==null?selectVideoFile(x.files,type,id):null;const rawIdx=a.fileidx??selected?.index;const idx=Number(rawIdx);const quality=Number(a.resolution??(/\b(2160|1080|720|480)p\b/i.exec(x.title)?.[1]));
- if(typeof hash!=='string'||!/^[a-f0-9]{40}$/i.test(hash)||rawIdx==null||!/^\d+$/.test(String(rawIdx))||!Number.isSafeInteger(idx)||idx>100000||!Number.isFinite(quality)||quality<=0||quality>8640)return [];
+ if(typeof hash!=='string'||!/^[a-f0-9]{40}$/i.test(hash)||rawIdx==null||!/^\d+$/.test(String(rawIdx))||!Number.isSafeInteger(idx)||idx>100000||!Number.isFinite(quality)||quality<=0||quality>8640)return reject('missing-or-invalid-torrent-metadata');
  const identity=selected??(Array.isArray(x.files)&&x.files.length<=10000?x.files.filter(f=>f?.index===idx).reduce((a,f)=>({count:a.count+1,file:f}),{count:0,file:null}):null);const file=selected??(identity?.count===1?identity.file:null);const filePath=typeof file?.path==='string'&&file.path.length<=4096?file.path:undefined;const sizeBytes=Number.isSafeInteger(file?.sizeBytes)&&file.sizeBytes>0?file.sizeBytes:undefined;
  return [{id,type,title:x.title,infoHash:hash.toLowerCase(),fileIdx:idx,quality,...(filePath?{filePath,filename:filePath.split(/[\\/]/).pop(),sizeBytes}:{}),source:'Authorised indexer '+(i+1)}];
  });
+ if(env.ENABLE_DISCOVERY_DIAGNOSTICS==='true')console.info(JSON.stringify({event:'indexer-discovery',provider:i+1,received:items.length,accepted:accepted.length,rejected}));
+ return accepted;
  }}));
 }
