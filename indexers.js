@@ -44,8 +44,8 @@ export function indexerAdapters(env={},fetcher=fetch){
  const hash=a.infohash;const selected=a.fileidx==null?selectVideoFile(x.files,type,id):null;const rawIdx=a.fileidx??selected?.index;const idx=Number(rawIdx);const quality=Number(a.resolution??(/\b(2160|1080|720|480)p\b/i.exec(x.title)?.[1]));
  if(typeof hash!=='string'||!/^[a-f0-9]{40}$/i.test(hash)||rawIdx==null||!/^\d+$/.test(String(rawIdx))||!Number.isSafeInteger(idx)||idx>100000||!Number.isFinite(quality)||quality<=0||quality>8640)return [];
  const identity=selected??(Array.isArray(x.files)&&x.files.length<=10000?x.files.filter(f=>f?.index===idx).reduce((a,f)=>({count:a.count+1,file:f}),{count:0,file:null}):null);const file=selected??(identity?.count===1?identity.file:null);const filePath=typeof file?.path==='string'&&file.path.length<=4096?file.path:undefined;const sizeBytes=Number.isSafeInteger(file?.sizeBytes)&&file.sizeBytes>0?file.sizeBytes:undefined;
- return [{id,type,title:x.title,infoHash:hash.toLowerCase(),fileIdx:idx,quality,...(filePath?{filePath,filename:filePath.split(/[\\/]/).pop(),sizeBytes}:{}),source:'Authorised indexer '+(i+1)}];
+ return [{id,type,title:x.title,infoHash:hash.toLowerCase(),fileIdx:idx,quality,...(filePath?{filePath,filename:filePath.split(/[\\/]/).pop(),sizeBytes}:{}),source:c.source}];
  });
  }}));
- return indexerConfigs(env).map((c,i)=>registry.create({...c,name:'indexer-'+(i+1)},fetcher));
+ return indexerConfigs(env).map((c,i)=>registry.create({...c,name:'indexer-'+(i+1),source:'Authorised indexer '+(i+1)},fetcher));
 }
