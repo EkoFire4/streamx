@@ -1,3 +1,4 @@
+import {matchProviderFile} from './files.js';
 import {boundedJson,httpsUrl} from './security.js';
 // Operator-configured authorised link resolvers; credentials never enter client URLs.
 export function configuredProviders(env={},fetcher=fetch){
@@ -20,7 +21,7 @@ export async function resolveAsset(asset,providers){
 // Native Real-Debrid adapter for explicitly authorised HTTPS hoster links.
 export function realDebrid(token,fetcher=fetch){return {name:'Real-Debrid',async resolve(asset){const input=new URL(asset);if(input.protocol!=='https:'||input.username||input.password)throw Error('Invalid asset');const r=await fetcher('https://api.real-debrid.com/rest/1.0/unrestrict/link',{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({link:input.href}),redirect:'error',signal:AbortSignal.timeout(2500)});if(!r.ok)throw Error('Provider unavailable');const data=await boundedJson(r,65536);const u=httpsUrl(data.download);if(u.protocol!=='https:'||u.username||u.password)throw Error('Invalid playback URL');return u.href;}}}
 
-export async function resolveLibraryTorrent(token,hash,fileIdx,fetcher=fetch){
+export async function resolveLibraryTorrent(token,hash,fileIdx,fetcher=fetch,expected=null){
  if(typeof hash!=='string'||!/^[a-f0-9]{40}$/i.test(hash)||!Number.isSafeInteger(fileIdx)||fileIdx<0)return null;
  const signal=AbortSignal.timeout(2500);
  const get=async path=>{const r=await fetcher('https://api.real-debrid.com/rest/1.0/'+path,{headers:{authorization:'Bearer '+token},signal,redirect:'error'});if(!r.ok)throw Error('Provider unavailable');return boundedJson(r)};
@@ -32,7 +33,10 @@ export async function resolveLibraryTorrent(token,hash,fileIdx,fetcher=fetch){
  if(!Array.isArray(info.files)||!Array.isArray(info.links)||info.files.length>10000)return null;
  // Only unambiguous single-file torrents: provider file IDs are not torrent indices.
  if(info.files.length!==1||fileIdx!==0||info.files[0].selected!==1||info.links.length!==1)return null;
- return realDebrid(token,fetcher).resolve(info.links[0]);
+ if(expected&&!matchProviderFile([{index:0,path:info.files[0].path?.replace(/^\//,''),sizeBytes:info.files[0].bytes}],expected))return null;
+ const url=await realDebrid(token,fetcher).resolve(info.links[0]);
+ if(url.includes(token)||decodeURIComponent(url).includes(token))return null;
+ return url;
 }
 
 export function allDebrid(token,fetcher=fetch){
@@ -118,12 +122,12 @@ export function userProviders(credentials={},fetcher=fetch){
  return Object.entries(credentials).filter(([k,v])=>Object.hasOwn(registry,k)&&typeof v==='string').map(([k,v])=>registry[k](v,fetcher));
 }
 
-export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch){
+export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,expected=null){
  if(!/^[a-f0-9]{40}$/i.test(hash)||fileIdx!==0)return null;
  for(const [name,token] of Object.entries(credentials||{})){
  try{
  if(name==='realDebrid'){
- const url=await resolveLibraryTorrent(token,hash,fileIdx,fetcher);
+ const url=await resolveLibraryTorrent(token,hash,fileIdx,fetcher,expected);
  if(url)return {url,provider:'Real-Debrid'};
  }
  // EasyDebrid does not expose a verified file-index mapping yet.
