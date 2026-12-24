@@ -1,0 +1,28 @@
+name: Archive discovery verification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/archive-check.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --input-type=module <<'JS'
+          import {archiveSearch} from './archive.js';
+          for(const id of ['tt1254207','tt1727587','tt2285752','tt0017136','tt0021749']){
+            const start=Date.now();
+            try{
+              const items=await archiveSearch('movie',id);
+              console.log(JSON.stringify({id,count:items.length,ms:Date.now()-start,sources:items.map(x=>({title:x.title,quality:x.quality,url:x.url}))}));
+            }catch(e){console.log(JSON.stringify({id,error:e.name,message:e.message,ms:Date.now()-start}));}
+          }
+          JS
