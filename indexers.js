@@ -21,7 +21,7 @@ export async function xmlItems(response){
 export function indexerConfigs(env={}){
  let configs;try{configs=JSON.parse(env.AUTHORISED_INDEXERS||'[]')}catch{return []}
  if(!Array.isArray(configs))return [];
- const seen=new Set();return configs.slice(0,8).flatMap(c=>{try{if(!c||typeof c.url!=='string'||(c.format!=null&&!['xml','json'].includes(c.format))||(c.apiKey!=null&&(typeof c.apiKey!=='string'||c.apiKey.length>512)))return [];const u=httpsUrl(c.url);if(u.hash||seen.has(u.href))return [];seen.add(u.href);return [{url:u.href,format:c.format,apiKey:c.apiKey}]}catch{return []}});
+ const seen=new Set();return configs.slice(0,8).flatMap(c=>{try{if(!c||c.enabled===false||typeof c.url!=='string'||(c.format!=null&&!['xml','json'].includes(c.format))||(c.apiKey!=null&&(typeof c.apiKey!=='string'||c.apiKey.length>512)))return [];const u=httpsUrl(c.url);if(u.hash||seen.has(u.href))return [];seen.add(u.href);return [{url:u.href,format:c.format,apiKey:c.apiKey}]}catch{return []}});
 }
 export function indexerAdapters(env={},fetcher=fetch){
  if(env.ENABLE_TORRENTS!=='true')return [];
