@@ -1,0 +1,18 @@
+// Protocol catalogue, not a list of authorised public endpoints.
+const entries=[
+ ['comet','Comet','manifest','private','ENABLE_PRIVATE_COMET'],
+ ['stremthru','StremThru Wrap','manifest','private','ENABLE_PRIVATE_STREMTHRU'],
+ ['aiostreams','AIOStreams','manifest','planned'],
+ ['stremthru-store','StremThru Store','manifest','planned'],
+ ['torrentio','Torrentio','manifest','review'],
+ ['mediafusion','MediaFusion','manifest','review'],
+ ['jackett','Jackett','torznab','administrator'],
+ ['prowlarr','Prowlarr','torznab','administrator'],
+ ['bitmagnet','Bitmagnet','external','review'],
+ ['zilean','Zilean','external','review'],
+ ['google-drive','Google Drive','personal-library','review'],
+ ['custom','Custom authorised add-on','manifest','administrator']
+];
+export function providerCatalogue(env={}){
+ return entries.map(([id,label,protocol,mode,flag])=>({id,label,protocol,mode,available:mode==='private'&&env.ENABLE_CREDENTIALS==='true'&&!!env.USER_VAULT&&!!env.VAULT_KEY&&!!env.REQUEST_LIMITER&&env[flag]==='true'}));
+}
