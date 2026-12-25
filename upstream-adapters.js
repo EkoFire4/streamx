@@ -38,3 +38,22 @@ export async function fixtureDiagnostic(env={}){
  result.stage=result.accepted?'matched':'empty';return result;
  }catch(e){const name=['TypeError','TimeoutError','AbortError','Error','RangeError'].includes(e?.name)?e.name:'Other';return {...result,failed:true,errorType:name}}
 }
+
+// Only administrator-approved registry entries may be selected by users.
+export function approvedProviderChoices(env={}){
+ if(env.ENABLE_APPROVED_UPSTREAMS!=='true')return [];
+ let list;try{list=JSON.parse(env.APPROVED_UPSTREAMS||'[]')}catch{return []}
+ if(!Array.isArray(list))return [];
+ return list.slice(0,4).flatMap(c=>{
+ if(!c||typeof c.id!=='string'||!/^[a-z0-9-]{1,32}$/.test(c.id)||typeof c.label!=='string'||!c.label.trim()||c.label.length>60)return [];
+ const testEnv={...env,ENABLE_UPSTREAM_FIXTURE:'false',APPROVED_UPSTREAMS:JSON.stringify([c])};
+ return upstreamAdapters(testEnv).length?[{id:c.id,label:c.label}]:[];
+ });
+}
+export function selectApprovedProviders(env,ids){
+ if(!Array.isArray(ids)||ids.length>4||new Set(ids).size!==ids.length)return null;
+ const allowed=new Set(approvedProviderChoices(env).map(x=>x.id));
+ if(!ids.every(x=>typeof x==='string'&&allowed.has(x)))return null;
+ let list;try{list=JSON.parse(env.APPROVED_UPSTREAMS||'[]')}catch{return null}
+ return {...env,APPROVED_UPSTREAMS:JSON.stringify(list.slice(0,4).filter(x=>ids.includes(x?.id))),STREAM_CACHE:undefined};
+}
