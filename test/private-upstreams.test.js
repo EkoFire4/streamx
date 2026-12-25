@@ -61,3 +61,17 @@ test('download preference ranks direct files before unresolved references',()=>{
  assert.equal(rank([torrent,direct],'cinema',true)[0],direct);
  assert.equal(rank([torrent,direct],'cinema')[0],torrent);
 });
+
+import {privateAioStreamsAdapter} from '../private-upstreams.js';
+test('AIOStreams requires an explicitly approved origin and rejects arbitrary hosts',async()=>{
+ const manifest='https://aio.example.org/stremio/user/token/manifest.json';
+ const config={ENABLE_PRIVATE_AIOSTREAMS:'true',PRIVATE_AIOSTREAMS_ORIGIN:'https://aio.example.org',PRIVATE_AIOSTREAMS_MANIFEST:manifest,PRIVATE_AIOSTREAMS_MEDIA_ORIGINS:'["https://media.example.org"]'};
+ assert.equal(privateManifest(manifest,config,'aiostreams'),manifest);
+ assert.equal(privateManifest(manifest,{...config,PRIVATE_AIOSTREAMS_ORIGIN:undefined},'aiostreams'),null);
+ assert.equal(privateManifest(manifest.replace('aio.example.org','other.example.org'),config,'aiostreams'),null);
+ const [adapter]=privateAioStreamsAdapter(config,async(u,o)=>{
+ assert.equal(u,manifest.replace('manifest.json','stream/movie/tt2285752.json'));assert.equal(o.redirect,'error');
+ return Response.json({streams:[{title:'Open film 720p',url:'https://media.example.org/open.mp4'}]});
+ });
+ assert.equal((await adapter.search('movie','tt2285752'))[0].source,'Private AIOStreams');
+});
