@@ -26,6 +26,14 @@ on:
         description: Enable personal Debrid configurations (requires KV and vault secret)
         type: boolean
         default: false
+      enable_private_comet:
+        description: Enable private Comet imports only after operator permission
+        type: boolean
+        default: false
+      enable_private_stremthru:
+        description: Enable private StremThru imports only after operator permission
+        type: boolean
+        default: false
       rotate_vault_key:
         description: Generate a new private vault key (invalidates existing private links)
         type: boolean
@@ -67,6 +75,8 @@ jobs:
           ENABLE_APPROVED_UPSTREAMS: ${{ inputs.enable_approved_upstreams }}
           ENABLE_TORRENTS: ${{ inputs.enable_torrents }}
           ENABLE_DEBRID: ${{ inputs.enable_debrid }}
+          ENABLE_PRIVATE_COMET: ${{ inputs.enable_private_comet }}
+          ENABLE_PRIVATE_STREMTHRU: ${{ inputs.enable_private_stremthru }}
           ENABLE_DEBRID_OPEN_TEST: ${{ inputs.enable_debrid_open_test }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
@@ -91,4 +101,4 @@ jobs:
             OPEN_FILMS=false
             ARCHIVE=false
           fi
-          npx --yes wrangler@4 deploy --keep-vars --var ENABLE_UPSTREAM_FIXTURE:"$ENABLE_UPSTREAM_FIXTURE" --var ENABLE_APPROVED_UPSTREAMS:"$ENABLE_APPROVED_UPSTREAMS" --var ENABLE_TORRENTS:"$ENABLE_TORRENTS" --var ENABLE_CREDENTIALS:"$ENABLE_DEBRID" --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:"$OPEN_FILMS" --var ENABLE_ARCHIVE:"$ARCHIVE" --var ENABLE_DEBRID_OPEN_TEST:"$ENABLE_DEBRID_OPEN_TEST"
+          npx --yes wrangler@4 deploy --keep-vars --var ENABLE_UPSTREAM_FIXTURE:"$ENABLE_UPSTREAM_FIXTURE" --var ENABLE_APPROVED_UPSTREAMS:"$ENABLE_APPROVED_UPSTREAMS" --var ENABLE_TORRENTS:"$ENABLE_TORRENTS" --var ENABLE_CREDENTIALS:"$ENABLE_DEBRID" --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:"$OPEN_FILMS" --var ENABLE_ARCHIVE:"$ARCHIVE" --var ENABLE_PRIVATE_COMET:"$ENABLE_PRIVATE_COMET" --var ENABLE_PRIVATE_STREMTHRU:"$ENABLE_PRIVATE_STREMTHRU" --var ENABLE_DEBRID_OPEN_TEST:"$ENABLE_DEBRID_OPEN_TEST"
