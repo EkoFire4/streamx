@@ -56,19 +56,20 @@ function privateProviderAdapter(env,fetcher,provider){
  if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
  const url=manifest.slice(0,-'manifest.json'.length)+'stream/'+type+'/'+encodeURIComponent(id)+'.json';
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
- try{const response=await fetcher(url,{redirect:'error',signal:controller.signal,headers:{accept:'application/json'}});
- if(!response.ok){try{await response.body?.cancel()}catch{}throw Error('Private provider unavailable');}
- const diagnostics={};const payload=await boundedJson(response);const normalized=normalizeUpstreamStreams(payload,{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true',diagnostics});
+ let stage='connection-error';
+ try{const response=await fetcher(url,{redirect:typeof report==='function'?'manual':'error',signal:controller.signal,headers:{accept:'application/json'}});
+ if(!response.ok){const status=response.status;stage=status>=300&&status<400?'redirect-blocked':status>=400&&status<=599?'http-'+status:'http-error';try{await response.body?.cancel()}catch{}throw Error('Private provider unavailable');}
+ stage='invalid-response';const diagnostics={};const payload=await boundedJson(response);if(!Array.isArray(payload?.streams)||payload.streams.length>100)throw Error('Invalid stream response');const normalized=normalizeUpstreamStreams(payload,{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true',diagnostics});
  if(typeof report==='function')report({received:Array.isArray(payload?.streams)?payload.streams.length:0,accepted:normalized.length,rejected:diagnostics});
  try{for(const [reason,count] of Object.entries(diagnostics))env.METRICS?.writeDataPoint({indexes:['streamx-private-rejections'],blobs:[provider,reason],doubles:[count]})}catch{}
- return normalized.map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}finally{clearTimeout(timer)}
+ return normalized.map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}catch(error){if(typeof report==='function')report({reason:controller.signal.aborted?'timeout':stage});throw error;}finally{clearTimeout(timer)}
  }}];
 }
 
 // Fixed openly licensed title; no transfer or media URL returned.
 export async function checkPrivateCometSources(manifest,env={},fetcher=(...args)=>fetch(...args)){
  const [adapter]=privateCometAdapter({...env,PRIVATE_COMET_MANIFEST:manifest},fetcher);
- if(!adapter)return {state:'unconfigured'};
+ if(!adapter)return {state:'unconfigured',reason:'invalid-provider-configuration'};
  let report;
- try{await adapter.search('movie','tt2285752',value=>{report=value});return report?{state:'responded',...report}:{state:'unavailable'};}catch{return {state:'unavailable'};}
+ try{await adapter.search('movie','tt2285752',value=>{report=value});return report?{state:'responded',...report}:{state:'unavailable'};}catch{return {state:'unavailable',reason:report?.reason||'connection-error'};}
 }
