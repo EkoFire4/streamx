@@ -1,5 +1,20 @@
 // Protocol catalogue, not a list of authorised public endpoints.
+// Additional names referenced from AIOStreams presetManager.ts; no endpoints or implementation copied.
 const entries=[
+ ["library","Personal library","personal-library","review"],
+ ["torznab","Torznab","torznab","administrator"],
+ ["newznab","Newznab","newznab","review"],
+ ["nzbhydra","NZBHydra","newznab","review"],
+ ["torbox-search","TorBox Search","personal-library","review"],
+ ["dmm-cast","DMM Cast","personal-library","review"],
+ ["m3u","M3U","playlist","review"],
+ ["xtream","Xtream","playlist","review"],
+ ["cinemeta","Cinemeta","metadata","review"],
+ ["tmdb-addon","TMDB","metadata","review"],
+ ["anime-kitsu","Anime Kitsu","metadata","review"],
+ ["opensubtitles","OpenSubtitles","subtitles","review"],
+ ["subdl","SubDL","subtitles","review"],
+ ["aiosubtitle","AIO Subtitle","subtitles","review"],
  ['comet','Comet','manifest','private','ENABLE_PRIVATE_COMET'],
  ['stremthru','StremThru Wrap','manifest','private','ENABLE_PRIVATE_STREMTHRU'],
  ['aiostreams','AIOStreams','manifest','private','ENABLE_PRIVATE_AIOSTREAMS'],
