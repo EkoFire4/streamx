@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {upstreamAdapters} from '../upstream-adapters.js';
+import {upstreamAdapters,fixtureDiagnostic} from '../upstream-adapters.js';
 const config={baseUrl:'https://addon.example.test/config',permissionConfirmed:true,allowedOrigins:['https://media.example.test']};
 const env={ENABLE_APPROVED_UPSTREAMS:'true',APPROVED_UPSTREAMS:JSON.stringify([config])};
 test('upstream requires opt-in and permission',()=>{
@@ -39,6 +39,14 @@ test('first-party fixture is explicitly opt-in and preserves configured provider
 
 test('first-party fixture uses service binding instead of public network',async()=>{
  let calls=0;
- const [adapter]=upstreamAdapters({ENABLE_APPROVED_UPSTREAMS:'true',ENABLE_UPSTREAM_FIXTURE:'true',OPEN_MEDIA_FIXTURE:{async fetch(u){calls++;assert.equal(u.pathname,'/stream/movie/tt2285752.json');return Response.json({streams:[{title:'Open film 720p',url:'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov'}]})}}},async()=>{throw Error('Unexpected public fetch')});
+ const [adapter]=upstreamAdapters({ENABLE_APPROVED_UPSTREAMS:'true',ENABLE_UPSTREAM_FIXTURE:'true',OPEN_MEDIA_FIXTURE:{async fetch(u){calls++;assert.equal(typeof u,'string');assert.equal(new URL(u).pathname,'/stream/movie/tt2285752.json');return Response.json({streams:[{title:'Open film 720p',url:'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov'}]})}}},async()=>{throw Error('Unexpected public fetch')});
  assert.equal((await adapter.search('movie','tt2285752')).length,1);assert.equal(calls,1);
+});
+
+test('fixture diagnostic distinguishes missing binding, HTTP failure and matched source',async()=>{
+ const flags={ENABLE_APPROVED_UPSTREAMS:'true',ENABLE_UPSTREAM_FIXTURE:'true'};
+ assert.equal((await fixtureDiagnostic(flags)).stage,'missing-binding');
+ assert.equal((await fixtureDiagnostic({...flags,OPEN_MEDIA_FIXTURE:{fetch:async()=>new Response(null,{status:503})}})).httpStatus,503);
+ const result=await fixtureDiagnostic({...flags,OPEN_MEDIA_FIXTURE:{fetch:async()=>Response.json({streams:[{title:'Open 720p',url:'https://download.blender.org/film.mov'}]})}});
+ assert.equal(result.stage,'matched');assert.equal(result.accepted,1);
 });
