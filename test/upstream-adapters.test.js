@@ -50,3 +50,17 @@ test('fixture diagnostic distinguishes missing binding, HTTP failure and matched
  const result=await fixtureDiagnostic({...flags,OPEN_MEDIA_FIXTURE:{fetch:async()=>Response.json({streams:[{title:'Open 720p',url:'https://download.blender.org/film.mov'}]})}});
  assert.equal(result.stage,'matched');assert.equal(result.accepted,1);
 });
+
+import {adapters,discover,rank} from '../discovery.js';
+test('discovery survives a failing upstream and deduplicates matching episode URLs',async()=>{
+ const configs=['one','two','three'].map(x=>({...config,baseUrl:'https://'+x+'.example.test'}));
+ const flags={PUBLIC_MODE:'true',ENABLE_APPROVED_UPSTREAMS:'true',APPROVED_UPSTREAMS:JSON.stringify(configs)};
+ const sources=adapters(flags,async u=>{
+ assert.equal(decodeURIComponent(u.pathname),'/stream/series/tt1234567:1:2.json');
+ if(u.hostname==='one.example.test')return new Response(null,{status:503});
+ return Response.json({streams:[{title:'Licensed episode 720p',url:'https://media.example.test/episode.mp4',behaviorHints:{filename:'episode.mp4',videoSize:123}}]});
+ });
+ const result=await discover('series','tt1234567:1:2',flags,sources);
+ assert.equal(result.degraded,true);assert.equal(result.items.length,2);
+ const items=rank(result.items);assert.equal(items.length,1);assert.equal(items[0].id,'tt1234567:1:2');assert.equal(items[0].filename,'episode.mp4');
+});
