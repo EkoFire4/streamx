@@ -2,38 +2,15 @@ name: Deploy beta
 on:
   workflow_dispatch:
     inputs:
-      isolate_upstream_test:
-        description: Temporarily disable built-in open films and archive for upstream verification
-        type: boolean
-        default: false
-      enable_upstream_fixture:
-        description: Enable verified first-party open media upstream fixture
-        type: boolean
-        default: false
-      fixture_only:
-        description: Deploy isolated open media fixture instead of production
-        type: boolean
-        default: false
-      enable_approved_upstreams:
-        description: Enable administrator-configured permissioned media upstreams
-        type: boolean
-        default: false
-      enable_torrents:
-        description: Enable configured authorised torrent indexers
-        type: boolean
-        default: false
-      enable_debrid:
-        description: Enable personal Debrid configurations (requires KV and vault secret)
-        type: boolean
-        default: false
-      rotate_vault_key:
-        description: Generate a new private vault key (invalidates existing private links)
-        type: boolean
-        default: false
-      enable_debrid_open_test:
-        description: Enable experimental Debrid resolution of the licensed Blender test film
-        type: boolean
-        default: false
+      mode:
+        description: Deployment mode
+        type: choice
+        required: true
+        default: upstream-test
+        options:
+          - upstream-test
+          - normal
+          - fixture
 permissions:
   contents: read
 concurrency:
@@ -50,24 +27,24 @@ jobs:
           node-version: '22'
       - run: npm test
       - name: Deploy isolated fixture
-        if: inputs.fixture_only
+        if: ${{ inputs.mode == 'fixture' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --config fixtures/wrangler.toml
       - name: Deploy Worker
-        if: ${{ !inputs.fixture_only }}
+        if: ${{ inputs.mode != 'fixture' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           USER_VAULT_ID: ${{ vars.USER_VAULT_ID }}
-          ROTATE_VAULT_KEY: ${{ inputs.rotate_vault_key }}
-          ISOLATE_UPSTREAM_TEST: ${{ inputs.isolate_upstream_test }}
-          ENABLE_UPSTREAM_FIXTURE: ${{ inputs.enable_upstream_fixture }}
-          ENABLE_APPROVED_UPSTREAMS: ${{ inputs.enable_approved_upstreams }}
-          ENABLE_TORRENTS: ${{ inputs.enable_torrents }}
-          ENABLE_DEBRID: ${{ inputs.enable_debrid }}
-          ENABLE_DEBRID_OPEN_TEST: ${{ inputs.enable_debrid_open_test }}
+          ROTATE_VAULT_KEY: 'false'
+          ISOLATE_UPSTREAM_TEST: ${{ inputs.mode == 'upstream-test' }}
+          ENABLE_UPSTREAM_FIXTURE: 'true'
+          ENABLE_APPROVED_UPSTREAMS: 'true'
+          ENABLE_TORRENTS: 'true'
+          ENABLE_DEBRID: 'true'
+          ENABLE_DEBRID_OPEN_TEST: 'true'
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
