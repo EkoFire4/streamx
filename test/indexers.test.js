@@ -18,3 +18,18 @@ test('indexer distinguishes authentication and rate limiting failures',async()=>
  await assert.rejects(adapter.search('movie','tt1234567'),message);
  }
 });
+
+test('alternate JSON attribute encodings preserve strict identity matching',async()=>{
+ for(const [key,n,v] of [['newznab:attr','@_name','@_value'],['torznab:attr','@name','@value']]){
+ const attrs=Object.entries({imdbid:'1234567',infohash:'b'.repeat(40),fileidx:'0',resolution:'1080'}).map(([name,value])=>({[n]:name,[v]:value}));
+ const [adapter]=indexerAdapters(env,async()=>Response.json({channel:{item:[
+ {title:'Authorised fixture',[key]:attrs},
+ {title:'Wrong movie',[key]:attrs.map(a=>a[n]==='imdbid'?{...a,[v]:'7654321'}:a)},
+ {title:'Missing file index',[key]:attrs.filter(a=>a[n]!=='fileidx')}
+ ]}}));
+ const results=await adapter.search('movie','tt1234567');
+ assert.equal(results.length,1);
+ assert.equal(results[0].fileIdx,0);
+ assert.equal(results[0].quality,1080);
+ }
+});
