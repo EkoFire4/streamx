@@ -18,3 +18,18 @@ export async function checkPrivateManifest(value,env={},fetcher=fetch){
  return streams&&Array.isArray(m.types)&&m.types.some(x=>x==='movie'||x==='series')?'compatible-manifest':'incompatible';
  }catch{return 'unavailable'}
 }
+
+import {normalizeUpstreamStreams} from './upstream-streams.js';
+// Direct media origins are independently approved by the operator.
+export function privateCometAdapter(env={},fetcher=fetch){
+ const manifest=privateManifest(env.PRIVATE_COMET_MANIFEST,env);
+ if(!manifest)return [];
+ let origins;try{origins=JSON.parse(env.PRIVATE_COMET_MEDIA_ORIGINS||'[]');if(!Array.isArray(origins)||origins.length>8||!origins.every(x=>typeof x==='string'&&new URL(x).protocol==='https:'&&new URL(x).origin===x))return []}catch{return []}
+ return [{name:'private-comet',async search(type,id){
+ if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
+ const url=manifest.slice(0,-'manifest.json'.length)+'stream/'+type+'/'+encodeURIComponent(id)+'.json';
+ const response=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(3500),headers:{accept:'application/json'}});
+ if(!response.ok)throw Error('Private provider unavailable');
+ return normalizeUpstreamStreams(await boundedJson(response),{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true'}).map(x=>({...x,source:'Private Comet'}));
+ }}];
+}
