@@ -58,6 +58,8 @@ function privateProviderAdapter(env,fetcher,provider){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
  try{const response=await fetcher(url,{redirect:'error',signal:controller.signal,headers:{accept:'application/json'}});
  if(!response.ok){try{await response.body?.cancel()}catch{}throw Error('Private provider unavailable');}
- return normalizeUpstreamStreams(await boundedJson(response),{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true'}).map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}finally{clearTimeout(timer)}
+ const diagnostics={};const normalized=normalizeUpstreamStreams(await boundedJson(response),{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true',diagnostics});
+ try{for(const [reason,count] of Object.entries(diagnostics))env.METRICS?.writeDataPoint({indexes:['streamx-private-rejections'],blobs:[provider,reason],doubles:[count]})}catch{}
+ return normalized.map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}finally{clearTimeout(timer)}
  }}];
 }
