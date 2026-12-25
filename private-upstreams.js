@@ -52,13 +52,14 @@ function privateProviderAdapter(env,fetcher,provider){
  const manifest=privateManifest(provider==='comet'?env.PRIVATE_COMET_MANIFEST:provider==='stremthru'?env.PRIVATE_STREMTHRU_MANIFEST:provider==='aiostreams'?env.PRIVATE_AIOSTREAMS_MANIFEST:env.PRIVATE_TORRENTIO_MANIFEST,env,provider);
  if(!manifest)return [];
  let origins;try{origins=JSON.parse((provider==='comet'?env.PRIVATE_COMET_MEDIA_ORIGINS:provider==='stremthru'?env.PRIVATE_STREMTHRU_MEDIA_ORIGINS:provider==='aiostreams'?env.PRIVATE_AIOSTREAMS_MEDIA_ORIGINS:env.PRIVATE_TORRENTIO_MEDIA_ORIGINS)||'[]');if(!Array.isArray(origins)||origins.length>8||!origins.every(x=>typeof x==='string'&&new URL(x).protocol==='https:'&&new URL(x).origin===x))return []}catch{return []}
- return [{name:'private-'+provider,async search(type,id){
+ return [{name:'private-'+provider,async search(type,id,report){
  if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
  const url=manifest.slice(0,-'manifest.json'.length)+'stream/'+type+'/'+encodeURIComponent(id)+'.json';
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
  try{const response=await fetcher(url,{redirect:'error',signal:controller.signal,headers:{accept:'application/json'}});
  if(!response.ok){try{await response.body?.cancel()}catch{}throw Error('Private provider unavailable');}
- const diagnostics={};const normalized=normalizeUpstreamStreams(await boundedJson(response),{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true',diagnostics});
+ const diagnostics={};const payload=await boundedJson(response);const normalized=normalizeUpstreamStreams(payload,{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true',diagnostics});
+ if(typeof report==='function')report({received:Array.isArray(payload?.streams)?payload.streams.length:0,accepted:normalized.length,rejected:diagnostics});
  try{for(const [reason,count] of Object.entries(diagnostics))env.METRICS?.writeDataPoint({indexes:['streamx-private-rejections'],blobs:[provider,reason],doubles:[count]})}catch{}
  return normalized.map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}finally{clearTimeout(timer)}
  }}];
