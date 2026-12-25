@@ -10,3 +10,7 @@ Run Deploy beta on main with enable_debrid and enable_debrid_open_test true, rot
 - Do not share private manifests or signed media URLs.
 ## Limitations
 No live provider success established. Hoster support and client download functionality are unverified. Automatic transfer retrieval is internal only, disabled and not exposed. Reservation recovery does not release uncertain submissions. No additional catalogue or media proxy.
+
+
+## Verified upstream checkpoint (2026-12-25)
+Commit `3e307efcf9ee09225a181db77addea85b2d402d8` passed live first-party fixture discovery in isolation mode. User observed binding=true, stage=matched, HTTP 200, received=1, accepted=1; public movie endpoint returned Approved upstream with filename and 372178639-byte metadata. This verifies discovery only, not file transfer, third-party providers, or native client downloads. Keep external providers permissioned. Restore normal discovery by unchecking isolate_upstream_test on next production deployment; do not rotate vault key.
