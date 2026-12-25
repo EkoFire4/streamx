@@ -20,3 +20,8 @@ test('Comet diagnostic reports redirects and malformed payloads without exposing
  assert.deepEqual(await checkPrivateCometSources(manifest,env,async()=>new Response(null,{status:302,headers:{location:'https://example.org/private'}})),{state:'unavailable',reason:'redirect-blocked'});
  assert.deepEqual(await checkPrivateCometSources(manifest,env,async()=>Response.json({error:'private'})),{state:'unavailable',reason:'invalid-response'});
 });
+
+test('provider notice is reported separately from accepted media',async()=>{
+ const report=await checkPrivateCometSources(manifest,env,async()=>Response.json({streams:[{name:'Service unavailable',url:'https://elfhosted.com/notice.mp4'}]}));
+ assert.deepEqual(report,{state:'responded',received:1,accepted:0,rejected:{unapprovedOrigin:1},possibleNotices:1,rejectedOrigins:['https://elfhosted.com']});
+});
