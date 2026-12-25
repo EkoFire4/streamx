@@ -24,3 +24,15 @@ test('invalid requests do not contact upstream and failures reject',async()=>{
  assert.equal(calls,0);
  await assert.rejects(adapter.search('movie','tt2285752'),/unavailable/);
 });
+
+test('first-party fixture is explicitly opt-in and preserves configured providers',async()=>{
+ const flags={ENABLE_APPROVED_UPSTREAMS:'true',ENABLE_UPSTREAM_FIXTURE:'true'};
+ assert.equal(upstreamAdapters({...flags,ENABLE_APPROVED_UPSTREAMS:'false'}).length,0);
+ assert.equal(upstreamAdapters({...flags,ENABLE_UPSTREAM_FIXTURE:'false'}).length,0);
+ const adapters=upstreamAdapters({...env,...flags},async u=>{
+ assert.equal(u.origin,'https://streamx-open-fixture.ekoile123.workers.dev');
+ return Response.json({streams:[{title:'Open film 720p',url:'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov'}]});
+ });
+ assert.equal(adapters.length,2);
+ assert.equal((await adapters[0].search('movie','tt2285752')).length,1);
+});
