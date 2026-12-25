@@ -11,3 +11,10 @@ test('indexers disabled by default and bounded when enabled',()=>{
  assert.equal(indexerAdapters({...env,ENABLE_TORRENTS:'false'}).length,0);
  assert.equal(indexerAdapters({...env,AUTHORISED_INDEXERS:JSON.stringify(Array.from({length:12},(_,i)=>({url:'https://example.test/api/'+i})))}).length,8);
 });
+
+test('indexer distinguishes authentication and rate limiting failures',async()=>{
+ for(const [status,message] of [[401,/authentication/],[403,/authentication/],[429,/rate limited/],[503,/unavailable/]]){
+ const [adapter]=indexerAdapters(env,async()=>new Response(null,{status}));
+ await assert.rejects(adapter.search('movie','tt1234567'),message);
+ }
+});
