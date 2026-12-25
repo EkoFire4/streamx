@@ -3,6 +3,9 @@ main = "worker.js"
 compatibility_date = "2026-01-01"
 workers_dev = true
 
+[vars]
+ENABLE_TORRENTS = "true"
+
 [[ratelimits]]
 name = "REQUEST_LIMITER"
 namespace_id = "1001"
