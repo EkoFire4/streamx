@@ -8,8 +8,8 @@ test('private manifests require explicit enablement and exact host',()=>{
  for(const bad of [url.replace('https:','http:'),url.replace('comet.feels.legal','comet.feels.legal.example.org'),url+'?token=x',url.replace('/ZX','/../ZX').replace('manifest.json','other.json'),url.replace('https://','https://user@')])assert.equal(privateManifest(bad,env),null);
 });
 test('probe checks protocol without returning credentials',async()=>{
- assert.equal(await checkPrivateManifest(url,env,async(u,o)=>{assert.equal(u,url);assert.equal(o.redirect,'error');return Response.json({resources:['stream'],types:['movie']})}),'compatible-manifest');
- assert.equal(await checkPrivateManifest(url,env,async()=>{throw Error(url)}),'unavailable');
+ assert.equal(await checkPrivateManifest(url,env,async(u,o)=>{assert.equal(u,url);assert.equal(o.redirect,'manual');return Response.json({resources:['stream'],types:['movie']})}),'compatible-manifest');
+ assert.equal(await checkPrivateManifest(url,env,async()=>{throw Error(url)}),'connection-error');
  assert.equal(await checkPrivateManifest(url,{},async()=>{throw Error('must not call')}),'invalid');
 });
 
@@ -74,4 +74,9 @@ test('AIOStreams requires an explicitly approved origin and rejects arbitrary ho
  return Response.json({streams:[{title:'Open film 720p',url:'https://media.example.org/open.mp4'}]});
  });
  assert.equal((await adapter.search('movie','tt2285752'))[0].source,'Private AIOStreams');
+});
+
+test('Comet probe reports safe HTTP and redirect categories',async()=>{
+ for(const status of [401,403,404,429,503])assert.equal(await checkPrivateManifest(url,env,async()=>new Response(null,{status})),'http-'+status);
+ assert.equal(await checkPrivateManifest(url,env,async()=>new Response(null,{status:302,headers:{location:'https://example.org/private'}})),'redirect-blocked');
 });
