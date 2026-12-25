@@ -57,3 +57,14 @@ export function selectApprovedProviders(env,ids){
  let list;try{list=JSON.parse(env.APPROVED_UPSTREAMS||'[]')}catch{return null}
  return {...env,APPROVED_UPSTREAMS:JSON.stringify(list.slice(0,4).filter(x=>ids.includes(x?.id))),STREAM_CACHE:undefined};
 }
+
+// Probe only approved endpoints with an administrator-specified authorised test title.
+export async function checkApprovedProviders(env,ids,fetcher=fetch){
+ const selected=selectApprovedProviders(env,ids);if(!selected)return null;
+ const configs=JSON.parse(selected.APPROVED_UPSTREAMS);
+ return Object.fromEntries(await Promise.all(configs.map(async c=>{
+ const probe=c.testMedia;
+ if(!probe||!['movie','series'].includes(probe.type)||typeof probe.id!=='string'||!(probe.type==='movie'?/^tt\\d{7,12}$/:^tt\\d{7,12}:\\d{1,4}:\\d{1,4}$/).test(probe.id))return [c.id,'not-configured'];
+ try{const [adapter]=upstreamAdapters({...selected,ENABLE_UPSTREAM_FIXTURE:'false',APPROVED_UPSTREAMS:JSON.stringify([c])},fetcher);const items=await adapter.search(probe.type,probe.id);return [c.id,items.length?'matched':'no-compatible-sources'];}catch{return [c.id,'unavailable'];}
+ })));
+}
