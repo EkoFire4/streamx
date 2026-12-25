@@ -21,7 +21,7 @@ export function normalizeUpstreamStreams(payload,{type,id,allowedOrigins=[],allo
  if(seen.has(key))return reject('duplicate');
  const qualityText=[s.title,s.description,s.name,s.behaviorHints?.filename].filter(x=>typeof x==='string'&&x.length<=512).join(' ');
  const quality=Number(/\b(2160|1080|720|480|360)p\b/i.exec(qualityText)?.[1])||(/\b(?:4k|uhd)\b/i.test(qualityText)?2160:0);
- if(!quality)return reject('missingQuality');
+ // Unknown resolution is valid; retain quality zero for ranking.
  const hints=streamMetadata({filename:s.behaviorHints?.filename,sizeBytes:s.behaviorHints?.videoSize}).behaviorHints||{};
  seen.add(key);
  return [{id,type,title,...media,quality,source:'Approved upstream',...(hints.filename?{filename:hints.filename}:{}),...(hints.videoSize?{sizeBytes:hints.videoSize}:{})}];
