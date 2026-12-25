@@ -64,3 +64,13 @@ test('discovery survives a failing upstream and deduplicates matching episode UR
  assert.equal(result.degraded,true);assert.equal(result.items.length,2);
  const items=rank(result.items);assert.equal(items.length,1);assert.equal(items[0].id,'tt1234567:1:2');assert.equal(items[0].filename,'episode.mp4');
 });
+
+import {approvedProviderChoices,selectApprovedProviders} from '../upstream-adapters.js';
+test('registry exposes only labels and IDs and rejects unapproved user selections',()=>{
+ const e={...env,STREAM_CACHE:{},APPROVED_UPSTREAMS:JSON.stringify([{...config,id:'approved',label:'Approved provider'}])};
+ assert.deepEqual(approvedProviderChoices(e),[{id:'approved',label:'Approved provider'}]);
+ assert.equal(selectApprovedProviders(e,['https://unapproved.test']),null);
+ assert.equal(selectApprovedProviders(e,['approved','approved']),null);
+ assert.equal(upstreamAdapters(selectApprovedProviders(e,[])).length,0);
+ const selected=selectApprovedProviders(e,['approved']);assert.equal(upstreamAdapters(selected).length,1);assert.equal(selected.STREAM_CACHE,undefined);
+});
