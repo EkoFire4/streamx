@@ -12,3 +12,28 @@ test('probe checks protocol without returning credentials',async()=>{
  assert.equal(await checkPrivateManifest(url,env,async()=>{throw Error(url)}),'unavailable');
  assert.equal(await checkPrivateManifest(url,{},async()=>{throw Error('must not call')}),'invalid');
 });
+
+import {privateCometAdapter} from '../private-upstreams.js';
+import {discover} from '../discovery.js';
+test('private discovery accepts approved media only and never uses shared cache',async()=>{
+ const config={...env,PRIVATE_COMET_MANIFEST:url,PRIVATE_COMET_MEDIA_ORIGINS:'["https://media.example.org"]',ENABLE_TORRENTS:'true'};
+ let requests=0,cacheCalls=0;
+ config.STREAM_CACHE={get:async()=>{cacheCalls++;return []},put:async()=>{cacheCalls++}};
+ const sources=privateCometAdapter(config,async(u,o)=>{
+ requests++;assert.equal(u,url.replace('manifest.json','stream/movie/tt2285752.json'));assert.equal(o.redirect,'error');
+ return Response.json({streams:[
+ {title:'Open film 720p',url:'https://media.example.org/open.mp4',behaviorHints:{filename:'open.mp4',videoSize:1234}},
+ {title:'Unapproved 1080p',url:'https://other.example.org/open.mp4'},
+ {title:'Open film 720p',infoHash:'a'.repeat(40),fileIdx:0}
+ ]});
+ });
+ const result=await discover('movie','tt2285752',config,sources);
+ assert.equal(requests,1);assert.equal(cacheCalls,0);assert.equal(result.items.length,2);
+ assert.equal(result.items[0].filename,'open.mp4');assert.equal(result.items[0].sizeBytes,1234);
+ assert.equal(result.items[1].infoHash,'a'.repeat(40));
+ assert.equal(privateCometAdapter({...config,ENABLE_PRIVATE_COMET:'false'}).length,0);
+});
+test('private discovery rejects malformed episode identifiers without a request',async()=>{
+ const [adapter]=privateCometAdapter({...env,PRIVATE_COMET_MANIFEST:url},async()=>{assert.fail('unexpected fetch')});
+ assert.deepEqual(await adapter.search('series','tt2285752:1:../2'),[]);
+});
