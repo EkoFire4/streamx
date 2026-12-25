@@ -16,8 +16,8 @@ Enable ENABLE_APPROVED_UPSTREAMS=true using the beta deployment workflow or Work
 
 ## Compatibility contract
 
-GET /stream/movie/{imdbId}.json or /stream/series/{imdbId}:{season}:{episode}.json relative to baseUrl. Responses must contain a streams array with HTTPS direct media URLs, resolution in title, and optional behaviorHints.filename and behaviorHints.videoSize. Redirects, proxy headers and notWebReady streams are rejected. Raw torrent references are not supported by this adapter.
+GET /stream/movie/{imdbId}.json or /stream/series/{imdbId}:{season}:{episode}.json relative to baseUrl. Responses must contain a streams array with HTTPS direct media URLs, resolution in title, description, name or filename (explicit 4K/UHD also accepted), and optional behaviorHints.filename and behaviorHints.videoSize. Redirects, proxy headers and notWebReady streams are rejected. Raw torrent references are not supported by this adapter.
 
 ## Verification
 
-Use an authorised open film, confirm a unique upstream source appears in the stream response, then test native client downloading and offline playback. A returned URL is not proof of successful download. Disable upstream discovery to roll back. No named third-party service has been certified by this implementation.
+Use an authorised open film, confirm a unique upstream source appears in the stream response, then test native client downloading and offline playback. A returned URL is not proof of successful download. Disable upstream discovery to roll back. No named third-party service has been certified by this implementation. Comet, MediaFusion, StremThru and Torrentio require individual operator permission and compatibility verification; do not assume public instances permit aggregation. A provider returning only hashes, external URLs, or header-dependent streams is not compatible with the direct-media adapter.
