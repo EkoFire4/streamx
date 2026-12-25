@@ -55,7 +55,7 @@ function privateProviderAdapter(env,fetcher,provider){
  return [{name:'private-'+provider,async search(type,id,report){
  if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
  const url=manifest.slice(0,-'manifest.json'.length)+'stream/'+type+'/'+encodeURIComponent(id)+'.json';
- const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),typeof report==='function'?20000:8000);
  let stage='connection-error';
  try{const response=await fetcher(url,{redirect:typeof report==='function'?'manual':'error',signal:controller.signal,headers:{accept:'application/json'}});
  if(!response.ok){const status=response.status;stage=status>=300&&status<400?'redirect-blocked':status>=400&&status<=599?'http-'+status:'http-error';try{await response.body?.cancel()}catch{}throw Error('Private provider unavailable');}
