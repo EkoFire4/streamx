@@ -55,6 +55,7 @@ export function selectApprovedProviders(env,ids){
  const allowed=new Set(approvedProviderChoices(env).map(x=>x.id));
  if(!ids.every(x=>typeof x==='string'&&allowed.has(x)))return null;
  let list;try{list=JSON.parse(env.APPROVED_UPSTREAMS||'[]')}catch{return null}
+ if(!Array.isArray(list))return null;
  return {...env,APPROVED_UPSTREAMS:JSON.stringify(list.slice(0,4).filter(x=>ids.includes(x?.id))),STREAM_CACHE:undefined};
 }
 
