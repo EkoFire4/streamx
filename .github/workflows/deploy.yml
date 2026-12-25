@@ -6,7 +6,7 @@ on:
         description: Deployment mode
         type: choice
         required: true
-        default: upstream-test
+        default: normal
         options:
           - upstream-test
           - normal
@@ -56,6 +56,9 @@ jobs:
             else
               npx --yes wrangler@4 secret list | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{if(!JSON.parse(s).some(x=>x.name==="VAULT_KEY"))process.exit(1)})'
             fi
+          fi
+          if [ "$ENABLE_UPSTREAM_FIXTURE" = true ]; then
+            printf '\n[[services]]\nbinding = "OPEN_MEDIA_FIXTURE"\nservice = "streamx-open-fixture"\n' >> wrangler.toml
           fi
           OPEN_FILMS=true
           ARCHIVE=true
