@@ -16,9 +16,25 @@ export function upstreamAdapters(env={},fetcher=fetch){
  if(!['movie','series'].includes(type)||!(type==='movie'?/^tt\d{7,12}$/:type==='series'&&/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
  const u=new URL(base.href);u.pathname=u.pathname.replace(/\/$/,'')+'/stream/'+type+'/'+encodeURIComponent(id)+'.json';
  const requestFetch=base.origin==='https://streamx-open-fixture.ekoile123.workers.dev'&&env.OPEN_MEDIA_FIXTURE?env.OPEN_MEDIA_FIXTURE.fetch.bind(env.OPEN_MEDIA_FIXTURE):fetcher;
- const r=await requestFetch(u,{redirect:'error',signal:AbortSignal.timeout(3500),headers:{accept:'application/json'}});
+ const r=await requestFetch(requestFetch===fetcher?u:u.href,{redirect:'error',signal:AbortSignal.timeout(3500),headers:{accept:'application/json'}});
  if(!r.ok)throw Error('Upstream unavailable');
  return normalizeUpstreamStreams(await boundedJson(r),{type,id,allowedOrigins:origins});
  }}];
  });
+}
+
+// Fixed first-party probe; never contacts administrator-configured endpoints.
+export async function fixtureDiagnostic(env={}){
+ const result={binding:typeof env.OPEN_MEDIA_FIXTURE?.fetch==='function',stage:'disabled',received:0,accepted:0};
+ if(env.ENABLE_UPSTREAM_FIXTURE!=='true'||env.ENABLE_APPROVED_UPSTREAMS!=='true')return result;
+ if(!result.binding)return {...result,stage:'missing-binding'};
+ try{
+ result.stage='request';
+ const response=await env.OPEN_MEDIA_FIXTURE.fetch('https://streamx-open-fixture.ekoile123.workers.dev/stream/movie/tt2285752.json',{redirect:'error',signal:AbortSignal.timeout(3500)});
+ result.httpStatus=response.status;if(!response.ok)return result;
+ result.stage='parse';const payload=await boundedJson(response);
+ result.received=Array.isArray(payload?.streams)?payload.streams.length:0;
+ result.stage='normalize';result.accepted=normalizeUpstreamStreams(payload,{type:'movie',id:'tt2285752',allowedOrigins:['https://download.blender.org']}).length;
+ result.stage=result.accepted?'matched':'empty';return result;
+ }catch{return {...result,failed:true}}
 }
