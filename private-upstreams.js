@@ -1,0 +1,20 @@
+import {boundedJson} from './security.js';
+// Hosts must be explicitly enabled by the operator after permission review.
+export function privateManifest(value,env={}){
+ if(typeof value!=='string'||value.length>4096)return null;
+ let u;try{u=new URL(value)}catch{return null}
+ if(u.protocol!=='https:'||u.username||u.password||u.port||u.search||u.hash)return null;
+ if(env.ENABLE_PRIVATE_COMET!=='true'||u.hostname!=='comet.feels.legal')return null;
+ if(!/^\/[A-Za-z0-9_-]+={0,2}\/manifest\.json$/.test(u.pathname))return null;
+ return u.href;
+}
+export async function checkPrivateManifest(value,env={},fetcher=fetch){
+ const url=privateManifest(value,env);if(!url)return 'invalid';
+ try{
+ const r=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(3500),headers:{accept:'application/json'}});
+ if(!r.ok)return 'unavailable';
+ const m=await boundedJson(r);
+ const streams=Array.isArray(m?.resources)&&m.resources.some(x=>x==='stream'||x?.name==='stream');
+ return streams&&Array.isArray(m.types)&&m.types.some(x=>x==='movie'||x==='series')?'compatible-manifest':'incompatible';
+ }catch{return 'unavailable'}
+}
