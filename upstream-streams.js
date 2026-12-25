@@ -2,7 +2,7 @@ import {httpsUrl} from './security.js';
 import {streamMetadata} from './stream-metadata.js';
 // Pure normalization for explicitly authorised direct media and explicit torrent references.
 // No network calls, upstream credentials, torrent retrieval or public endpoints.
-export function normalizeUpstreamStreams(payload,{type,id,allowedOrigins=[],allowTorrents=false,diagnostics}={}){
+export function normalizeUpstreamStreams(payload,{type,id,allowedOrigins=[],allowTorrents=false,diagnostics,rejectedOrigins}={}){
  if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
  if(!Array.isArray(payload?.streams)||payload.streams.length>100)return [];
  const reject=reason=>{if(diagnostics)diagnostics[reason]=(diagnostics[reason]||0)+1;return []};
@@ -13,7 +13,7 @@ export function normalizeUpstreamStreams(payload,{type,id,allowedOrigins=[],allo
  let media,key;
  if(typeof s.url==='string'){
  let u;try{u=httpsUrl(s.url)}catch{return reject('invalidUrl')}
- if(!origins.has(u.origin))return reject('unapprovedOrigin');
+ if(!origins.has(u.origin)){if(rejectedOrigins instanceof Set&&rejectedOrigins.size<8&&u.hostname.length<=253)rejectedOrigins.add(u.origin);return reject('unapprovedOrigin');}
  media={url:u.href};key=u.href;
  }else if(allowTorrents===true&&typeof s.infoHash==='string'&&/^[a-fA-F0-9]{40}$/.test(s.infoHash)&&Number.isSafeInteger(s.fileIdx)&&s.fileIdx>=0&&s.fileIdx<=100000){
  media={infoHash:s.infoHash.toLowerCase(),fileIdx:s.fileIdx};key=media.infoHash+':'+media.fileIdx;
