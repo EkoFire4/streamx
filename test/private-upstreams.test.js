@@ -37,3 +37,27 @@ test('private discovery rejects malformed episode identifiers without a request'
  const [adapter]=privateCometAdapter({...env,PRIVATE_COMET_MANIFEST:url},async()=>{assert.fail('unexpected fetch')});
  assert.deepEqual(await adapter.search('series','tt2285752:1:../2'),[]);
 });
+
+import {privateStremThruAdapter} from '../private-upstreams.js';
+import {rank} from '../discovery.js';
+test('StremThru is independently enabled and restricted to Wrap',async()=>{
+ const manifest='https://stremthru.elfhosted.com/stremio/wrap/ZXhhbXBsZQ/manifest.json';
+ const config={ENABLE_PRIVATE_STREMTHRU:'true',PRIVATE_STREMTHRU_MANIFEST:manifest,PRIVATE_STREMTHRU_MEDIA_ORIGINS:'["https://media.example.org"]'};
+ assert.equal(privateManifest(manifest,config,'stremthru'),manifest);
+ assert.equal(privateManifest(manifest,config),null);
+ assert.equal(privateManifest(manifest.replace('/wrap/','/other/'),config,'stremthru'),null);
+ assert.equal(privateStremThruAdapter({...config,ENABLE_PRIVATE_STREMTHRU:'false'}).length,0);
+ const [adapter]=privateStremThruAdapter(config,async(u,o)=>{
+ assert.equal(u,manifest.replace('manifest.json','stream/series/tt1234567%3A1%3A2.json'));
+ assert.equal(o.redirect,'error');
+ return Response.json({streams:[{title:'Open episode 720p',url:'https://media.example.org/open.mp4'}]});
+ });
+ const items=await adapter.search('series','tt1234567:1:2');
+ assert.equal(items.length,1);assert.equal(items[0].source,'Private StremThru');
+});
+test('download preference ranks direct files before unresolved references',()=>{
+ const direct={url:'https://media.example.org/open.mp4',quality:720,filename:'open.mp4',sizeBytes:1234};
+ const torrent={infoHash:'a'.repeat(40),fileIdx:0,quality:2160};
+ assert.equal(rank([torrent,direct],'cinema',true)[0],direct);
+ assert.equal(rank([torrent,direct],'cinema')[0],torrent);
+});
