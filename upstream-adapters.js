@@ -18,7 +18,7 @@ export function upstreamAdapters(env={},fetcher=fetch){
  const requestFetch=base.origin==='https://streamx-open-fixture.ekoile123.workers.dev'&&env.OPEN_MEDIA_FIXTURE?env.OPEN_MEDIA_FIXTURE.fetch.bind(env.OPEN_MEDIA_FIXTURE):fetcher;
  const r=await (requestFetch===fetcher?requestFetch(u,{redirect:'error',signal:AbortSignal.timeout(3500),headers:{accept:'application/json'}}):requestFetch(u.href,{method:'GET',headers:{accept:'application/json'}}));
  if(!r.ok)throw Error('Upstream unavailable');
- return normalizeUpstreamStreams(await boundedJson(r),{type,id,allowedOrigins:origins});
+ return normalizeUpstreamStreams(await boundedJson(r),{type,id,allowedOrigins:origins,allowTorrents:c.allowTorrents===true&&env.ENABLE_TORRENTS==='true'});
  }}];
  });
 }
