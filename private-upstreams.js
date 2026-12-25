@@ -23,7 +23,10 @@ export function privateManifest(value,env={},provider='comet'){
  return u.href;
  }
  if(provider!=='comet')return null;
- if(env.ENABLE_PRIVATE_COMET!=='true'||u.hostname!=='comet.feels.legal')return null;
+ if(env.ENABLE_PRIVATE_COMET!=='true')return null;
+ const cometOrigin=env.PRIVATE_COMET_ORIGIN||'https://comet.feels.legal';
+ let approvedComet;try{approvedComet=new URL(cometOrigin)}catch{return null}
+ if(approvedComet.protocol!=='https:'||approvedComet.origin!==cometOrigin||u.origin!==cometOrigin)return null;
  if(!/^\/[A-Za-z0-9_-]+={0,2}\/manifest\.json$/.test(u.pathname))return null;
  return u.href;
 }
