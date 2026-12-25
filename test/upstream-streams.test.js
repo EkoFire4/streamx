@@ -20,3 +20,10 @@ test('resolution can be supplied by stream name or filename',()=>{
  assert.equal(items.length,1);assert.equal(items[0].quality,1080);
  }
 });
+
+test('modern description-only streams and explicit 4K labels normalize without weakening origin restrictions',()=>{
+ const candidate={description:'Licensed film 4K',url:'https://example.test/film.mov',behaviorHints:{filename:'film.mov',videoSize:123}};
+ const [item]=normalizeUpstreamStreams({streams:[candidate]},options);
+ assert.equal(item.quality,2160);assert.equal(item.title,candidate.description);assert.equal(item.sizeBytes,123);
+ assert.deepEqual(normalizeUpstreamStreams({streams:[{...candidate,url:'https://other.test/film.mov'},{...candidate,behaviorHints:{notWebReady:true}}]},options),[]);
+});
