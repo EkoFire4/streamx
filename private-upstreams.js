@@ -2,7 +2,7 @@ import {boundedJson} from './security.js';
 // Hosts must be explicitly enabled by the operator after permission review.
 export function privateManifest(value,env={},provider='comet'){
  if(typeof value!=='string'||value.length>4096)return null;
- let u;try{u=new URL(value)}catch{return null}
+ let u;try{u=new URL(provider==='comet'?value.trim().replace(/^stremio:\/\//i,'https://'):value)}catch{return null}
  if(u.protocol!=='https:'||u.username||u.password||u.port||u.search||u.hash)return null;
  if(provider==='torrentio'){
  if(env.ENABLE_PRIVATE_TORRENTIO!=='true'||typeof env.PRIVATE_TORRENTIO_ORIGIN!=='string')return null;
