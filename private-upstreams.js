@@ -34,12 +34,12 @@ export async function checkPrivateManifest(value,env={},fetcher=(...args)=>fetch
  const url=privateManifest(value,env,provider);if(!url)return 'invalid';
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
  try{
- const r=await fetcher(url,{redirect:'error',signal:controller.signal,headers:{accept:'application/json'}});
- if(!r.ok)return 'unavailable';
- const m=await boundedJson(r);
+ const r=await fetcher(url,{redirect:'manual',signal:controller.signal,headers:{accept:'application/json'}});
+ if(!r.ok){const status=r.status;try{await r.body?.cancel()}catch{}return provider==='comet'?(status>=300&&status<400?'redirect-blocked':status>=400&&status<=599?'http-'+status:'unavailable'):'unavailable';}
+ let m;try{m=await boundedJson(r)}catch{return provider==='comet'?(controller.signal.aborted?'timeout':'invalid-response'):'unavailable'}
  const streams=Array.isArray(m?.resources)&&m.resources.some(x=>x==='stream'||x?.name==='stream');
  return streams&&Array.isArray(m.types)&&m.types.some(x=>x==='movie'||x==='series')?'compatible-manifest':'incompatible';
- }catch{return 'unavailable'}finally{clearTimeout(timer)}
+ }catch{return provider==='comet'?(controller.signal.aborted?'timeout':'connection-error'):'unavailable'}finally{clearTimeout(timer)}
 }
 
 import {normalizeUpstreamStreams} from './upstream-streams.js';
