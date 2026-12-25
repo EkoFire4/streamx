@@ -27,23 +27,24 @@ export function privateManifest(value,env={},provider='comet'){
  if(!/^\/[A-Za-z0-9_-]+={0,2}\/manifest\.json$/.test(u.pathname))return null;
  return u.href;
 }
-export async function checkPrivateManifest(value,env={},fetcher=fetch,provider='comet'){
+export async function checkPrivateManifest(value,env={},fetcher=(...args)=>fetch(...args),provider='comet'){
  const url=privateManifest(value,env,provider);if(!url)return 'invalid';
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
  try{
- const r=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(3500),headers:{accept:'application/json'}});
+ const r=await fetcher(url,{redirect:'error',signal:controller.signal,headers:{accept:'application/json'}});
  if(!r.ok)return 'unavailable';
  const m=await boundedJson(r);
  const streams=Array.isArray(m?.resources)&&m.resources.some(x=>x==='stream'||x?.name==='stream');
  return streams&&Array.isArray(m.types)&&m.types.some(x=>x==='movie'||x==='series')?'compatible-manifest':'incompatible';
- }catch{return 'unavailable'}
+ }catch{return 'unavailable'}finally{clearTimeout(timer)}
 }
 
 import {normalizeUpstreamStreams} from './upstream-streams.js';
 // Direct media origins are independently approved by the operator.
-export function privateCometAdapter(env={},fetcher=fetch){return privateProviderAdapter(env,fetcher,'comet')}
-export function privateStremThruAdapter(env={},fetcher=fetch){return privateProviderAdapter(env,fetcher,'stremthru')}
-export function privateAioStreamsAdapter(env={},fetcher=fetch){return privateProviderAdapter(env,fetcher,'aiostreams')}
-export function privateTorrentioAdapter(env={},fetcher=fetch){return privateProviderAdapter(env,fetcher,'torrentio')}
+export function privateCometAdapter(env={},fetcher=(...args)=>fetch(...args)){return privateProviderAdapter(env,fetcher,'comet')}
+export function privateStremThruAdapter(env={},fetcher=(...args)=>fetch(...args)){return privateProviderAdapter(env,fetcher,'stremthru')}
+export function privateAioStreamsAdapter(env={},fetcher=(...args)=>fetch(...args)){return privateProviderAdapter(env,fetcher,'aiostreams')}
+export function privateTorrentioAdapter(env={},fetcher=(...args)=>fetch(...args)){return privateProviderAdapter(env,fetcher,'torrentio')}
 function privateProviderAdapter(env,fetcher,provider){
  const manifest=privateManifest(provider==='comet'?env.PRIVATE_COMET_MANIFEST:provider==='stremthru'?env.PRIVATE_STREMTHRU_MANIFEST:provider==='aiostreams'?env.PRIVATE_AIOSTREAMS_MANIFEST:env.PRIVATE_TORRENTIO_MANIFEST,env,provider);
  if(!manifest)return [];
@@ -51,8 +52,9 @@ function privateProviderAdapter(env,fetcher,provider){
  return [{name:'private-'+provider,async search(type,id){
  if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
  const url=manifest.slice(0,-'manifest.json'.length)+'stream/'+type+'/'+encodeURIComponent(id)+'.json';
- const response=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(3500),headers:{accept:'application/json'}});
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
+ try{const response=await fetcher(url,{redirect:'error',signal:controller.signal,headers:{accept:'application/json'}});
  if(!response.ok)throw Error('Private provider unavailable');
- return normalizeUpstreamStreams(await boundedJson(response),{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true'}).map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));
+ return normalizeUpstreamStreams(await boundedJson(response),{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true'}).map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}finally{clearTimeout(timer)}
  }}];
 }
