@@ -11,12 +11,12 @@ test('private rejection metrics are aggregate and optional',async()=>{
  ]});
  const [adapter]=privateCometAdapter(env,fetcher);
  const items=await adapter.search('movie','tt2285752');
- assert.equal(items.length,1);
+ assert.equal(items.length,2);
+ assert.equal(items[1].quality,0);
  assert.equal(items[0].filename,'open.mp4');
  assert.equal(items[0].sizeBytes,1234);
  assert.deepEqual(points,[
- {indexes:['streamx-private-rejections'],blobs:['comet','unapprovedOrigin'],doubles:[1]},
- {indexes:['streamx-private-rejections'],blobs:['comet','missingQuality'],doubles:[1]}
+ {indexes:['streamx-private-rejections'],blobs:['comet','unapprovedOrigin'],doubles:[1]}
  ]);
  const [withoutMetrics]=privateCometAdapter({...env,METRICS:undefined},fetcher);
  assert.deepEqual(await withoutMetrics.search('movie','tt2285752'),items);
