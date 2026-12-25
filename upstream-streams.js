@@ -1,0 +1,19 @@
+import {httpsUrl} from './security.js';
+import {streamMetadata} from './stream-metadata.js';
+// Pure normalization for explicitly authorised direct media fixtures.
+// No network calls, upstream credentials, torrent retrieval or public endpoints.
+export function normalizeUpstreamStreams(payload,{type,id,allowedOrigins=[]}={}){
+ if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
+ if(!Array.isArray(payload?.streams)||payload.streams.length>100)return [];
+ const origins=new Set(allowedOrigins);const seen=new Set();
+ return payload.streams.flatMap(s=>{
+ if(!s||typeof s.title!=='string'||s.title.length>512||s.behaviorHints?.proxyHeaders||s.behaviorHints?.notWebReady)return [];
+ let u;try{u=httpsUrl(s.url)}catch{return []}
+ if(!origins.has(u.origin)||seen.has(u.href))return [];
+ const quality=Number(/\b(2160|1080|720|480|360)p\b/i.exec(s.title)?.[1]);
+ if(!quality)return [];
+ const hints=streamMetadata({filename:s.behaviorHints?.filename,sizeBytes:s.behaviorHints?.videoSize}).behaviorHints||{};
+ seen.add(u.href);
+ return [{id,type,title:s.title,url:u.href,quality,source:'Approved upstream',...(hints.filename?{filename:hints.filename}:{}),...(hints.videoSize?{sizeBytes:hints.videoSize}:{})}];
+ });
+}
