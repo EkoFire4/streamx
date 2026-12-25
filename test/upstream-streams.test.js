@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeUpstreamStreams} from '../upstream-streams.js';
+const options={type:'movie',id:'tt2285752',allowedOrigins:['https://example.test']};
+const stream={title:'Open film 720p',url:'https://example.test/film.mov',behaviorHints:{filename:'film.mov',videoSize:123}};
+test('normalizes approved direct media and deduplicates',()=>{
+ const results=normalizeUpstreamStreams({streams:[stream,stream]},options);
+ assert.equal(results.length,1);
+ assert.equal(results[0].filename,'film.mov');
+ assert.equal(results[0].sizeBytes,123);
+});
+test('rejects unapproved origins and unsupported streams',()=>{
+ assert.deepEqual(normalizeUpstreamStreams({streams:[{...stream,url:'https://other.test/film.mov'},{title:'Torrent 720p',infoHash:'a'.repeat(40)},{...stream,behaviorHints:{proxyHeaders:{request:{}}}}]},options),[]);
+});
