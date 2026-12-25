@@ -64,3 +64,11 @@ function privateProviderAdapter(env,fetcher,provider){
  return normalized.map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}finally{clearTimeout(timer)}
  }}];
 }
+
+// Fixed openly licensed title; no transfer or media URL returned.
+export async function checkPrivateCometSources(manifest,env={},fetcher=(...args)=>fetch(...args)){
+ const [adapter]=privateCometAdapter({...env,PRIVATE_COMET_MANIFEST:manifest},fetcher);
+ if(!adapter)return {state:'unconfigured'};
+ let report;
+ try{await adapter.search('movie','tt2285752',value=>{report=value});return report?{state:'responded',...report}:{state:'unavailable'};}catch{return {state:'unavailable'};}
+}
