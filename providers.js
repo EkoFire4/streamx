@@ -146,7 +146,7 @@ export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,
 }
 
 export async function resolveTorBoxLibrary(token,hash,expected,fetcher=fetch){
- if(!/^[a-f0-9]{40}$/i.test(hash)||expected?.index!==0)return null;
+ if(!/^[a-f0-9]{40}$/i.test(hash)||!Number.isSafeInteger(expected?.index)||expected.index<0)return null;
  const r=await fetcher('https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=false&limit=100',{headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(2500)});
  if(!r.ok)return null;
  const data=await boundedJson(r);
@@ -154,9 +154,10 @@ export async function resolveTorBoxLibrary(token,hash,expected,fetcher=fetch){
  const hits=data.data.filter(x=>typeof x?.hash==='string'&&x.hash.toLowerCase()===hash.toLowerCase()&&x.download_finished===true);
  if(hits.length!==1)return null;
  const item=hits[0];
- if(!Number.isSafeInteger(item.id)||item.id<0||!Array.isArray(item.files)||item.files.length!==1)return null;
- const f=item.files[0];
- if(!Number.isSafeInteger(f?.id)||f.id<0||!matchProviderFile([{index:0,path:f.name,sizeBytes:f.size}],expected))return null;
+ if(!Number.isSafeInteger(item.id)||item.id<0||!Array.isArray(item.files)||item.files.length>10000)return null;
+ const matches=item.files.filter(f=>Number.isSafeInteger(f?.id)&&f.id>=0&&matchProviderFile([{index:expected.index,path:f.name,sizeBytes:f.size}],expected));
+ if(matches.length!==1)return null;
+ const f=matches[0];
  return torBox(token,fetcher).resolve('torbox:torrent:'+item.id+':'+f.id);
 }
 
@@ -179,7 +180,7 @@ export async function resolveTorBoxWebLibrary(token,source,expected,fetcher=fetc
 
 // Separate availability from playback; no account mutation on stream lookup.
 export async function inspectTorBoxSource(token,hash,expected,fetcher=fetch){
- if(!/^[a-f0-9]{40}$/i.test(hash)||expected?.index!==0||typeof expected.path!=='string')return {state:'unknown'};
+ if(!/^[a-f0-9]{40}$/i.test(hash)||(!Number.isSafeInteger(expected?.index)||expected.index<0)||typeof expected.path!=='string')return {state:'unknown'};
  try{const url=await resolveTorBoxLibrary(token,hash,expected,fetcher);if(url)return {state:'playable',url};}catch{}
  const cache=await checkTorBoxCache(token,[hash],fetcher);
  return {state:cache[hash.toLowerCase()]==='cached'?'cached-not-resolved':'unknown'};
