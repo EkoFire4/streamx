@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {upstreamAdapters} from '../upstream-adapters.js';
+const config={baseUrl:'https://addon.example.test/config',permissionConfirmed:true,allowedOrigins:['https://media.example.test']};
+const env={ENABLE_APPROVED_UPSTREAMS:'true',APPROVED_UPSTREAMS:JSON.stringify([config])};
+test('upstream requires opt-in and permission',()=>{
+ assert.equal(upstreamAdapters({...env,ENABLE_APPROVED_UPSTREAMS:'false'}).length,0);
+ assert.equal(upstreamAdapters({...env,APPROVED_UPSTREAMS:JSON.stringify([{...config,permissionConfirmed:false}])}).length,0);
+});
+test('movie and episode requests preserve IDs and direct media metadata',async()=>{
+ for(const [type,id] of [['movie','tt2285752'],['series','tt1234567:1:2']]){
+ const [adapter]=upstreamAdapters(env,async(u,opts)=>{
+ assert.equal(decodeURIComponent(u.pathname),'/config/stream/'+type+'/'+id+'.json');
+ assert.equal(opts.redirect,'error');
+ return Response.json({streams:[{title:'Open fixture 720p',url:'https://media.example.test/film.mov',behaviorHints:{filename:'film.mov',videoSize:123}}]});
+ });
+ const [item]=await adapter.search(type,id);
+ assert.equal(item.id,id);assert.equal(item.type,type);assert.equal(item.sizeBytes,123);
+ }
+});
+test('invalid requests do not contact upstream and failures reject',async()=>{
+ let calls=0;const [adapter]=upstreamAdapters(env,async()=>{calls++;return new Response(null,{status:503})});
+ assert.deepEqual(await adapter.search('series','tt2285752'),[]);
+ assert.equal(calls,0);
+ await assert.rejects(adapter.search('movie','tt2285752'),/unavailable/);
+});
