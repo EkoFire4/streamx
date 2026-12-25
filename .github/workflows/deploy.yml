@@ -2,6 +2,10 @@ name: Deploy beta
 on:
   workflow_dispatch:
     inputs:
+      enable_approved_upstreams:
+        description: Enable administrator-configured permissioned media upstreams
+        type: boolean
+        default: false
       enable_torrents:
         description: Enable configured authorised torrent indexers
         type: boolean
@@ -39,6 +43,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           USER_VAULT_ID: ${{ vars.USER_VAULT_ID }}
           ROTATE_VAULT_KEY: ${{ inputs.rotate_vault_key }}
+          ENABLE_APPROVED_UPSTREAMS: ${{ inputs.enable_approved_upstreams }}
           ENABLE_TORRENTS: ${{ inputs.enable_torrents }}
           ENABLE_DEBRID: ${{ inputs.enable_debrid }}
           ENABLE_DEBRID_OPEN_TEST: ${{ inputs.enable_debrid_open_test }}
@@ -54,4 +59,4 @@ jobs:
               npx --yes wrangler@4 secret list | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{if(!JSON.parse(s).some(x=>x.name==="VAULT_KEY"))process.exit(1)})'
             fi
           fi
-          npx --yes wrangler@4 deploy --keep-vars --var ENABLE_TORRENTS:"$ENABLE_TORRENTS" --var ENABLE_CREDENTIALS:"$ENABLE_DEBRID" --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:true --var ENABLE_ARCHIVE:true --var ENABLE_DEBRID_OPEN_TEST:"$ENABLE_DEBRID_OPEN_TEST"
+          npx --yes wrangler@4 deploy --keep-vars --var ENABLE_APPROVED_UPSTREAMS:"$ENABLE_APPROVED_UPSTREAMS" --var ENABLE_TORRENTS:"$ENABLE_TORRENTS" --var ENABLE_CREDENTIALS:"$ENABLE_DEBRID" --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:true --var ENABLE_ARCHIVE:true --var ENABLE_DEBRID_OPEN_TEST:"$ENABLE_DEBRID_OPEN_TEST"
