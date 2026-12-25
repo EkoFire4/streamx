@@ -36,3 +36,9 @@ test('first-party fixture is explicitly opt-in and preserves configured provider
  assert.equal(adapters.length,2);
  assert.equal((await adapters[0].search('movie','tt2285752')).length,1);
 });
+
+test('first-party fixture uses service binding instead of public network',async()=>{
+ let calls=0;
+ const [adapter]=upstreamAdapters({ENABLE_APPROVED_UPSTREAMS:'true',ENABLE_UPSTREAM_FIXTURE:'true',OPEN_MEDIA_FIXTURE:{async fetch(u){calls++;assert.equal(u.pathname,'/stream/movie/tt2285752.json');return Response.json({streams:[{title:'Open film 720p',url:'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov'}]})}}},async()=>{throw Error('Unexpected public fetch')});
+ assert.equal((await adapter.search('movie','tt2285752')).length,1);assert.equal(calls,1);
+});
