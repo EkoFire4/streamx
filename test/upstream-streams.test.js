@@ -27,3 +27,11 @@ test('modern description-only streams and explicit 4K labels normalize without w
  assert.equal(item.quality,2160);assert.equal(item.title,candidate.description);assert.equal(item.sizeBytes,123);
  assert.deepEqual(normalizeUpstreamStreams({streams:[{...candidate,url:'https://other.test/film.mov'},{...candidate,behaviorHints:{notWebReady:true}}]},options),[]);
 });
+
+test('authorised torrent references require explicit opt-in and exact file index',()=>{
+ const s={title:'Licensed episode 1080p',infoHash:'A'.repeat(40),fileIdx:0,behaviorHints:{filename:'episode.mp4',videoSize:123}};
+ assert.deepEqual(normalizeUpstreamStreams({streams:[s]},options),[]);
+ const enabled={...options,type:'series',id:'tt1234567:1:2',allowTorrents:true};
+ const items=normalizeUpstreamStreams({streams:[s,s,{...s,fileIdx:undefined},{...s,fileIdx:-1},{...s,infoHash:'invalid'}]},enabled);
+ assert.equal(items.length,1);assert.equal(items[0].infoHash,'a'.repeat(40));assert.equal(items[0].fileIdx,0);assert.equal(items[0].filename,'episode.mp4');
+});
