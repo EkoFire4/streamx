@@ -12,3 +12,11 @@ test('normalizes approved direct media and deduplicates',()=>{
 test('rejects unapproved origins and unsupported streams',()=>{
  assert.deepEqual(normalizeUpstreamStreams({streams:[{...stream,url:'https://other.test/film.mov'},{title:'Torrent 720p',infoHash:'a'.repeat(40)},{...stream,behaviorHints:{proxyHeaders:{request:{}}}}]},options),[]);
 });
+
+test('resolution can be supplied by stream name or filename',()=>{
+ const options={type:'movie',id:'tt2285752',allowedOrigins:['https://example.test']};
+ for(const metadata of [{name:'HD 1080p'},{behaviorHints:{filename:'film.1080p.mov'}}]){
+ const items=normalizeUpstreamStreams({streams:[{title:'Open film',url:'https://example.test/film.mov',...metadata}]},options);
+ assert.equal(items.length,1);assert.equal(items[0].quality,1080);
+ }
+});
