@@ -7,9 +7,9 @@ test('Comet diagnostic reports only counts for fixed licensed title',async()=>{
  const report=await checkPrivateCometSources(manifest,env,async(url,options)=>{
  assert.equal(url,'https://comet.feels.legal/privateToken/stream/movie/tt2285752.json');
  assert.equal(options.redirect,'manual');
- return Response.json({streams:[{title:'Open movie',url:'https://media.example.org/open.mp4'},{title:'Open movie',url:'https://other.example.org/secret.mp4'}]});
+ return Response.json({streams:[{title:'Open movie',url:'https://media.example.org/open.mp4'},{title:'Open movie',url:'https://other.example.org/secret.mp4?token=private-test'}]});
  });
- assert.deepEqual(report,{state:'responded',received:2,accepted:1,rejected:{unapprovedOrigin:1}});
+ assert.deepEqual(report,{state:'responded',received:2,accepted:1,rejected:{unapprovedOrigin:1},rejectedOrigins:['https://other.example.org']});
 });
 test('Comet diagnostic distinguishes empty response and request failure',async()=>{
  assert.deepEqual(await checkPrivateCometSources(manifest,env,async()=>Response.json({streams:[]})),{state:'responded',received:0,accepted:0,rejected:{}});
