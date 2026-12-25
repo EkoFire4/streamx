@@ -57,7 +57,7 @@ function privateProviderAdapter(env,fetcher,provider){
  const url=manifest.slice(0,-'manifest.json'.length)+'stream/'+type+'/'+encodeURIComponent(id)+'.json';
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
  try{const response=await fetcher(url,{redirect:'error',signal:controller.signal,headers:{accept:'application/json'}});
- if(!response.ok)throw Error('Private provider unavailable');
+ if(!response.ok){try{await response.body?.cancel()}catch{}throw Error('Private provider unavailable');}
  return normalizeUpstreamStreams(await boundedJson(response),{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true'}).map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}finally{clearTimeout(timer)}
  }}];
 }
