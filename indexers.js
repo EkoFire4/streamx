@@ -35,8 +35,8 @@ export function indexerAdapters(env={},fetcher=fetch){
  if(!Array.isArray(items)||items.length>50)throw Error('Invalid indexer response');
  return items.flatMap(x=>{
  if(!x||typeof x.title!=='string')return [];
- const attrs=x['torznab:attr']??x.attr??[];if(!Array.isArray(attrs))return [];
- const a=Object.fromEntries(attrs.filter(v=>v&&typeof (v.name??v['@name'])==='string').map(v=>[v.name??v['@name'],v.value??v['@value']]));
+ const rawAttrs=x['torznab:attr']??x['newznab:attr']??x.attr??[];const attrs=Array.isArray(rawAttrs)?rawAttrs:rawAttrs&&typeof rawAttrs==='object'?[rawAttrs]:[];
+ const a=Object.fromEntries(attrs.filter(v=>v&&typeof (v.name??v['@name']??v['@_name'])==='string').map(v=>[v.name??v['@name']??v['@_name'],v.value??v['@value']??v['@_value']]));
  // Require explicit matching metadata and file index; never guess a file in a pack.
  if(String(a.imdb??a.imdbid).replace(/^tt/,'')!==m[1]||m[2]&&(Number(a.season)!==Number(m[2])||Number(a.episode)!==Number(m[3])))return [];
  const hash=a.infohash;const selected=a.fileidx==null?selectVideoFile(x.files,type,id):null;const rawIdx=a.fileidx??selected?.index;const idx=Number(rawIdx);const quality=Number(a.resolution??(/\b(2160|1080|720|480)p\b/i.exec(x.title)?.[1]));
