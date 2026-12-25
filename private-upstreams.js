@@ -4,6 +4,13 @@ export function privateManifest(value,env={},provider='comet'){
  if(typeof value!=='string'||value.length>4096)return null;
  let u;try{u=new URL(value)}catch{return null}
  if(u.protocol!=='https:'||u.username||u.password||u.port||u.search||u.hash)return null;
+ if(provider==='torrentio'){
+ if(env.ENABLE_PRIVATE_TORRENTIO!=='true'||typeof env.PRIVATE_TORRENTIO_ORIGIN!=='string')return null;
+ let approved;try{approved=new URL(env.PRIVATE_TORRENTIO_ORIGIN)}catch{return null}
+ if(approved.protocol!=='https:'||approved.origin!==env.PRIVATE_TORRENTIO_ORIGIN||u.origin!==approved.origin)return null;
+ if(!/^\/[A-Za-z0-9_~.,=%|+-]{1,2048}\/manifest\.json$/.test(u.pathname)||/%(?:2f|5c|00|0a|0d)/i.test(u.pathname))return null;
+ return u.href;
+ }
  if(provider==='aiostreams'){
  if(env.ENABLE_PRIVATE_AIOSTREAMS!=='true'||typeof env.PRIVATE_AIOSTREAMS_ORIGIN!=='string')return null;
  let approved;try{approved=new URL(env.PRIVATE_AIOSTREAMS_ORIGIN)}catch{return null}
@@ -36,15 +43,16 @@ import {normalizeUpstreamStreams} from './upstream-streams.js';
 export function privateCometAdapter(env={},fetcher=fetch){return privateProviderAdapter(env,fetcher,'comet')}
 export function privateStremThruAdapter(env={},fetcher=fetch){return privateProviderAdapter(env,fetcher,'stremthru')}
 export function privateAioStreamsAdapter(env={},fetcher=fetch){return privateProviderAdapter(env,fetcher,'aiostreams')}
+export function privateTorrentioAdapter(env={},fetcher=fetch){return privateProviderAdapter(env,fetcher,'torrentio')}
 function privateProviderAdapter(env,fetcher,provider){
- const manifest=privateManifest(provider==='comet'?env.PRIVATE_COMET_MANIFEST:provider==='stremthru'?env.PRIVATE_STREMTHRU_MANIFEST:env.PRIVATE_AIOSTREAMS_MANIFEST,env,provider);
+ const manifest=privateManifest(provider==='comet'?env.PRIVATE_COMET_MANIFEST:provider==='stremthru'?env.PRIVATE_STREMTHRU_MANIFEST:provider==='aiostreams'?env.PRIVATE_AIOSTREAMS_MANIFEST:env.PRIVATE_TORRENTIO_MANIFEST,env,provider);
  if(!manifest)return [];
- let origins;try{origins=JSON.parse((provider==='comet'?env.PRIVATE_COMET_MEDIA_ORIGINS:provider==='stremthru'?env.PRIVATE_STREMTHRU_MEDIA_ORIGINS:env.PRIVATE_AIOSTREAMS_MEDIA_ORIGINS)||'[]');if(!Array.isArray(origins)||origins.length>8||!origins.every(x=>typeof x==='string'&&new URL(x).protocol==='https:'&&new URL(x).origin===x))return []}catch{return []}
+ let origins;try{origins=JSON.parse((provider==='comet'?env.PRIVATE_COMET_MEDIA_ORIGINS:provider==='stremthru'?env.PRIVATE_STREMTHRU_MEDIA_ORIGINS:provider==='aiostreams'?env.PRIVATE_AIOSTREAMS_MEDIA_ORIGINS:env.PRIVATE_TORRENTIO_MEDIA_ORIGINS)||'[]');if(!Array.isArray(origins)||origins.length>8||!origins.every(x=>typeof x==='string'&&new URL(x).protocol==='https:'&&new URL(x).origin===x))return []}catch{return []}
  return [{name:'private-'+provider,async search(type,id){
  if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
  const url=manifest.slice(0,-'manifest.json'.length)+'stream/'+type+'/'+encodeURIComponent(id)+'.json';
  const response=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(3500),headers:{accept:'application/json'}});
  if(!response.ok)throw Error('Private provider unavailable');
- return normalizeUpstreamStreams(await boundedJson(response),{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true'}).map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':'Private AIOStreams'}));
+ return normalizeUpstreamStreams(await boundedJson(response),{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true'}).map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));
  }}];
 }
