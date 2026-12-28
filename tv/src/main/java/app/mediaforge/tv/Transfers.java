@@ -41,6 +41,7 @@ public final class Transfers extends Service {
             if(f.exists()&&!f.delete())throw new IOException();
         }
         Vault.save(c,"job-"+id,null);
+        Library.update(c,Library.WATCH,"offline-"+id,null);
     }
     static void launch(Context c,String id){
         Intent intent=new Intent(c,Transfers.class).putExtra("id",id);

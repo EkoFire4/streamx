@@ -84,6 +84,36 @@ public class TvTest {
             screen.onActivity(a->assertTrue(a.sidebar.hasFocus()));
         }
     }
+    @Test public void encryptedLibraryAndEpisodeProgress() throws Exception {
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String oldWatch=Vault.read(c,Library.WATCH),oldList=Vault.read(c,Library.LIST);
+        try{
+            Vault.save(c,Library.WATCH,null);Vault.save(c,Library.LIST,null);
+            String episode="tt1234567:1:2";
+            Library.progress(c,episode,"Private episode",61000,120000,false);
+            Library.progress(c,"tt1234567:1:3","Next",4000,120000,false);
+            assertEquals(1,Library.rows(c,Library.WATCH).length());
+            assertEquals(61000,Library.find(c,Library.WATCH,episode).getLong("position"));
+            assertFalse(c.getSharedPreferences("secure",0).getString(Library.WATCH,"").contains("Private episode"));
+            try(ActivityScenario<Home> scenario=ActivityScenario.launch(Home.class)){
+                scenario.onActivity(a->{
+                    a.screen("Title","");a.saveButton("tt1234567","series","Series title");
+                    a.content.getChildAt(2).performClick();
+                    a.library();
+                    assertTrue(((android.widget.TextView)a.getCurrentFocus()).getText().toString().contains("1:01"));
+                });
+                assertEquals(1,Library.rows(c,Library.LIST).length());
+                scenario.onActivity(a->{
+                    android.view.ViewGroup row=(android.view.ViewGroup)a.getCurrentFocus().getParent();
+                    row.getChildAt(1).performClick();
+                });
+                assertEquals(0,Library.rows(c,Library.WATCH).length());
+            }
+            Library.progress(c,episode,"Private episode",61000,120000,false);
+            Library.progress(c,episode,"Private episode",119000,120000,false);
+            assertNull(Library.find(c,Library.WATCH,episode));
+        }finally{Vault.save(c,Library.WATCH,oldWatch);Vault.save(c,Library.LIST,oldList);}
+    }
     @Test public void offlinePlayback() throws Exception {
         android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
         Context c=inst.getTargetContext();
@@ -94,6 +124,7 @@ public class TvTest {
             byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
         }
         Vault.save(c,"job-"+id,job.put("size",file.length()).put("title","Test").toString());
+        Library.update(c,Library.WATCH,"offline-"+id,new org.json.JSONObject().put("title","Test").put("position",1500));
         try(ActivityScenario<Player> scenario=ActivityScenario.launch(new android.content.Intent(c,Player.class).putExtra("job",id))){
             java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
             scenario.onActivity(a->{
@@ -104,6 +135,10 @@ public class TvTest {
                 });
             });
             assertTrue(latch.await(20,java.util.concurrent.TimeUnit.SECONDS));
+            scenario.onActivity(a->{
+                androidx.media3.common.Player player=((androidx.media3.ui.PlayerView)((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0)).getPlayer();
+                assertTrue("Resume from encrypted offline bookmark",player.getCurrentPosition()>=1400);
+            });
         }finally{Transfers.remove(c,id);}
     }
     @Test public void navigation() throws Exception {

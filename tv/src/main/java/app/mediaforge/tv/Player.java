@@ -9,13 +9,36 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 import android.net.Uri;
+import org.json.JSONObject;
 
 public final class Player extends Activity {
     private ExoPlayer engine;
     private PlayerView view;
     private long position;
+    private String key,title;
+    private boolean rendered,ended;
+    private void checkpoint(){
+        if(!rendered||engine==null)return;
+        try{Library.progress(this,key,title,engine.getCurrentPosition(),engine.getDuration(),ended);}
+        catch(Exception e){Toast.makeText(this,"Could not save progress",Toast.LENGTH_SHORT).show();}
+    }
+    private final Runnable tick=new Runnable(){
+        public void run(){
+            if(engine==null)return;
+            if(engine.isPlaying())checkpoint();
+            view.postDelayed(this,15000);
+        }
+    };
     public void onCreate(Bundle b){
         super.onCreate(b);
+        String job=getIntent().getStringExtra("job");
+        key=job==null?getIntent().getStringExtra("media"):"offline-"+job;
+        title=getIntent().getStringExtra("title");
+        try{
+            if(job!=null)title=Transfers.load(this,job).optString("title","Offline");
+            JSONObject row=key==null?null:Library.find(this,Library.WATCH,key);
+            if(row!=null)position=row.optLong("position");
+        }catch(Exception ignored){}
         if(b!=null)position=b.getLong("position");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         view=new PlayerView(this);
@@ -54,16 +77,23 @@ public final class Player extends Activity {
             engine=new ExoPlayer.Builder(this).build();
             view.setPlayer(engine);view.requestFocus();
             engine.addListener(new androidx.media3.common.Player.Listener(){
+                public void onRenderedFirstFrame(){rendered=true;}
+                public void onPlaybackStateChanged(int state){
+                    ended=state==androidx.media3.common.Player.STATE_ENDED;
+                    if(ended)checkpoint();
+                }
                 public void onPlayerError(PlaybackException error){
                     Toast.makeText(Player.this,"Playback failed. Try another format or refresh sources.",Toast.LENGTH_LONG).show();
                     finish();
                 }
             });
+            rendered=false;view.postDelayed(tick,15000);
             engine.setMediaItem(MediaItem.fromUri(uri));engine.seekTo(position);engine.prepare();engine.play();
         }catch(Exception e){finish();}
     }
     protected void onSaveInstanceState(Bundle b){b.putLong("position",engine==null?position:engine.getCurrentPosition());super.onSaveInstanceState(b);}
     protected void onStop(){
+        view.removeCallbacks(tick);checkpoint();
         if(engine!=null){position=engine.getCurrentPosition();view.setPlayer(null);engine.release();engine=null;}
         super.onStop();
     }
