@@ -39,7 +39,7 @@ public final class Home extends Activity {
     int returnIndex=-1;
     TextView status;
     ScrollView scroll;
-    int revision;
+    volatile int revision;
     volatile String builtin;
     final Posters posters=new Posters();
     interface Work<T>{T get() throws Exception;}
@@ -278,11 +278,15 @@ public final class Home extends Activity {
     void quick(String id,String title){
         screen(title,"Looking for a playable source…");
         button(content,"Choose source manually",()->sources(id,title)).requestFocus();
+        button(content,"Retry Quick Play",()->quick(id,title));
+        int generation=revision;
         work(()->{
             JSONArray list=null;
             try{list=Api.sources(this,id);}catch(Exception ignored){}
             if(list!=null&&list.length()>0)return list.getJSONObject(0);
+            if(generation!=revision)throw new Api.Failure("Cancelled");
             for(String base:Addons.installed(this)){
+                if(generation!=revision)throw new Api.Failure("Cancelled");
                 try{
                     list=Addons.direct(base,id);
                     if(list.length()>0)return list.getJSONObject(0);
@@ -353,7 +357,7 @@ public final class Home extends Activity {
         button(content,"▶   Quick Play   ·   First available source",()->go(()->sources(id,title),()->quick(id,title))).requestFocus();
         if(!id.contains(":"))saveButton(id,"movie",title);
         work(()->Addons.installed(this),addons->{
-            TextView b=button(content,"MediaForge   /   Play and download",()->go(()->sources(id,title),()->streams(id,title,null)));
+            button(content,"MediaForge   /   Play and download",()->go(()->sources(id,title),()->streams(id,title,null)));
             for(String base:addons)button(content,Uri.parse(base).getHost()+"   /   Play",()->go(()->sources(id,title),()->streams(id,title,base)));
             button(content,"Connect account or install add-on",()->go(()->sources(id,title),this::settings));
         });

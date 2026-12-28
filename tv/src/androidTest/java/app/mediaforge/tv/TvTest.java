@@ -124,6 +124,7 @@ public class TvTest {
             byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
         }
         Vault.save(c,"job-"+id,job.put("size",file.length()).put("title","Test").toString());
+        Library.update(c,Library.WATCH,"offline-"+id,new org.json.JSONObject().put("title","Test").put("position",1500));
         try(ActivityScenario<Player> scenario=ActivityScenario.launch(new android.content.Intent(c,Player.class).putExtra("job",id))){
             java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
             scenario.onActivity(a->{
@@ -134,6 +135,10 @@ public class TvTest {
                 });
             });
             assertTrue(latch.await(20,java.util.concurrent.TimeUnit.SECONDS));
+            scenario.onActivity(a->{
+                androidx.media3.common.Player player=((androidx.media3.ui.PlayerView)((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0)).getPlayer();
+                assertTrue("Resume from encrypted offline bookmark",player.getCurrentPosition()>=1400);
+            });
         }finally{Transfers.remove(c,id);}
     }
     @Test public void navigation() throws Exception {
