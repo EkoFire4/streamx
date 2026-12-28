@@ -99,6 +99,10 @@ final class Cinema {
         LinearLayout actions=h.line(true);actions.setTranslationX(-h.dp(4));details.addView(actions);
         primary=h.button(actions,type.equals("movie")?"▶   View sources":"▶   Episodes",this::open);
         TextView all=h.button(actions,"Collections",collections);
+        for(TextView action:new TextView[]{primary,all}){
+            action.setSingleLine();
+            action.setPadding(h.dp(10),h.dp(8),h.dp(10),h.dp(8));
+        }
         primary.setMinHeight(h.dp(38));all.setMinHeight(h.dp(38));
         LinearLayout caption=h.line(true);caption.setPadding(h.dp(30),0,h.dp(28),0);
         TextView heading=label(name,18,WHITE,1);heading.setTypeface(Typeface.DEFAULT_BOLD);
@@ -143,7 +147,16 @@ final class Cinema {
         if(more!=null&&films.size()>=20)h.button(strip,"Next page  →",more);
         View.OnKeyListener down=(v,k,e)->k==KeyEvent.KEYCODE_DPAD_DOWN&&e.getAction()==KeyEvent.ACTION_DOWN&&tiles.get(current).requestFocus();
         primary.setOnKeyListener(down);all.setOnKeyListener(down);
-        Trailer preview=new Trailer(h,frame);
+        int originalWidth=details.getLayoutParams().width;
+        Trailer preview=new Trailer(h,frame,fit->{
+            boolean playing=fit!=null;
+            ViewGroup.LayoutParams params=details.getLayoutParams();
+            params.width=playing?fit.details:originalWidth;
+            details.setLayoutParams(params);
+            title.setTextSize(playing?25:title.getText().length()>32?26:34);
+            summary.setMaxLines(playing||height<500?2:3);
+            art.animate().alpha(playing?.17f:1f).setDuration(240).start();
+        });
         h.trailer=preview;
         for(TextView tile:tiles)tile.setOnFocusChangeListener(wrap(tile.getOnFocusChangeListener(),preview));
         primary.setOnFocusChangeListener(wrap(primary.getOnFocusChangeListener(),preview));

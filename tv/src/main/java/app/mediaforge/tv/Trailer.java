@@ -13,7 +13,9 @@ final class Trailer {
     private WebView player;
     private Runnable pending;
     private static final String BASE="https://app.mediaforge.tv/";
-    Trailer(Home h,FrameLayout f){home=h;frame=f;}
+    interface Layout { void update(PreviewFit fit); }
+    private final Layout layout;
+    Trailer(Home h,FrameLayout f,Layout l){home=h;frame=f;layout=l;}
 
     static String video(JSONObject meta){
         for(String key:new String[]{"trailers","trailerStreams"}){
@@ -34,6 +36,7 @@ final class Trailer {
         WebView old=player;
         player=null;
         if(old!=null){
+            layout.update(null);
             frame.removeView(old);
             old.destroy();
         }
@@ -44,9 +47,8 @@ final class Trailer {
         if(id==null||!home.getSharedPreferences("prefs",0).getBoolean("trailers",true))return;
         pending=()->{
             if(!target.hasFocus()||!target.isShown()||!home.hasWindowFocus())return;
-            int width=frame.getWidth()-home.dp((int)(home.getResources().getConfiguration().screenWidthDp*.48f)+8);
-            int height=Math.min(frame.getHeight(),Math.max(home.dp(200),width*9/16));
-            if(width<home.dp(200)||height<home.dp(200))return;
+            PreviewFit fit=new PreviewFit(frame.getWidth(),frame.getHeight(),home.getResources().getDisplayMetrics().density);
+            if(fit.width==0)return;
             try{
                 WebView web=new WebView(home);
                 player=web;
@@ -66,7 +68,10 @@ final class Trailer {
                         return true;
                     }
                 });
-                frame.addView(web,new FrameLayout.LayoutParams(width,height,Gravity.RIGHT|Gravity.CENTER_VERTICAL));
+                FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(fit.width,fit.height,Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+                params.rightMargin=fit.inset;
+                layout.update(fit);
+                frame.addView(web,params);
                 web.setAlpha(0f);
                 web.animate().alpha(1f).setDuration(350).start();
                 boolean sound=home.getSharedPreferences("prefs",0).getBoolean("trailerSound",false);
@@ -91,7 +96,7 @@ final class Trailer {
         return "<!doctype html><meta name='viewport' content='width=device-width, initial-scale=1'>"+
             "<style>html,body,#video{margin:0;width:100%;height:100%;overflow:hidden}</style>"+
             "<div id='video'></div><script>window.previewState=0;function onYouTubeIframeAPIReady(){"+
-            "window.previewPlayer=new YT.Player('video',{videoId:'"+id+"',playerVars:{playsinline:1,origin:location.origin},"+
+            "window.previewPlayer=new YT.Player('video',{videoId:'"+id+"',playerVars:{playsinline:1,controls:0,origin:location.origin},"+
             "events:{onReady:function(e){"+(sound?"":"e.target.mute();")+"e.target.playVideo()},"+
             "onError:function(){previewState=-1},onAutoplayBlocked:function(){previewState=-1},"+
             "onStateChange:function(e){previewState=e.data===0?-1:e.data===1?1:0}}})}</script>"+
