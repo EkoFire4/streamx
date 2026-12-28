@@ -141,6 +141,10 @@ final class Cinema {
             });
             tile.setOnKeyListener((v,key,e)->{
                 if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                if(type.equals("movie")&&(key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||key==KeyEvent.KEYCODE_MEDIA_PLAY)){
+                    h.go(()->{h.returnIndex=idx;restore.run();},()->h.quick(id(m),m.optString("name",id(m))));
+                    return true;
+                }
                 if(key==KeyEvent.KEYCODE_DPAD_UP)return primary.requestFocus();
                 if(key==KeyEvent.KEYCODE_DPAD_LEFT&&idx==0){h.sidebar.focusActive();return true;}
                 int next=idx+(key==KeyEvent.KEYCODE_DPAD_RIGHT?1:key==KeyEvent.KEYCODE_DPAD_LEFT?-1:0);

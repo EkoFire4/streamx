@@ -10,7 +10,7 @@ import static app.mediaforge.tv.Home.*;
 final class Sidebar extends LinearLayout {
     private final Home home;
     private final ArrayList<TextView> entries=new ArrayList<>();
-    private final String[] labels={"Movies","Series","Search","Downloads","Settings"};
+    private final String[] labels={"Movies","Series","Search","Downloads","Settings","Library"};
     private int active;
     private final TextView account;
 
@@ -49,6 +49,7 @@ final class Sidebar extends LinearLayout {
                     case 2:h.search();break;
                     case 3:h.downloads();break;
                     case 4:h.settings();break;
+                    case 5:h.library();break;
                 }
             });
             v.setOnKeyListener((view,key,e)->{
@@ -103,10 +104,7 @@ final class Sidebar extends LinearLayout {
                 for(int i=0;i<3;i++){int y=5+i*7,x=i==1?15:9;
                     c.drawLine(3,y,x-2.5f,y,p);c.drawLine(x+2.5f,y,21,y,p);c.drawCircle(x,y,2.5f,p);}break;
             case 5:
-                p.setStyle(Paint.Style.FILL);
-                Path path=new Path();path.moveTo(1,21);path.lineTo(1,3);path.lineTo(5,3);path.lineTo(12,11);
-                path.lineTo(19,3);path.lineTo(23,3);path.lineTo(23,21);path.lineTo(18,21);path.lineTo(18,11);
-                path.lineTo(12,18);path.lineTo(6,11);path.lineTo(6,21);path.close();c.drawPath(path,p);break;
+                c.drawLine(4,4,4,20,p);c.drawLine(9,4,9,20,p);c.drawLine(14,4,20,20,p);break;
             }
             c.restore();
         }
