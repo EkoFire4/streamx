@@ -30,6 +30,7 @@ test("new episode outside library resolves only on playback and cannot be replay
       get: () => ({ fetch: async () => Response.json({ claimed: true }) }),
     },
   };
+  let mode = "normal";
   let posts = 0,
     selected,
     onlyCached;
@@ -55,6 +56,8 @@ test("new episode outside library resolves only on playback and cannot be replay
     const data = (x) => Response.json({ success: true, data: x });
     if (u.pathname.endsWith("checkcached"))
       return data([{ hash, files: [file] }]);
+    if (u.pathname.endsWith("mylist") && u.searchParams.get("files") === "true")
+      return data([{ id: 99, hash, download_finished: true, files: [file] }]);
     if (u.pathname.endsWith("mylist"))
       return data(posts ? [{ id: 99, hash }] : []);
     if (u.pathname.endsWith("createtorrent")) {
@@ -62,9 +65,14 @@ test("new episode outside library resolves only on playback and cannot be replay
       onlyCached = options.body.get("add_only_if_cached");
       return data({ torrent_id: 99 });
     }
+    if (u.pathname.endsWith("myitem") && mode === "outage")
+      return new Response(null, { status: 503 });
+    if (u.pathname.endsWith("myitem") && mode === "locked")
+      return data({ id: 99, hash, airlocked: true });
     if (u.pathname.endsWith("myitem"))
       return data({ id: 99, hash, download_finished: true, files: [file] });
     if (u.pathname.endsWith("requestdl")) {
+      if (mode === "denied") return new Response(secret, { status: 403 });
       selected = u.searchParams.get("file_id");
       return data("https://cdn.torbox.app/file.mp4");
     }
@@ -106,6 +114,15 @@ test("new episode outside library resolves only on playback and cannot be replay
   assert.equal(probe.status, 200);
   assert.equal(probe.headers.get("location"), null);
   assert.match(await probe.text(), /first 75 bytes/);
+  mode = "outage";
+  assert.equal((await call(url)).status, 307);
+  mode = "locked";
+  assert.equal((await call(url)).status, 403);
+  mode = "denied";
+  const denied = await call(url);
+  assert.equal(denied.status, 502);
+  assert.equal(await denied.text(), "TorBox download link returned HTTP 403");
+  assert.equal(posts, 1);
   await call(origin + "/api/config", {
     method: "DELETE",
     headers: { origin, authorization: "Bearer " + token },
