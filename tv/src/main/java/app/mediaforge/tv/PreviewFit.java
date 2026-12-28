@@ -10,7 +10,7 @@ final class PreviewFit {
         int available=Math.min(w-text-gap-inset,(h-2*gap)*16/9);
         // Leave artwork in place when the embed would fall below 200 dp tall.
         width=available*9/16>=Math.ceil(200*density)?available:0;
-        height=width*9/16;
+        height=Math.round(width*9f/16);
         details=w-width-inset-gap;
     }
 }
