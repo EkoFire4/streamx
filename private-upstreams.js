@@ -2,12 +2,12 @@ import {boundedJson} from './security.js';
 // Hosts must be explicitly enabled by the operator after permission review.
 export function privateManifest(value,env={},provider='comet'){
  if(typeof value!=='string'||value.length>4096)return null;
- let u;try{u=new URL(provider==='comet'?value.trim().replace(/^stremio:\/\//i,'https://'):value)}catch{return null}
+ let u;try{u=new URL((provider==='comet'||provider==='torrentio')?value.trim().replace(/^stremio:\/\//i,'https://'):value)}catch{return null}
  if(u.protocol!=='https:'||u.username||u.password||u.port||u.search||u.hash)return null;
  if(provider==='torrentio'){
  if(env.ENABLE_PRIVATE_TORRENTIO!=='true'||typeof env.PRIVATE_TORRENTIO_ORIGIN!=='string')return null;
  let approved;try{approved=new URL(env.PRIVATE_TORRENTIO_ORIGIN)}catch{return null}
- if(approved.protocol!=='https:'||approved.origin!==env.PRIVATE_TORRENTIO_ORIGIN||u.origin!==approved.origin)return null;
+ if(approved.protocol!=='https:'||approved.origin!==env.PRIVATE_TORRENTIO_ORIGIN.replace(/\/$/,'')||u.origin!==approved.origin)return null;
  if(!/^\/[A-Za-z0-9_~.,=%|+-]{1,2048}\/manifest\.json$/.test(u.pathname)||/%(?:2f|5c|00|0a|0d)/i.test(u.pathname))return null;
  return u.href;
  }
@@ -57,7 +57,7 @@ function privateProviderAdapter(env,fetcher,provider){
  const url=manifest.slice(0,-'manifest.json'.length)+'stream/'+type+'/'+encodeURIComponent(id)+'.json';
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),typeof report==='function'?20000:8000);
  let stage='connection-error';
- try{const response=await fetcher(url,{redirect:typeof report==='function'?'manual':'error',signal:controller.signal,headers:{accept:'application/json'}});
+ try{const response=await fetcher(url,{redirect:provider==='torrentio'||typeof report==='function'?'manual':'error',signal:controller.signal,headers:{accept:'application/json'}});
  if(!response.ok){const status=response.status;stage=status>=300&&status<400?'redirect-blocked':status>=400&&status<=599?'http-'+status:'http-error';try{await response.body?.cancel()}catch{}throw Error('Private provider unavailable');}
  stage='invalid-response';const diagnostics={};const rejectedOrigins=typeof report==='function'?new Set():undefined;const payload=await boundedJson(response);if(!Array.isArray(payload?.streams)||payload.streams.length>100)throw Error('Invalid stream response');const noticeCount=typeof report==='function'?payload.streams.filter(s=>{const label=[s?.name,s?.title,s?.description].filter(x=>typeof x==='string').join(' ').slice(0,1536);return /\b(?:rate limit|fair use|subscribe|subscription required|no streams found|no results|service unavailable|configure your|invalid api key|support elfhosted)\b/i.test(label)}).length:0;
  const normalized=normalizeUpstreamStreams(payload,{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true',diagnostics,rejectedOrigins});

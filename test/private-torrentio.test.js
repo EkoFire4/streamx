@@ -9,8 +9,23 @@ test('Torrentio adapter requires explicit approval and validates synthetic media
  assert.equal(privateManifest(manifest,env,'torrentio'),manifest);
  const [adapter]=privateTorrentioAdapter(env,async(url,options)=>{
  assert.equal(url,manifest.replace('manifest.json','stream/movie/tt2285752.json'));
- assert.equal(options.redirect,'error');
+ assert.equal(options.redirect,'manual');
  return Response.json({streams:[{title:'Open film 720p',url:'https://media.example.org/open.mp4'}]});
  });
  assert.equal((await adapter.search('movie','tt2285752'))[0].source,'Private Torrentio');
+});
+
+test('Torrentio accepts a configured origin with a root slash and normalizes Install links',()=>{
+ const origin='https://torrentio.strem.fun';
+ const path='/providers=yts|sort=qualitysize/manifest.json';
+ for(const suffix of ['','/']){
+  const env={ENABLE_PRIVATE_TORRENTIO:'true',PRIVATE_TORRENTIO_ORIGIN:origin+suffix};
+  for(const scheme of ['https','stremio']){
+   assert.equal(privateManifest(scheme+'://torrentio.strem.fun'+path,env,'torrentio'),origin+path);
+  }
+  for(const bad of ['http://torrentio.strem.fun'+path,origin+'.example.org'+path,origin+path+'?key=secret',origin+'/config%2Fother/manifest.json',origin+'/configure']){
+   assert.equal(privateManifest(bad,env,'torrentio'),null);
+  }
+  assert.equal(privateManifest(origin+path,{...env,PRIVATE_TORRENTIO_ORIGIN:origin+'/other'},'torrentio'),null);
+ }
 });
