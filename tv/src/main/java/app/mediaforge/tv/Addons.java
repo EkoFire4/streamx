@@ -55,7 +55,10 @@ final class Addons {
         for(int i=0;i<data.length()&&out.length()<30;i++){
             JSONObject s=data.optJSONObject(i);
             if(s==null||!https(s.optString("url"))||s.optJSONObject("behaviorHints")!=null&&s.optJSONObject("behaviorHints").has("proxyHeaders"))continue;
-            out.put(new JSONObject().put("url",s.getString("url")).put("label",s.optString("name","Add-on")+"  •  "+s.optString("title",s.optString("description","HTTPS video"))));
+            JSONObject hints=s.optJSONObject("behaviorHints");
+            out.put(new JSONObject().put("url",s.getString("url"))
+                .put("size",hints==null?0:hints.optLong("videoSize",0))
+                .put("file",hints==null?"":hints.optString("filename","")).put("label",s.optString("name","Add-on")+"  •  "+s.optString("title",s.optString("description","HTTPS video"))));
         }
         return out;
     }

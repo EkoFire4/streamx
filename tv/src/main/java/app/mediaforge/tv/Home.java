@@ -292,20 +292,30 @@ public final class Home extends Activity {
         button(content,"Choose source manually",()->sources(id,title)).requestFocus();
         button(content,"Retry Quick Play",()->quick(id,title));
         int generation=revision;
+        SharedPreferences prefs=getSharedPreferences("prefs",0);
+        SourcePolicy policy=new SourcePolicy(prefs);
         work(()->{
-            JSONArray list=null;
-            try{list=Api.sources(this,id);}catch(Exception ignored){}
-            if(list!=null&&list.length()>0)return list.getJSONObject(0);
-            if(generation!=revision)throw new Api.Failure("Cancelled");
+            JSONArray list=new JSONArray();
+            boolean failed=false;
+            try{list=policy.rank(Api.sources(this,id));}catch(Exception ignored){failed=true;}
+            if(list.length()>0)return list;
             for(String base:Addons.installed(this)){
                 if(generation!=revision)throw new Api.Failure("Cancelled");
                 try{
-                    list=Addons.direct(base,id);
-                    if(list.length()>0)return list.getJSONObject(0);
-                }catch(Exception ignored){}
+                    list=policy.rank(Addons.direct(base,id));
+                    if(list.length()>0)return list;
+                }catch(Exception ignored){failed=true;}
             }
-            throw new Api.Failure("No ready source. Check your providers or choose manually.");
-        },stream->{status.setText("Select another source if playback fails.");play(id,title,stream);});
+            throw new Api.Failure((policy.cap>0?"No matches with a known size under your limit. ":"No ready source. ")+
+                (failed?"Check provider connections.":"Try another provider."));
+        },list->{
+            status.setText("Select another source if playback fails.");
+            ArrayList<String> backups=new ArrayList<>();
+            if(prefs.getBoolean("fallback",true))
+                for(int i=1;i<Math.min(list.length(),4);i++)backups.add(list.getJSONObject(i).getString("url"));
+            launchPlayer(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title)
+                .putExtra("url",list.getJSONObject(0).getString("url")).putStringArrayListExtra("backups",backups));
+        });
     }
     void previewRow(String base,String type,String id,Runnable parent){
         HorizontalScrollView rail=new HorizontalScrollView(this);
@@ -366,7 +376,7 @@ public final class Home extends Activity {
     }
     void sources(String id,String title){
         screen(title,"Choose a provider for media you are authorised to access.");
-        button(content,"▶   Quick Play   ·   First available source",()->go(()->sources(id,title),()->quick(id,title))).requestFocus();
+        button(content,"▶   Quick Play   ·   Best match",()->go(()->sources(id,title),()->quick(id,title))).requestFocus();
         if(!id.contains(":"))saveButton(id,"movie",title);
         work(()->Addons.installed(this),addons->{
             button(content,"MediaForge   /   Play and download",()->go(()->sources(id,title),()->streams(id,title,null)));
@@ -376,8 +386,9 @@ public final class Home extends Activity {
     }
     void streams(String id,String title,String base){
         screen(title,"Checking available sources…");
-        work(()->base==null?Api.sources(this,id):Addons.direct(base,id),list->{
-            status.setText(list.length()==0?"No compatible sources. Try another provider.":list.length()+" sources   /   Choose a file");
+        SourcePolicy policy=new SourcePolicy(getSharedPreferences("prefs",0));
+        work(()->policy.rank(base==null?Api.sources(this,id):Addons.direct(base,id)),list->{
+            status.setText(list.length()==0?(policy.cap>0?"No known sizes within your limit. Check Settings.":"No compatible sources. Try another provider."):list.length()+" sources   /   Choose a file");
             for(int i=0;i<list.length();i++){
                 JSONObject s=list.getJSONObject(i);
                 TextView b=button(content,clean(s.getString("label")),()->go(()->streams(id,title,base),()->actions(id,title,s)));
@@ -416,6 +427,15 @@ public final class Home extends Activity {
             refresh.run();
         });
     }
+    void choice(String key,String label,String[] values){
+        SharedPreferences prefs=getSharedPreferences("prefs",0);
+        TextView option=button(content,label+"   ·   "+prefs.getString(key,values[0]),()->{});
+        option.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(label)
+            .setSingleChoiceItems(values,Arrays.asList(values).indexOf(prefs.getString(key,values[0])),(d,index)->{
+                prefs.edit().putString(key,values[index]).apply();
+                option.setText(label+"   ·   "+values[index]);d.dismiss();
+            }).show());
+    }
     void settings(){
         sidebar.select(4);
         screen("Settings","Choose a connection, then select Paste by QR to enter a private link from your phone.");
@@ -426,6 +446,10 @@ public final class Home extends Activity {
         if(getSharedPreferences("secure",0).contains("catalog"))button(content,"Restore default HoneyForge rows",()->forget("catalog"));
         button(content,"Add Stremio stream add-on",()->go(this::settings,()->setup(2)));
         button(content,"Manage installed stream add-ons",()->go(this::settings,this::manage));
+        choice("resolution","Preferred resolution",SourcePolicy.RES);
+        choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
+        content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));
+        toggle("fallback","Quick Play   ·   Try up to 3 alternatives",true);
         toggle("trailers","Autoplay YouTube trailers after 3 seconds",true);
         toggle("autoNext","Play next episode after 10 seconds",true);
         toggle("trailerSound","Trailer sound",false);

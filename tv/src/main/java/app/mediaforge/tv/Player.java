@@ -13,6 +13,7 @@ import org.json.JSONObject;
 
 public final class Player extends Activity {
     private ExoPlayer engine;
+    private Recovery recovery;
     private PlayerView view;
     private long position;
     private String key,title;
@@ -148,6 +149,23 @@ public final class Player extends Activity {
             engine=new ExoPlayer.Builder(this).setSeekBackIncrementMs(10000).setSeekForwardIncrementMs(10000).build();
             menu=new PlaybackMenu(this,engine);
             view.setPlayer(engine);view.requestFocus();
+            java.util.ArrayList<String> urls=getIntent().getStringArrayListExtra("backups");
+            if(id==null&&urls!=null&&!urls.isEmpty()){
+                java.util.ArrayList<MediaItem> alternatives=new java.util.ArrayList<>();
+                for(String url:urls)if(Addons.https(url))alternatives.add(MediaItem.fromUri(url));
+                recovery=new Recovery(engine,alternatives,new Recovery.Callback(){
+                    public void switching(MediaItem next,long ms){
+                        checkpoint();
+                        rendered=false;position=ms;
+                        menu.close();
+                        String current=next.localConfiguration.uri.toString();
+                        urls.remove(current);
+                        getIntent().putExtra("url",current).putStringArrayListExtra("backups",urls);
+                        Toast.makeText(Player.this,"Trying another source at "+Library.clock(ms),Toast.LENGTH_SHORT).show();
+                    }
+                    public void exhausted(){playbackFailed();}
+                },20000);
+            }
             engine.addListener(new androidx.media3.common.Player.Listener(){
                 public void onRenderedFirstFrame(){rendered=true;}
                 public void onPlaybackStateChanged(int state){
@@ -155,16 +173,20 @@ public final class Player extends Activity {
                     if(ended){checkpoint();checkNext();}else cancelNext();
                 }
                 public void onPlayerError(PlaybackException error){
-                    Toast.makeText(Player.this,"Playback failed. Try another format or refresh sources.",Toast.LENGTH_LONG).show();
-                    finish();
+                    if(recovery==null)playbackFailed();
                 }
             });
             rendered=false;view.postDelayed(tick,15000);
             engine.setMediaItem(MediaItem.fromUri(uri));engine.seekTo(position);engine.prepare();engine.play();
         }catch(Exception e){finish();}
     }
+    private void playbackFailed(){
+        Toast.makeText(this,"Playback failed. Choose another source or check your connection.",Toast.LENGTH_LONG).show();
+        finish();
+    }
     protected void onSaveInstanceState(Bundle b){b.putLong("position",engine==null?position:engine.getCurrentPosition());super.onSaveInstanceState(b);}
     protected void onStop(){
+        if(recovery!=null){recovery.close();recovery=null;}
         menu=null;view.removeCallbacks(tick);checkpoint();
         if(engine!=null){position=engine.getCurrentPosition();view.setPlayer(null);engine.release();engine=null;}
         super.onStop();
