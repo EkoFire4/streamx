@@ -21,6 +21,15 @@ public final class Home extends Activity {
     final ArrayDeque<Runnable> history=new ArrayDeque<>();
     LinearLayout content,stage;
     Sidebar sidebar;
+    Trailer trailer;
+    @Override protected void onPause(){
+        if(trailer!=null)trailer.stop();
+        super.onPause();
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(!focused&&trailer!=null)trailer.stop();
+    }
     int returnIndex=-1;
     TextView status;
     ScrollView scroll;
@@ -65,6 +74,7 @@ public final class Home extends Activity {
         p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(t,p);return t;
     }
     void screen(String title,String subtitle){
+        if(trailer!=null){trailer.stop();trailer=null;}
         revision++;posters.reset();stage.setVisibility(View.GONE);stage.removeAllViews();
         scroll.setVisibility(View.VISIBLE);content.removeAllViews();scroll.scrollTo(0,0);
         TextView h=text(title,26,WHITE);h.setTypeface(Typeface.DEFAULT_BOLD);content.addView(h);
@@ -249,6 +259,16 @@ public final class Home extends Activity {
         for(File f:Transfers.locations(this))if(f.getAbsolutePath().equals(saved))return f;
         throw new Api.Failure("Reconnect storage or select Internal in Settings.");
     }
+    void toggle(String key,String label,boolean initial){
+        android.content.SharedPreferences prefs=getSharedPreferences("prefs",0);
+        TextView row=button(content,"",()->{});
+        Runnable refresh=()->row.setText(label+(prefs.getBoolean(key,initial)?"   ·   On":"   ·   Off"));
+        refresh.run();
+        row.setOnClickListener(v->{
+            prefs.edit().putBoolean(key,!prefs.getBoolean(key,initial)).apply();
+            refresh.run();
+        });
+    }
     void settings(){
         sidebar.select(4);
         screen("Settings","Use your Fire TV phone keyboard to enter private links. Never share them.");
@@ -259,6 +279,8 @@ public final class Home extends Activity {
         if(getSharedPreferences("secure",0).contains("catalog"))button(content,"Restore default HoneyForge rows",()->forget("catalog"));
         button(content,"Add Stremio stream add-on",()->go(this::settings,()->setup(2)));
         button(content,"Manage installed stream add-ons",()->go(this::settings,this::manage));
+        toggle("trailers","Autoplay YouTube trailers after 3 seconds",true);
+        toggle("trailerSound","Trailer sound",false);
         content.addView(text("Download location   /   App files are removed on uninstall",15,MUTED));
         for(File dir:Transfers.locations(this)){
             boolean active=dir.getAbsolutePath().equals(getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath()));

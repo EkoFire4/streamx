@@ -60,6 +60,13 @@ final class Cinema {
         int selected=current;
         h.go(()->{h.returnIndex=selected;restore.run();},()->h.openTitle(id(m),type,m.optString("name",id(m))));
     }
+    private View.OnFocusChangeListener wrap(View.OnFocusChangeListener previous,Trailer preview){
+        return (view,focused)->{
+            if(previous!=null)previous.onFocusChange(view,focused);
+            if(focused)preview.schedule(films.get(current),view);
+            else preview.stop();
+        };
+    }
     void render(JSONArray list,Runnable more)throws Exception{
         for(int i=0;i<list.length()&&films.size()<80;i++){
             JSONObject m=list.optJSONObject(i);
@@ -136,6 +143,10 @@ final class Cinema {
         if(more!=null&&films.size()>=20)h.button(strip,"Next page  →",more);
         View.OnKeyListener down=(v,k,e)->k==KeyEvent.KEYCODE_DPAD_DOWN&&e.getAction()==KeyEvent.ACTION_DOWN&&tiles.get(current).requestFocus();
         primary.setOnKeyListener(down);all.setOnKeyListener(down);
+        Trailer preview=new Trailer(h,frame);
+        h.trailer=preview;
+        for(TextView tile:tiles)tile.setOnFocusChangeListener(wrap(tile.getOnFocusChangeListener(),preview));
+        primary.setOnFocusChangeListener(wrap(primary.getOnFocusChangeListener(),preview));
         int selected=Math.min(Math.max(0,h.returnIndex),films.size()-1);
         boolean returning=h.returnIndex>=0;h.returnIndex=-1;
         show(selected);

@@ -5,6 +5,40 @@ import android.content.Context;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class TvTest {
+    @Test public void trailerMetadata() throws Exception {
+        assertNull(Trailer.video(new org.json.JSONObject("{trailers:[{source:'bad/link123'},{type:'Clip',source:'abcdefghijk'}]}")));
+        assertEquals("abc-123_XYZ",Trailer.video(new org.json.JSONObject("{trailerStreams:[{ytId:'abc-123_XYZ'}]}")));
+        assertEquals("cdx31ak4KbQ",Trailer.video(new org.json.JSONObject("{trailers:[{source:'cdx31ak4KbQ',type:'Trailer'}]}")));
+    }
+    @Test public void trailerDelayAndStop() throws Exception {
+        org.json.JSONObject film=new org.json.JSONObject("{id:'tt1375666',name:'Inception',trailers:[{source:'cdx31ak4KbQ'}]}");
+        java.util.concurrent.CountDownLatch created=new java.util.concurrent.CountDownLatch(1);
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                a.screen("Movies","Popular");
+                a.sidebar.focusActive();
+                try{new Cinema(a,"movie","Popular",()->{},()->{}).render(new org.json.JSONArray().put(film),null);}
+                catch(Exception ex){throw new AssertionError(ex);}
+                android.view.ViewGroup frame=(android.view.ViewGroup)a.stage.getChildAt(0);
+                frame.setOnHierarchyChangeListener(new android.view.ViewGroup.OnHierarchyChangeListener(){
+                    public void onChildViewAdded(android.view.View p,android.view.View v){
+                        if(v instanceof android.webkit.WebView)created.countDown();
+                    }
+                    public void onChildViewRemoved(android.view.View p,android.view.View v){}
+                });
+            });
+            android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+            inst.waitForIdleSync();
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
+            assertFalse(created.await(2,java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(created.await(8,java.util.concurrent.TimeUnit.SECONDS));
+            screen.onActivity(a->{
+                a.sidebar.focusActive();
+                android.view.ViewGroup frame=(android.view.ViewGroup)a.stage.getChildAt(0);
+                for(int i=0;i<frame.getChildCount();i++)assertFalse(frame.getChildAt(i) instanceof android.webkit.WebView);
+            });
+        }
+    }
     @Test public void cinemaRemote() throws Exception {
         android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
         org.json.JSONArray titles=new org.json.JSONArray("[{id:'tt1234567',name:'First'},{id:'tt7654321',name:'Second'}]");
