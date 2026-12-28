@@ -6,6 +6,21 @@ export const testPanel = `<section class="panel" id="source-test"><h2>Check Nuvi
 <p role="status" id="source-result"></p></section>`;
 
 export const testScript = String.raw`
+function retryText(retry){
+ if(!Number.isSafeInteger(retry?.seconds)||retry.seconds<1)return 'Try again later.';
+ const date=new Date(Date.now()+retry.seconds*1000).toLocaleString();
+ return (retry.source==='provider'?'Torrentio asked us to wait until ':'MediaForge paused checks until ')+date+'. Availability may take longer.';
+}
+const direct=document.getElementById('copy-direct');
+if(direct)direct.onclick=async()=>{
+ const message=document.getElementById('direct-status');
+ const value=document.getElementById('private-torrentio').value.trim().replace(/^stremio:\/\//i,'https://');
+ if(!/^https:\/\/torrentio\.strem\.fun\/[A-Za-z0-9_~.,=%|+-]{1,2048}\/manifest\.json$/.test(value)||/%(?:2f|5c|00|0a|0d)/i.test(value)){
+  message.textContent='Use your original Torrentio Install link ending in /manifest.json.';return;
+ }
+ try{await navigator.clipboard.writeText(value);message.textContent='Private link copied. Paste it into Nuvio only.'}
+ catch{message.textContent='Clipboard unavailable. Copy the original link from Torrentio.'}
+};
 const testButton=document.getElementById('test-sources');
 if(testButton)testButton.onclick=async()=>{
  const result=document.getElementById('source-result');
@@ -24,7 +39,7 @@ if(testButton)testButton.onclick=async()=>{
   const data=await r.json();
   const status=r.headers.get('X-Torrentio-Status');
   const messages={
-    'http-429':'Torrentio rate limited this request. Wait before retrying.',
+    'http-429':'Torrentio rate limited this request. '+retryText({seconds:Number(r.headers.get('X-Torrentio-Retry-After')),source:r.headers.get('X-Torrentio-Retry-Source')}),
     'unapproved-origin':'Torrentio returned links from an unapproved media host.',
     'unresolved':'No playable link resolved. Check your Debrid connection and library.',
     'empty':'Torrentio returned no matches.',

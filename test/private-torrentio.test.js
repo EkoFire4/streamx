@@ -54,3 +54,24 @@ test('live stream diagnostics distinguish rate limiting from empty results',asyn
  await assert.rejects(adapter.search('movie','tt2285752'));
  assert.equal(reason,'http-429');
 });
+
+import {retryWindow} from '../torrentio-cooldown.js';
+test('honour Retry-After dates and use a local pause when absent',()=>{
+ assert.deepEqual(retryWindow(null),{seconds:300,source:'local'});
+ assert.deepEqual(retryWindow('Thu, 01 Jan 1970 00:02:00 GMT',0),{seconds:120,source:'provider'});
+});
+test('a private 429 pauses source checks across titles without storing the manifest',async()=>{
+ const saved=new Map(),reports=[];
+ const cache={match:k=>saved.get(k)?.clone(),put:(k,v)=>saved.set(k,v)};
+ const env={ENABLE_PRIVATE_TORRENTIO:'true',PRIVATE_TORRENTIO_ORIGIN:'https://addon.example.org',PRIVATE_TORRENTIO_MANIFEST:'https://addon.example.org/private-value/manifest.json',torrentioCooldownCache:cache};
+ let calls=0;
+ const fetcher=async()=>{calls++;return new Response(null,{status:429,headers:{'retry-after':'180'}})};
+ const [adapter]=privateTorrentioAdapter(env,fetcher);
+ for(const id of ['tt2285752','tt1254207'])await assert.rejects(adapter.search('movie',id,d=>reports.push(d)));
+ assert.equal(calls,1);assert.equal(reports[0].retry.seconds,180);
+ assert.equal(reports[1].retry.source,'provider');
+ for(const [key,response] of saved)assert.ok(!(key+await response.text()).includes('private-value'));
+ const [other]=privateTorrentioAdapter({...env,PRIVATE_TORRENTIO_MANIFEST:'https://addon.example.org/other/manifest.json'},fetcher);
+ await assert.rejects(other.search('movie','tt2285752'));
+ assert.equal(calls,2);
+});

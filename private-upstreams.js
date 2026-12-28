@@ -1,3 +1,4 @@
+import {cooldown,retryWindow} from './torrentio-cooldown.js';
 import {boundedJson} from './security.js';
 // Hosts must be explicitly enabled by the operator after permission review.
 export function privateManifest(value,env={},provider='comet'){
@@ -55,16 +56,27 @@ function privateProviderAdapter(env,fetcher,provider){
  return [{name:'private-'+provider,async search(type,id,report){
  if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
  if(provider==='torrentio'&&!report&&env.torrentioReport)report=env.torrentioReport;
+ const gate=provider==='torrentio'?await cooldown(manifest,env.torrentioCooldownCache):{};
+ if(gate.remaining){
+  report?.({reason:'http-429',retry:gate.remaining});
+  throw Error('Private provider cooling down');
+ }
+ let retry;
  const url=manifest.slice(0,-'manifest.json'.length)+'stream/'+type+'/'+encodeURIComponent(id)+'.json';
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),report&&report!==env.torrentioReport?20000:8000);
  let stage='connection-error';
  try{const response=await fetcher(url,{redirect:provider==='torrentio'||typeof report==='function'?'manual':'error',signal:controller.signal,headers:{accept:'application/json'}});
- if(!response.ok){const status=response.status;stage=status>=300&&status<400?'redirect-blocked':status>=400&&status<=599?'http-'+status:'http-error';try{await response.body?.cancel()}catch{}throw Error('Private provider unavailable');}
+ if(!response.ok){const status=response.status;
+ if(provider==='torrentio'&&status===429){
+  retry=retryWindow(response.headers.get('retry-after'));
+  await gate.save?.(retry);
+ }
+ stage=status>=300&&status<400?'redirect-blocked':status>=400&&status<=599?'http-'+status:'http-error';try{await response.body?.cancel()}catch{}throw Error('Private provider unavailable');}
  stage='invalid-response';const diagnostics={};const rejectedOrigins=typeof report==='function'?new Set():undefined;const payload=await boundedJson(response);if(!Array.isArray(payload?.streams)||payload.streams.length>100)throw Error('Invalid stream response');const noticeCount=typeof report==='function'?payload.streams.filter(s=>{const label=[s?.name,s?.title,s?.description].filter(x=>typeof x==='string').join(' ').slice(0,1536);return /\b(?:rate limit|fair use|subscribe|subscription required|no streams found|no results|service unavailable|configure your|invalid api key|support elfhosted)\b/i.test(label)}).length:0;
  const normalized=normalizeUpstreamStreams(payload,{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true',diagnostics,rejectedOrigins});
  if(typeof report==='function')report({received:Array.isArray(payload?.streams)?payload.streams.length:0,accepted:normalized.length,rejected:diagnostics,...(noticeCount?{possibleNotices:noticeCount}:{}),...(rejectedOrigins?.size?{rejectedOrigins:[...rejectedOrigins]}:{})});
  try{for(const [reason,count] of Object.entries(diagnostics))env.METRICS?.writeDataPoint({indexes:['streamx-private-rejections'],blobs:[provider,reason],doubles:[count]})}catch{}
- return normalized.map(x=>({...x,...(provider==='torrentio'&&x.filename?{filePath:x.filename}:{}),source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}catch(error){if(typeof report==='function')report({reason:controller.signal.aborted?'timeout':stage});throw error;}finally{clearTimeout(timer)}
+ return normalized.map(x=>({...x,...(provider==='torrentio'&&x.filename?{filePath:x.filename}:{}),source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}catch(error){if(typeof report==='function')report({reason:controller.signal.aborted?'timeout':stage,...(retry?{retry}:{})});throw error;}finally{clearTimeout(timer)}
  }}];
 }
 
