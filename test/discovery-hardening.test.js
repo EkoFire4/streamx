@@ -17,3 +17,12 @@ test('invalid configured feed preserves local discovery',async()=>{
  assert.equal(result.degraded,true);
  assert.equal(result.items.length,1);
 });
+
+test('discovery metrics distinguish empty, matched and failed adapters without exposing secrets',async()=>{
+ const points=[];const env={METRICS:{writeDataPoint:p=>points.push(p)}};
+ const item=local.find(x=>x.id==='streamx:tears-of-steel');
+ const result=await discover('movie',item.id,env,[{search:async()=>[]},{search:async()=>[item]},{search:async()=>{throw Error('secret')}}]);
+ assert.equal(result.degraded,true);assert.equal(result.items.length,1);
+ assert.deepEqual(points.map(p=>p.blobs[1]).sort(),['empty','error','matched']);
+ assert.equal(JSON.stringify(points).includes('secret'),false);
+});

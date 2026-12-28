@@ -57,11 +57,11 @@ export function allDebrid(token,fetcher=fetch){
  // Resolve an existing, explicitly selected TorBox library file; never expose API-key permalinks.
 export function torBox(token,fetcher=fetch){
  return {name:'TorBox',async resolve(asset){
- const m=/^torbox:(torrent|web):(\d{1,15}):(\d{1,15})$/.exec(asset);if(!m)throw Error('Invalid asset');
- const kind=m[1]==='torrent'?'torrents':'webdl';
+ const m=/^torbox:(torrent|web|usenet):(\d{1,15}):(\d{1,15})$/.exec(asset);if(!m)throw Error('Invalid asset');
+ const kind={torrent:'torrents',web:'webdl',usenet:'usenet'}[m[1]];
  const u=new URL('https://api.torbox.app/v1/api/'+kind+'/requestdl');
- u.searchParams.set('token',token);u.searchParams.set(m[1]==='torrent'?'torrent_id':'web_id',m[2]);u.searchParams.set('file_id',m[3]);u.searchParams.set('redirect','false');
- const r=await fetcher(u,{redirect:'error',signal:AbortSignal.timeout(2500)});
+ u.searchParams.set('token',token);u.searchParams.set(m[1]+'_id',m[2]);u.searchParams.set('file_id',m[3]);u.searchParams.set('redirect','false');
+ const r=await fetcher(u,{redirect:'manual',signal:AbortSignal.timeout(2500)});
  if(!r.ok)throw Error('Provider unavailable');
  const data=await boundedJson(r,65536);if(data?.success!==true||typeof data.data!=='string')throw Error('Link unavailable');
  const link=httpsUrl(data.data);if(link.hostname==='api.torbox.app'||link.href.includes(token)||decodeURIComponent(link.href).includes(token))throw Error('Unsafe playback link');
@@ -150,7 +150,7 @@ export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,
 
 export async function resolveTorBoxLibrary(token,hash,expected,fetcher=fetch){
  if(!/^[a-f0-9]{40}$/i.test(hash)||!Number.isSafeInteger(expected?.index)||expected.index<0)return null;
- const r=await fetcher('https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=false&limit=100',{headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(2500)});
+ const r=await fetcher('https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=false&limit=100',{headers:{authorization:'Bearer '+token},redirect:'manual',signal:AbortSignal.timeout(2500)});
  if(!r.ok)return null;
  const data=await boundedJson(r);
  if(data?.success!==true||!Array.isArray(data.data)||data.data.length>100)return null;
@@ -158,7 +158,12 @@ export async function resolveTorBoxLibrary(token,hash,expected,fetcher=fetch){
  if(hits.length!==1)return null;
  const item=hits[0];
  if(!Number.isSafeInteger(item.id)||item.id<0)return null;
- const f=torBoxFile(item.files,expected);
+ // TorBox can omit non-video entries. Match sparse lists by unique name.
+ let f=torBoxFile(item.files,expected);
+ if(!f&&Array.isArray(item.files)&&expected.index>=item.files.length&&item.files.length<=10000){
+ const hits=item.files.filter(x=>typeof x?.name==='string'&&matchProviderFile([{index:expected.index,path:expected.path.includes('/')?x.name:x.name.split('/').pop(),sizeBytes:x.size}],expected));
+ if(hits.length===1&&Number.isSafeInteger(hits[0].id)&&hits[0].id>=0&&item.files.filter(x=>x?.id===hits[0].id).length===1)f=hits[0];
+ }
  if(!f)return null;
  return torBox(token,fetcher).resolve('torbox:torrent:'+item.id+':'+f.id);
 }
@@ -182,7 +187,7 @@ export async function resolveTorBoxWebLibrary(token,source,expected,fetcher=fetc
 
 // Separate availability from playback; no account mutation on stream lookup.
 export async function inspectTorBoxSource(token,hash,expected,fetcher=fetch){
- if(!/^[a-f0-9]{40}$/i.test(hash)||!Number.isSafeInteger(expected?.index)||expected.index<0||typeof expected.path!=='string')return {state:'unknown'};
+ if(!/^[a-f0-9]{40}$/i.test(hash)||(!Number.isSafeInteger(expected?.index)||expected.index<0)||typeof expected.path!=='string')return {state:'unknown'};
  try{const url=await resolveTorBoxLibrary(token,hash,expected,fetcher);if(url)return {state:'playable',url};}catch{}
  const cache=await checkTorBoxCache(token,[hash],fetcher);
  return {state:cache[hash.toLowerCase()]==='cached'?'cached-not-resolved':'unknown'};
