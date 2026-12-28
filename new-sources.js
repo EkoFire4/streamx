@@ -1,3 +1,4 @@
+import { isMediaHost, relayMedia } from "./torbox-media.js";
 import { LinkFailure } from "./torbox-link.js";
 import { kvGate } from "./provider-fetch.js";
 import { cooldown, retryWindow } from "./torrentio-cooldown.js";
@@ -387,13 +388,13 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
       )
         return fail(409, "File mismatch");
       stage = "TorBox download link";
-      const location = await torBox(token, fetcher).resolve(
+      const location = await torBox(token, fetcher).playback(
         "torbox:torrent:" + hits[0].id + ":" + file.id,
       );
       if (req.headers.get("X-MediaForge-Probe") === "range") {
         stage = "TorBox media check";
-        const target = new URL(location);
-        if (!target.hostname.endsWith(".torbox.app") || target.port)
+        const target = location.privateMedia ?? new URL(location);
+        if (!isMediaHost(target))
           return fail(502, "Link issued. Media host cannot be checked here.");
         const media = await fetcher(target, {
           headers: { Range: "bytes=0-1023" },
@@ -431,6 +432,8 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
           await media.body?.cancel().catch(() => {});
         }
       }
+      if (location.privateMedia)
+        return await relayMedia(location.privateMedia, req, size, fetcher);
       return new Response(null, {
         status: 307,
         headers: { ...headers, location },

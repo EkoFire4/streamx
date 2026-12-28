@@ -1,3 +1,4 @@
+import { isMediaHost } from "./torbox-media.js";
 import { boundedJson, httpsUrl } from "./security.js";
 
 // Only fixed messages cross the playback boundary. Provider bodies can include credentials.
@@ -19,7 +20,7 @@ export class LinkFailure extends Error {
   }
 }
 
-function validate(value, token, redirect) {
+function validate(value, token, redirect, privatePlayback) {
   if (typeof value !== "string" || !value.trim())
     throw new LinkFailure("missing");
   try {
@@ -31,7 +32,10 @@ function validate(value, token, redirect) {
       throw new LinkFailure("unsafe");
     let decoded = link.href;
     for (let i = 0; i < 3; i++) {
-      if (decoded.includes(token)) throw new LinkFailure("unsafe");
+      if (decoded.includes(token)) {
+        if (privatePlayback && isMediaHost(link)) return { privateMedia: link };
+        throw new LinkFailure("unsafe");
+      }
       const next = decodeURIComponent(decoded);
       if (next === decoded) break;
       decoded = next;
@@ -43,7 +47,12 @@ function validate(value, token, redirect) {
   }
 }
 
-export async function requestLink(url, token, fetcher) {
+export async function requestLink(
+  url,
+  token,
+  fetcher,
+  privatePlayback = false,
+) {
   // Retry only the read-only link request, never the transfer. Keep the
   // API URL server-side even when using TorBox's redirect response mode.
   for (const redirect of [false, true]) {
@@ -61,7 +70,12 @@ export async function requestLink(url, token, fetcher) {
     }
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       await response.body?.cancel();
-      return validate(response.headers.get("location"), token, true);
+      return validate(
+        response.headers.get("location"),
+        token,
+        true,
+        privatePlayback,
+      );
     }
     if (!response.ok) {
       await response.body?.cancel();
@@ -100,6 +114,14 @@ export async function requestLink(url, token, fetcher) {
       if (!redirect) continue;
       throw new LinkFailure("missing");
     }
-    return validate(result.data, token, false);
+    // Never follow an API permalink supplied in a response. Rebuild the
+    // redirect request from the verified transfer and file identifiers.
+    if (
+      privatePlayback &&
+      !redirect &&
+      /^https:\/\/api\.torbox\.app\//i.test(result.data)
+    )
+      continue;
+    return validate(result.data, token, false, privatePlayback);
   }
 }

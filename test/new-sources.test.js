@@ -37,6 +37,22 @@ test("new episode outside library resolves only on playback and cannot be replay
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const u = new URL(url);
     if (u.hostname === "cdn.torbox.app") {
+      if (mode === "private" && options.headers.Range !== "bytes=0-1023") {
+        assert.equal(options.redirect, "manual");
+        assert.deepEqual(options.headers, {
+          "Accept-Encoding": "identity",
+          Range: "bytes=10-14",
+        });
+        return new Response(new Uint8Array(5), {
+          status: 206,
+          headers: {
+            "content-range": "bytes 10-14/75",
+            "content-type": "video/mp4",
+            location: secret,
+            "set-cookie": secret,
+          },
+        });
+      }
       assert.deepEqual(options.headers, { Range: "bytes=0-1023" });
       return new Response(new Uint8Array(75), {
         status: 206,
@@ -72,6 +88,8 @@ test("new episode outside library resolves only on playback and cannot be replay
     if (u.pathname.endsWith("myitem"))
       return data({ id: 99, hash, download_finished: true, files: [file] });
     if (u.pathname.endsWith("requestdl")) {
+      if (mode === "private")
+        return data("https://cdn.torbox.app/file?auth=" + secret);
       if (mode === "timeout") throw new DOMException(secret, "TimeoutError");
       if (mode === "bad-body") return new Response(secret);
       if (mode === "denied") return new Response(secret, { status: 403 });
@@ -116,6 +134,22 @@ test("new episode outside library resolves only on playback and cannot be replay
   assert.equal(probe.status, 200);
   assert.equal(probe.headers.get("location"), null);
   assert.match(await probe.text(), /first 75 bytes/);
+  mode = "private";
+  const stream = await call(url, {
+    headers: {
+      range: "bytes=10-14",
+      authorization: "Bearer private",
+      cookie: "secret",
+    },
+  });
+  assert.equal(stream.status, 206);
+  assert.equal(stream.headers.get("content-range"), "bytes 10-14/75");
+  assert.equal(stream.headers.get("location"), null);
+  assert.equal(stream.headers.get("set-cookie"), null);
+  assert.equal((await stream.arrayBuffer()).byteLength, 5);
+  const check = await call(url, { headers: { "X-MediaForge-Probe": "range" } });
+  assert.equal(check.status, 200);
+  assert.ok(!(await check.text()).includes(secret));
   mode = "outage";
   assert.equal((await call(url)).status, 307);
   mode = "locked";
