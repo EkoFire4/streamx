@@ -1,6 +1,8 @@
 # MediaForge
 
 Discover authorised movies and episodes and download them locally. See the [MediaForge guide](V2.md) and [release checks](V2-ACCEPTANCE.md). Run `node mediaforge.js --help` for commands.
+Start the [local dashboard](V2.md#local-dashboard) with `node mediaforge.js serve ~/Downloads/MediaForge`.
+
 
 # StreamX
 

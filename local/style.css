@@ -1,0 +1,174 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #101417;
+  color: #f7f7f2;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+main,
+header {
+  width: min(970px, 92%);
+  margin: auto;
+}
+header,
+article,
+form,
+.consent {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+header,
+article {
+  justify-content: space-between;
+  padding: 22px 0;
+}
+header {
+  border-bottom: 1px solid #364044;
+  margin-bottom: 34px;
+}
+strong {
+  font-size: 22px;
+  letter-spacing: -1px;
+}
+i {
+  background: #baff77;
+  color: #142216;
+  font: 18px system-ui;
+  padding: 5px 8px;
+  border-radius: 9px;
+  margin-right: 7px;
+}
+section {
+  border: 1px solid #364044;
+  background: #1a2024;
+  border-radius: 20px;
+  padding: clamp(18px, 4vw, 40px);
+  margin-bottom: 22px;
+}
+.hero {
+  background:
+    radial-gradient(ellipse at 98% -20%, #385338, transparent 55%), #1a2024;
+}
+small {
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #baff77;
+}
+h1 {
+  font-size: clamp(28px, 5vw, 48px);
+  letter-spacing: -0.05em;
+  margin: 12px 0 26px;
+}
+h2 {
+  letter-spacing: -0.04em;
+  margin: 6px 0 16px;
+}
+form {
+  flex-wrap: wrap;
+  align-items: end;
+}
+label,
+p,
+footer,
+#account {
+  color: #becacb;
+  font-size: 14px;
+}
+input,
+select,
+button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #455257;
+  background: #101417;
+  border-radius: 9px;
+  padding: 12px 16px;
+}
+input,
+select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  color: white;
+  font-size: 16px;
+  height: 48px;
+}
+.wide {
+  flex: 1;
+  min-width: 160px;
+}
+button {
+  cursor: pointer;
+  font-weight: 650;
+  color: #182411;
+  background: #baff77;
+  border: 0;
+  min-height: 48px;
+}
+button:hover {
+  filter: brightness(0.88);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.link {
+  color: #baff77;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+}
+p {
+  margin: 6px 0 0;
+}
+.hero p {
+  margin-top: 18px;
+}
+.consent {
+  padding: 0 6px 20px;
+}
+.consent input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  accent-color: #baff77;
+}
+article {
+  border-top: 1px solid #384246;
+  overflow-wrap: anywhere;
+}
+article div {
+  flex: 1;
+}
+article:last-child {
+  padding-bottom: 0;
+}
+progress {
+  width: 100%;
+  accent-color: #baff77;
+}
+#notice {
+  color: #ffbf88;
+  margin-bottom: 12px;
+}
+footer {
+  padding-bottom: 32px;
+}
+@media (max-width: 620px) {
+  article {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  form button {
+    width: 100%;
+  }
+  header {
+    flex-wrap: wrap;
+  }
+}

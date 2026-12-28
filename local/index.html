@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MediaForge</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong><i>▶</i> MediaForge</strong><span id="account">Connecting…</span>
+    </header>
+    <main>
+      <section class="hero">
+        <small>01 &nbsp; / &nbsp; DISCOVERY</small>
+        <h1>Find a film or episode</h1>
+        <form id="search">
+          <label
+            >Format<select id="type">
+              <option value="movie">Movie</option>
+              <option value="series">TV episode</option>
+            </select></label
+          >
+          <label class="wide"
+            >IMDb ID<input
+              id="titleId"
+              required
+              pattern="tt[0-9]{7,12}"
+              value="tt2285752"
+          /></label>
+          <label hidden
+            >Season<input
+              id="season"
+              type="number"
+              min="0"
+              max="9999"
+              value="1"
+          /></label>
+          <label hidden
+            >Episode<input
+              id="episode"
+              type="number"
+              min="1"
+              max="9999"
+              value="1"
+          /></label>
+          <button>Find sources ↗</button>
+        </form>
+        <p>
+          Try <button class="link" id="film">Tears of Steel</button> or
+          <button class="link" id="show">One Step Beyond · S01E02</button>
+        </p>
+      </section>
+      <label class="consent"
+        ><input type="checkbox" id="rights" /> I have permission to download the
+        selected media and authorise any required TorBox transfer.</label
+      >
+      <p role="alert" id="notice"></p>
+      <section id="results" hidden>
+        <h2 id="summary"></h2>
+        <div id="list"></div>
+      </section>
+      <section>
+        <small>02 &nbsp; / &nbsp; TRANSFERS</small>
+        <h2>Downloads</h2>
+        <div id="jobs"></div>
+        <article>
+          <div>
+            <b>Big Buck Bunny</b>
+            <p>Blender Foundation · CC BY 3.0 · 167 MB · Direct HTTPS</p>
+          </div>
+          <button id="sample">Download sample</button>
+        </article>
+      </section>
+      <footer>
+        Local session &nbsp; / &nbsp; Keep the terminal running while
+        downloading.
+      </footer>
+    </main>
+  </body>
+</html>
