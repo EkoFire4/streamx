@@ -1,0 +1,105 @@
+import { boundedJson, httpsUrl } from "./security.js";
+
+// Only fixed messages cross the playback boundary. Provider bodies can include credentials.
+const reasons = {
+  timeout: "TorBox download link timed out",
+  network: "TorBox download link connection failed",
+  response: "TorBox returned an unreadable download response",
+  denied: "TorBox declined to issue a download link",
+  missing: "TorBox returned no download URL",
+  unsafe: "MediaForge blocked an unsafe TorBox URL",
+  invalid: "TorBox returned an invalid download URL",
+  account: "TorBox declined the account or subscription",
+  unavailable: "TorBox reports this file is unavailable",
+};
+export class LinkFailure extends Error {
+  constructor(code) {
+    super(reasons[code]);
+    this.code = code;
+  }
+}
+
+function validate(value, token, redirect) {
+  if (typeof value !== "string" || !value.trim())
+    throw new LinkFailure("missing");
+  try {
+    const link = httpsUrl(value);
+    if (
+      link.hostname === "api.torbox.app" ||
+      (redirect && (!link.hostname.endsWith(".torbox.app") || link.port))
+    )
+      throw new LinkFailure("unsafe");
+    let decoded = link.href;
+    for (let i = 0; i < 3; i++) {
+      if (decoded.includes(token)) throw new LinkFailure("unsafe");
+      const next = decodeURIComponent(decoded);
+      if (next === decoded) break;
+      decoded = next;
+    }
+    return link.href;
+  } catch (e) {
+    if (e instanceof LinkFailure) throw e;
+    throw new LinkFailure("invalid");
+  }
+}
+
+export async function requestLink(url, token, fetcher) {
+  // Retry only the read-only link request, never the transfer. Keep the
+  // API URL server-side even when using TorBox's redirect response mode.
+  for (const redirect of [false, true]) {
+    const request = new URL(url);
+    request.searchParams.set("redirect", String(redirect));
+    const signal = AbortSignal.timeout(redirect ? 3500 : 5000);
+    let response;
+    try {
+      response = await fetcher(request, { redirect: "manual", signal });
+    } catch (e) {
+      if (!redirect) continue;
+      throw new LinkFailure(
+        signal.aborted || e?.name === "TimeoutError" ? "timeout" : "network",
+      );
+    }
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      await response.body?.cancel();
+      return validate(response.headers.get("location"), token, true);
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      if (!redirect && [502, 503, 504].includes(response.status)) continue;
+      throw new LinkFailure("denied");
+    }
+    let result;
+    try {
+      result = await boundedJson(response, 65536);
+    } catch {
+      if (!redirect) continue;
+      throw new LinkFailure(signal.aborted ? "timeout" : "response");
+    }
+    if (result?.success === false) {
+      if (
+        ["BAD_TOKEN", "AUTH_ERROR", "INVALID_PLAN", "PLAN_EXPIRED"].includes(
+          result.error,
+        )
+      )
+        throw new LinkFailure("account");
+      if (
+        [
+          "DOWNLOAD_NOT_FINISHED",
+          "DOWNLOAD_NOT_FOUND",
+          "FILE_NOT_FOUND",
+        ].includes(result.error)
+      )
+        throw new LinkFailure("unavailable");
+      throw new LinkFailure("denied");
+    }
+    if (
+      result?.success !== true ||
+      typeof result.data !== "string" ||
+      !result.data.trim()
+    ) {
+      if (!redirect) continue;
+      throw new LinkFailure("missing");
+    }
+    return validate(result.data, token, false);
+  }
+}

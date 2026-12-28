@@ -1,3 +1,4 @@
+import { LinkFailure } from "./torbox-link.js";
 import { kvGate } from "./provider-fetch.js";
 import { cooldown, retryWindow } from "./torrentio-cooldown.js";
 import { limited } from "./provider-fetch.js";
@@ -442,7 +443,17 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
         : "TorBox has not made the file available. Retry shortly or choose another source.",
       { status: 503, headers: { ...headers, "retry-after": "15" } },
     );
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof LinkFailure &&
+      !retry &&
+      (!upstreamStatus || upstreamStatus < 400)
+    ) {
+      if (Date.now() >= deadline || error.code === "timeout")
+        return fail(504, "TorBox download link timed out");
+      return fail(502, error.message);
+    }
+
     if (retry) return delayed();
     return failure();
   }

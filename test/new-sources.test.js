@@ -72,6 +72,8 @@ test("new episode outside library resolves only on playback and cannot be replay
     if (u.pathname.endsWith("myitem"))
       return data({ id: 99, hash, download_finished: true, files: [file] });
     if (u.pathname.endsWith("requestdl")) {
+      if (mode === "timeout") throw new DOMException(secret, "TimeoutError");
+      if (mode === "bad-body") return new Response(secret);
       if (mode === "denied") return new Response(secret, { status: 403 });
       selected = u.searchParams.get("file_id");
       return data("https://cdn.torbox.app/file.mp4");
@@ -118,6 +120,15 @@ test("new episode outside library resolves only on playback and cannot be replay
   assert.equal((await call(url)).status, 307);
   mode = "locked";
   assert.equal((await call(url)).status, 403);
+  mode = "timeout";
+  const timeout = await call(url);
+  assert.equal(timeout.status, 504);
+  assert.equal(await timeout.text(), "TorBox download link timed out");
+  mode = "bad-body";
+  assert.equal(
+    await (await call(url)).text(),
+    "TorBox returned an unreadable download response",
+  );
   mode = "denied";
   const denied = await call(url);
   assert.equal(denied.status, 502);
