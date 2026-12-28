@@ -27,16 +27,27 @@ public class TvTest {
             assertTrue(latch.await(20,java.util.concurrent.TimeUnit.SECONDS));
         }finally{Transfers.remove(c,id);}
     }
-    @Test public void navigation(){
+    @Test public void navigation() throws Exception {
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        java.util.concurrent.CountDownLatch layout=new java.util.concurrent.CountDownLatch(1);
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(a->{
                 assertNotNull("Launch must focus a navigation item",a.getCurrentFocus());
-                a.settings();});screen.onActivity(a->{assertTrue("Connect button must have focus",a.content.getChildAt(2).hasFocus());
-                a.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN,android.view.KeyEvent.KEYCODE_DPAD_DOWN));
-                a.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN));
-                assertTrue("D-pad must select the next action",a.content.getChildAt(3).hasFocus());
-                a.search();a.downloads();assertNotNull(a.content);
+                a.settings();
+                a.content.getChildAt(3).addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->layout.countDown());
             });
+            assertTrue("Settings layout",layout.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue("Connect button must have focus",a.content.getChildAt(2).hasFocus()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+            inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue("D-pad must select the next action",a.content.getChildAt(3).hasFocus()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_UP);
+            inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue("D-pad must return to Connect",a.content.getChildAt(2).hasFocus()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+            inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue("Select opens account entry",a.getCurrentFocus() instanceof android.widget.EditText));
         }
     }
     @Test public void manifestsAndSecrets() throws Exception{
