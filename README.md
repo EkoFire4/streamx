@@ -1,3 +1,7 @@
+# MediaForge
+
+Discover authorised movies and episodes and download them locally. See the [MediaForge guide](V2.md) and [release checks](V2-ACCEPTANCE.md). Run `node mediaforge.js --help` for commands.
+
 # StreamX
 
 Authorised media discovery add-on for Stremio, with Nuvio compatibility planned.

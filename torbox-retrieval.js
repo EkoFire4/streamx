@@ -24,9 +24,9 @@ export async function submitTorBoxCachedTransfer(input,{claim,fetcher=fetch}={})
  try{
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input.token+':'+hash));
  const key=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
- if(await claim(key)!==true)return {state:'reserved'};
  const prepared=await prepareTorBoxRetrieval({...input,hash},fetcher);
  if(prepared.state!=='ready')return prepared;
+ if(await claim(key)!==true)return {state:"reserved"};
  const form=new FormData();form.set('magnet','magnet:?xt=urn:btih:'+hash);form.set('allow_zip','false');
  const r=await fetcher('https://api.torbox.app/v1/api/torrents/createtorrent',{method:'POST',headers:{authorization:'Bearer '+input.token},body:form,redirect:'error',signal:AbortSignal.timeout(2500)});
  if(!r.ok)return {state:'unknown'};

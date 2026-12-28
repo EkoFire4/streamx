@@ -1,6 +1,12 @@
+*.streamx-part
+*.plan.json
+.streamx-v2/
 node_modules/
 .wrangler/
 .dev.vars
 .dev.vars.*
 .env
 .env.*
+
+.mediaforge/
+*.mediaforge-part
