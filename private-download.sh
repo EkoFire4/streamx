@@ -7,8 +7,8 @@ if [[ $# != 2 || ! -r "$1" ]]; then
   echo 'Usage: bash private-download.sh PLAN DESTINATION' >&2
   exit 2
 fi
-unset TORBOX_TOKEN streamx_secret
-IFS= read -rs -p 'TorBox API key (hidden): ' streamx_secret </dev/tty
+unset TORBOX_TOKEN mediaforge_secret
+IFS= read -rs -p 'TorBox API key (hidden): ' mediaforge_secret </dev/tty
 printf '\n' >&2
-[[ -n "$streamx_secret" ]] || exit 2
-printf '%s' "$streamx_secret" | node "$(dirname "$0")/streamx.js" download "$2" --token-fd3 3<&0 <"$1"
+[[ -n "$mediaforge_secret" ]] || exit 2
+printf '%s' "$mediaforge_secret" | node "$(dirname "$0")/mediaforge.js" download "$2" --token-fd3 3<&0 <"$1"

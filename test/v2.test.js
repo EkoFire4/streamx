@@ -232,7 +232,7 @@ test("CLI end to end over real HTTPS, filesystem, FFmpeg and persisted status", 
   await once(server, "listening");
   t.after(() => server.close());
   const env = { HOME: dir, PATH: process.env.PATH, NODE_EXTRA_CA_CERTS: cert };
-  const child = spawn(process.execPath, ["streamx.js", "download", output], {
+  const child = spawn(process.execPath, ["mediaforge.js", "download", output], {
     env,
   });
   let log = "";
@@ -251,7 +251,7 @@ test("CLI end to end over real HTTPS, filesystem, FFmpeg and persisted status", 
   const job = JSON.parse(log.trim().split("\n").pop());
   assert.equal(
     JSON.parse(
-      execFileSync(process.execPath, ["streamx.js", "status", job.id], { env }),
+      execFileSync(process.execPath, ["mediaforge.js", "status", job.id], { env }),
     ).state,
     "complete",
   );
@@ -371,7 +371,7 @@ test("TorBox size mode delivers a decoded episode without trusting an old partia
       throw Error();
     },
   };
-  fs.writeFileSync(output + ".streamx-part", Buffer.alloc(size));
+  fs.writeFileSync(output + ".mediaforge-part", Buffer.alloc(size));
   await runJob(plan, output, options);
   assert.deepEqual(fs.readFileSync(output), bytes);
   const job = reports.at(-1);
@@ -405,5 +405,17 @@ test("TorBox size opt-in cannot replace a direct URL or pinned digest", async (t
       ),
       /cannot override/,
     );
+  }
+});
+
+test("MediaForge reads existing job history through both entry points", t => {
+  const HOME = temp(t);
+  const legacy = join(HOME, ".streamx-v2");
+  fs.mkdirSync(legacy, { mode: 0o700 });
+  const key = "a".repeat(64);
+  fs.writeFileSync(join(legacy, key + ".json"), '{"state":"complete"}');
+  for (const cli of ["mediaforge.js", "streamx.js"]) {
+    const result = execFileSync(process.execPath, [cli, "status", key], { env: { HOME } });
+    assert.equal(JSON.parse(result).state, "complete");
   }
 });

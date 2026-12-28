@@ -128,7 +128,8 @@ export async function download({
       !/^([a-f0-9]{64})$/.test(sha256))
   )
     throw new Failure("Expected byte size and SHA-256 required");
-  const part = output + ".streamx-part";
+  const legacy = output + ".streamx-part";
+  const part = fs.lstatSync(legacy, { throwIfNoEntry: false }) ? legacy : output + ".mediaforge-part";
   if (fs.lstatSync(part, { throwIfNoEntry: false })?.isSymbolicLink())
     throw new Failure("Unsafe partial file");
   if (fs.existsSync(output)) throw new Failure("Destination exists");

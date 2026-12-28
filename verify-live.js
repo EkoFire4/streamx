@@ -22,7 +22,7 @@ for (const [type, id, title] of [
 const fixture = readFileSync(new URL("./bunny.json", import.meta.url));
 const result = spawnSync(
   process.execPath,
-  [...process.execArgv, "streamx.js", "download", output],
+  [...process.execArgv, "mediaforge.js", "download", output],
   { input: fixture, stdio: ["pipe", "inherit", "inherit"] },
 );
 assert.equal(result.status, 0);

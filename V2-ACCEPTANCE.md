@@ -1,4 +1,4 @@
-# StreamX V2 acceptance criteria
+# MediaForge acceptance criteria
 
 Both reliable discovery and actual authorised media downloading are release blockers. Preserve the existing main branch until verified.
 
