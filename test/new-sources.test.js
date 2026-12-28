@@ -30,12 +30,37 @@ test("new episode outside library resolves only on playback and cannot be replay
       get: () => ({ fetch: async () => Response.json({ claimed: true }) }),
     },
   };
+  let mode = "normal";
   let posts = 0,
     selected,
     onlyCached;
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const u = new URL(url);
-    if (u.hostname === "cdn.torbox.app") {
+    if (u.hostname === "nexus-369.neur.tb-cdn.st") {
+      if (mode === "download")
+        return new Response(new Uint8Array(75), {
+          headers: {
+            "content-type": "video/mp4",
+            "content-length": "75",
+            "set-cookie": secret,
+          },
+        });
+      if (mode === "private" && options.headers.Range !== "bytes=0-1023") {
+        assert.equal(options.redirect, "manual");
+        assert.deepEqual(options.headers, {
+          "Accept-Encoding": "identity",
+          Range: "bytes=10-14",
+        });
+        return new Response(new Uint8Array(5), {
+          status: 206,
+          headers: {
+            "content-range": "bytes 10-14/75",
+            "content-type": "video/mp4",
+            location: secret,
+            "set-cookie": secret,
+          },
+        });
+      }
       assert.deepEqual(options.headers, { Range: "bytes=0-1023" });
       return new Response(new Uint8Array(75), {
         status: 206,
@@ -55,6 +80,8 @@ test("new episode outside library resolves only on playback and cannot be replay
     const data = (x) => Response.json({ success: true, data: x });
     if (u.pathname.endsWith("checkcached"))
       return data([{ hash, files: [file] }]);
+    if (u.pathname.endsWith("mylist") && u.searchParams.get("files") === "true")
+      return data([{ id: 99, hash, download_finished: true, files: [file] }]);
     if (u.pathname.endsWith("mylist"))
       return data(posts ? [{ id: 99, hash }] : []);
     if (u.pathname.endsWith("createtorrent")) {
@@ -62,11 +89,20 @@ test("new episode outside library resolves only on playback and cannot be replay
       onlyCached = options.body.get("add_only_if_cached");
       return data({ torrent_id: 99 });
     }
+    if (u.pathname.endsWith("myitem") && mode === "outage")
+      return new Response(null, { status: 503 });
+    if (u.pathname.endsWith("myitem") && mode === "locked")
+      return data({ id: 99, hash, airlocked: true });
     if (u.pathname.endsWith("myitem"))
       return data({ id: 99, hash, download_finished: true, files: [file] });
     if (u.pathname.endsWith("requestdl")) {
+      if (mode === "private")
+        return data("https://nexus-369.neur.tb-cdn.st/file?auth=" + secret);
+      if (mode === "timeout") throw new DOMException(secret, "TimeoutError");
+      if (mode === "bad-body") return new Response(secret);
+      if (mode === "denied") return new Response(secret, { status: 403 });
       selected = u.searchParams.get("file_id");
-      return data("https://cdn.torbox.app/file.mp4");
+      return data("https://nexus-369.neur.tb-cdn.st/file.mp4");
     }
     throw Error();
   });
@@ -97,7 +133,7 @@ test("new episode outside library resolves only on playback and cannot be replay
   assert.equal(playback.status, 307);
   assert.equal(
     playback.headers.get("location"),
-    "https://cdn.torbox.app/file.mp4",
+    "https://nexus-369.neur.tb-cdn.st/file.mp4",
   );
   assert.equal(posts, 1);
   assert.equal(onlyCached, "true");
@@ -106,6 +142,49 @@ test("new episode outside library resolves only on playback and cannot be replay
   assert.equal(probe.status, 200);
   assert.equal(probe.headers.get("location"), null);
   assert.match(await probe.text(), /first 75 bytes/);
+  mode = "private";
+  const stream = await call(url, {
+    headers: {
+      range: "bytes=10-14",
+      authorization: "Bearer private",
+      cookie: "secret",
+    },
+  });
+  assert.equal(stream.status, 206);
+  assert.equal(stream.headers.get("content-range"), "bytes 10-14/75");
+  assert.equal(stream.headers.get("location"), null);
+  assert.equal(stream.headers.get("set-cookie"), null);
+  assert.equal((await stream.arrayBuffer()).byteLength, 5);
+  const check = await call(url, { headers: { "X-MediaForge-Probe": "range" } });
+  assert.equal(check.status, 200);
+  assert.ok(!(await check.text()).includes(secret));
+  mode = "download";
+  const download = await call(url + "?download=1");
+  assert.equal(download.status, 200);
+  assert.equal(
+    download.headers.get("content-disposition"),
+    'attachment; filename="MediaForge-Show.S01E02.1080p.mp4"',
+  );
+  assert.equal((await download.arrayBuffer()).byteLength, 75);
+  assert.equal(download.headers.get("set-cookie"), null);
+  mode = "outage";
+  assert.equal((await call(url)).status, 307);
+  mode = "locked";
+  assert.equal((await call(url)).status, 403);
+  mode = "timeout";
+  const timeout = await call(url);
+  assert.equal(timeout.status, 504);
+  assert.equal(await timeout.text(), "TorBox download link timed out");
+  mode = "bad-body";
+  assert.equal(
+    await (await call(url)).text(),
+    "TorBox returned an unreadable download response",
+  );
+  mode = "denied";
+  const denied = await call(url);
+  assert.equal(denied.status, 502);
+  assert.equal(await denied.text(), "TorBox download link returned HTTP 403");
+  assert.equal(posts, 1);
   await call(origin + "/api/config", {
     method: "DELETE",
     headers: { origin, authorization: "Bearer " + token },

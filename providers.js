@@ -1,3 +1,4 @@
+import {requestLink} from './torbox-link.js';
 import {torBoxFile} from './files.js';
 import {checkTorBoxCache} from './torbox-cache.js';
 import {matchProviderFile} from './files.js';
@@ -56,17 +57,14 @@ export function allDebrid(token,fetcher=fetch){
 
  // Resolve an existing, explicitly selected TorBox library file; never expose API-key permalinks.
 export function torBox(token,fetcher=fetch){
- return {name:'TorBox',async resolve(asset){
+ return {name:'TorBox',resolve:asset=>resolve(asset,false),playback:asset=>resolve(asset,true)};
+ async function resolve(asset,privatePlayback){
  const m=/^torbox:(torrent|web|usenet):(\d{1,15}):(\d{1,15})$/.exec(asset);if(!m)throw Error('Invalid asset');
  const kind={torrent:'torrents',web:'webdl',usenet:'usenet'}[m[1]];
  const u=new URL('https://api.torbox.app/v1/api/'+kind+'/requestdl');
  u.searchParams.set('token',token);u.searchParams.set(m[1]+'_id',m[2]);u.searchParams.set('file_id',m[3]);u.searchParams.set('redirect','false');
- const r=await fetcher(u,{redirect:'manual',signal:AbortSignal.timeout(2500)});
- if(!r.ok)throw Error('Provider unavailable');
- const data=await boundedJson(r,65536);if(data?.success!==true||typeof data.data!=='string')throw Error('Link unavailable');
- const link=httpsUrl(data.data);if(link.hostname==='api.torbox.app'||link.href.includes(token)||decodeURIComponent(link.href).includes(token))throw Error('Unsafe playback link');
- return link.href;
- }};
+ return requestLink(u,token,fetcher,privatePlayback);
+ }
 }
 
 export function premiumize(token,fetcher=fetch){

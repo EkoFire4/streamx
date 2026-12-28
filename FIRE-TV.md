@@ -1,0 +1,32 @@
+# MediaForge TV preview
+
+The TV app is independent of the Nuvio add-on. It targets Android TV and Android-based Fire TV devices running Android 6 / API 23 or later, including Fire OS 6 and newer Android-based versions. Vega OS does not install Android APKs. This preview has no Google Play Services dependency.
+
+## Install
+
+Use a trusted copy of the signed APK. On an Android-based Fire TV, transfer the file from your phone or computer and open it in a file manager. If needed, allow that file manager under Settings → My Fire TV → Developer options → Install unknown apps. Disable the permission after installation. Another option for an already connected development device is `adb install -r MediaForge-TV.apk`.
+
+## Connect and browse
+
+1. Choose **Movies** or **Series** and pick a HoneyForge collection. The default profile uses HoneyForge's key-free Cinemeta rows. Search uses Cinemeta, which also supplies season and episode metadata.
+2. In **Settings → Connect MediaForge**, enter a private installation link from [MediaForge](https://mediaforge.ekoile123.workers.dev/) with new TorBox sources enabled. The 64 characters between `/u-` and `/manifest.json` also work. A paired Fire TV phone keyboard can make entry easier. Do not use your TorBox key in this field.
+3. Optionally open [HoneyForge](https://honeyforge.vercel.app/) on your phone, build a profile and use its installation link under **Import HoneyForge or another catalogue**. TMDB-backed rows need a key configured in HoneyForge. Installation links can include keys. Treat them as secrets.
+4. **Add Stremio stream add-on** accepts trusted HTTPS or stremio:// links ending in /manifest.json. Choose the provider on the title screen. Direct HTTPS playback is supported for compatible IMDb movie and episode sources. Torrent-only results, mandatory proxy headers, DRM, arbitrary metadata ID schemes and non-HTTPS streams are outside this preview. External add-ons receive your IP address and requests directly. Use trusted providers only.
+5. Select a movie or an episode → **MediaForge** → a cached source → **Play now** or **Download for offline viewing**. Use only authorised media. Playback or download may add the cached transfer to your TorBox account.
+
+## Offline viewing
+
+Choose internal or mounted removable storage in Settings before starting. Only drives exposed by Android for app-specific storage are listed. Keep the drive connected. The app requires space for the file plus a reserve. Some drive formats cannot store individual files above 4 GB.
+
+One transfer runs at a time. In **Downloads**, choose **Pause**, then **Resume** or **Cancel download**. Interrupted downloads retry twice. Resume checks the server byte range before appending. The current server tickets expire after two hours. If the ticket expires, remove the incomplete file and select a fresh source. Completed files play offline in the app. Deleting app data or uninstalling removes app-specific downloads. Disconnect removes the local account link. Revoke the installation in MediaForge to invalidate the link itself.
+
+The app stores private configuration and job records using Android Keystore encryption. Media files use ordinary app-specific storage. The player relies on the codecs your device supports.
+
+## Build and test
+
+With Java 17, Gradle 8.9 and Android SDK 35, run:
+
+    gradle -p tv testDebugUnitTest assembleRelease
+    gradle -p tv connectedDebugAndroidTest
+
+The CI artifact is unsigned. Sign a release locally using Android SDK apksigner. Never commit the signing key. Updates must use the same application ID and key.

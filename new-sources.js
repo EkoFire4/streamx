@@ -1,3 +1,6 @@
+import { downloadName } from "./offline.js";
+import { isMediaHost, relayMedia } from "./torbox-media.js";
+import { LinkFailure } from "./torbox-link.js";
 import { kvGate } from "./provider-fetch.js";
 import { cooldown, retryWindow } from "./torrentio-cooldown.js";
 import { limited } from "./provider-fetch.js";
@@ -8,7 +11,7 @@ import { boundedJson } from "./security.js";
 import { readUser, sealPlayback, openPlayback } from "./vault.js";
 import { durableTransferClaim } from "./transfer-reservations.js";
 import { submitTorBoxCachedTransfer } from "./torbox-retrieval.js";
-import { torBox } from "./providers.js";
+import { torBox, resolveUserTorrent } from "./providers.js";
 import { rateGuard } from "./config.js";
 
 const base = "https://api.torbox.app/v1/api/torrents/";
@@ -236,7 +239,15 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
   if (!choice) return fail(404, "Refresh sources");
   const user = await readUser(env, choice.installation);
   const token = user?.credentials?.torBox;
-  if (!user?.newSources || !token) return fail(403, "Access revoked");
+  const other = choice.provider;
+  if (
+    other
+      ? !user?.otherSources ||
+        !["realDebrid", "easyDebrid"].includes(other) ||
+        !user.credentials[other]
+      : !user?.newSources || !token
+  )
+    return fail(403, "Access revoked");
   if (req.method === "HEAD") return new Response(null, { headers });
   if (
     req.method !== "GET" ||
@@ -245,6 +256,23 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
     )
   )
     return fail(405, "Playback only");
+  if (other) {
+    if (new URL(req.url).searchParams.has("download"))
+      return fail(400, "Offline saving requires a TorBox source");
+    const result = await resolveUserTorrent(
+      { [other]: user.credentials[other] },
+      choice.hash,
+      choice.index,
+      fetcher,
+      { path: choice.path, index: choice.index },
+    );
+    if (!result)
+      return fail(502, "Provider could not match the selected video");
+    return new Response(null, {
+      status: 307,
+      headers: { ...headers, location: result.url },
+    });
+  }
   let retry;
   const delayed = () =>
     new Response(
@@ -252,11 +280,37 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
       { status: 429, headers: { ...headers, "retry-after": String(retry) } },
     );
   let stage = "TorBox transfer check";
+  const deadline = Date.now() + 12000;
+  let upstreamStatus;
+  const failure = () => {
+    if (retry) return delayed();
+    if (Date.now() >= deadline) return fail(504, stage + " timed out");
+    if (upstreamStatus)
+      return fail(502, stage + " returned HTTP " + upstreamStatus);
+    return fail(502, stage + " failed");
+  };
   try {
     const raw = fetcher;
     fetcher = async (url, options) => {
       const target = new URL(url);
       if (target.hostname !== "api.torbox.app") return raw(url, options);
+      stage =
+        {
+          mylist: "TorBox library lookup",
+          checkcached: "TorBox cache check",
+          createtorrent: "TorBox cached transfer",
+          myitem: "TorBox file lookup",
+          requestdl: "TorBox download link",
+        }[target.pathname.split("/").pop()] || "TorBox lookup";
+      upstreamStatus = undefined;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw Error("Deadline");
+      const timeout = AbortSignal.timeout(remaining);
+      // Workers support AbortSignal.timeout but not all runtimes provide any().
+      const signal =
+        options.signal && AbortSignal.any
+          ? AbortSignal.any([options.signal, timeout])
+          : timeout;
       const scope = target.pathname.endsWith("/checkcached")
         ? "torbox-cache:"
         : "torbox:" + target.pathname + ":";
@@ -264,7 +318,8 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
         raw,
         scope + token,
         env.STREAM_CACHE,
-      )(url, options);
+      )(url, { ...options, signal });
+      if (!r.ok) upstreamStatus = r.status;
       if (r.status === 429)
         retry = retryWindow(r.headers.get("retry-after")).seconds;
       return r;
@@ -289,14 +344,16 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
     );
     if (retry) return delayed();
     if (!["existing", "reserved", "submitted"].includes(result.state))
-      return fail(503, "Could not confirm availability");
+      return failure();
     stage = "TorBox file lookup";
-    for (const delay of [0, 600, 1400, 2500, 3500]) {
+    let useList = result.torrentId === undefined;
+    for (const delay of [0, 400, 1000, 1800, 2800]) {
+      if (Date.now() + delay >= deadline)
+        return fail(504, stage + " timed out");
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-      const endpoint =
-        result.torrentId === undefined
-          ? "mylist?limit=100"
-          : "myitem?id=" + result.torrentId;
+      const endpoint = useList
+        ? "mylist?limit=100"
+        : "myitem?id=" + result.torrentId;
       const r = await fetcher(
         base + endpoint + "&files=true&bypass_cache=true",
         {
@@ -306,22 +363,47 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
         },
       );
       if (retry) return delayed();
-      if (r.status === 404 && result.state === "submitted") continue;
-      if (!r.ok) return fail(503, stage + " returned HTTP " + r.status);
+      // A newly added item may be visible in mylist before myitem.
+      // Reconcile using read-only requests. Never repeat the transfer POST.
+      if (r.status === 404 || r.status >= 500) {
+        await r.body?.cancel();
+        useList = result.torrentId === undefined || !useList;
+        continue;
+      }
+      if (!r.ok) return failure();
       const body = await boundedJson(r, 6000000);
-      if (!body.success) break;
-      const hits = []
+      if (!body.success) return failure();
+      const matching = []
         .concat(body.data)
         .filter(
           (x) =>
-            x?.hash?.toLowerCase() === hash &&
-            (x.download_finished === true ||
-              (x.download_finished == null &&
-                x.download_present === true &&
-                x.progress === 1)) &&
-            x.download_present !== false &&
-            !x.airlocked,
+            typeof x?.hash === "string" &&
+            x.hash.toLowerCase() === hash &&
+            (result.torrentId === undefined || x.id === result.torrentId),
         );
+      if (matching.length > 1) return fail(409, "Ambiguous TorBox transfer");
+      if (matching[0]?.airlocked)
+        return fail(403, "TorBox has locked this transfer");
+      if (
+        matching[0]?.download_finished === true &&
+        matching[0].download_present === false
+      )
+        return fail(
+          410,
+          "TorBox no longer has this file. Choose another source.",
+        );
+      if (!matching.length || !matching[0].files?.length)
+        useList = result.torrentId === undefined || !useList;
+      const hits = matching.filter(
+        (x) =>
+          x?.hash?.toLowerCase() === hash &&
+          (x.download_finished === true ||
+            (x.download_finished == null &&
+              x.download_present === true &&
+              x.progress === 1)) &&
+          x.download_present !== false &&
+          !x.airlocked,
+      );
       if (hits.length !== 1) continue;
       if (!hits[0].files?.length) continue;
       const file = selectedFile(hits[0].files, path, size);
@@ -332,13 +414,13 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
       )
         return fail(409, "File mismatch");
       stage = "TorBox download link";
-      const location = await torBox(token, fetcher).resolve(
+      const location = await torBox(token, fetcher).playback(
         "torbox:torrent:" + hits[0].id + ":" + file.id,
       );
       if (req.headers.get("X-MediaForge-Probe") === "range") {
         stage = "TorBox media check";
-        const target = new URL(location);
-        if (!target.hostname.endsWith(".torbox.app") || target.port)
+        const target = location.privateMedia ?? new URL(location);
+        if (!isMediaHost(target))
           return fail(502, "Link issued. Media host cannot be checked here.");
         const media = await fetcher(target, {
           headers: { Range: "bytes=0-1023" },
@@ -376,14 +458,46 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
           await media.body?.cancel().catch(() => {});
         }
       }
+      if (new URL(req.url).searchParams.get("download") === "1") {
+        const media = await relayMedia(
+          location.privateMedia ?? new URL(location),
+          req,
+          size,
+          fetcher,
+        );
+        if (media.ok)
+          media.headers.set(
+            "content-disposition",
+            'attachment; filename="' + downloadName(path) + '"',
+          );
+        return media;
+      }
+      if (location.privateMedia)
+        return await relayMedia(location.privateMedia, req, size, fetcher);
       return new Response(null, {
         status: 307,
         headers: { ...headers, location },
       });
     }
-    return fail(503, "File not ready");
-  } catch {
+    if (upstreamStatus) return failure();
+    return new Response(
+      result.state === "reserved"
+        ? "Transfer already requested but not confirmed. Choose another source."
+        : "TorBox has not made the file available. Retry shortly or choose another source.",
+      { status: 503, headers: { ...headers, "retry-after": "15" } },
+    );
+  } catch (error) {
+    if (
+      error instanceof LinkFailure &&
+      !retry &&
+      (!upstreamStatus || upstreamStatus < 400)
+    ) {
+      if (Date.now() >= deadline || error.code === "timeout")
+        return fail(504, "TorBox download link timed out");
+      return fail(502, error.message);
+    }
+
     if (retry) return delayed();
-    return fail(503, stage + " failed");
+    return failure();
   }
 }
