@@ -45,6 +45,8 @@ export async function findNew({
   type,
   id,
   maxQuality,
+  profile = "balanced",
+  maxFileMB = 0,
   limit,
   upstream = [],
   publicSearch,
@@ -113,11 +115,29 @@ export async function findNew({
     if (!r.ok) return { state: "cache-" + r.status };
     const body = await boundedJson(r, 6000000);
     if (!body?.success || !Array.isArray(body.data)) return { state: "cache" };
-    const streams = [];
+    const matches = [];
+    let excluded = false;
     for (const s of sources) {
       const hit = body.data.find((x) => x?.hash?.toLowerCase() === s.hash);
       const file = selectedFile(hit?.files, s.path, s.size);
       if (!file) continue;
+      if (maxFileMB && file.size > maxFileMB * 1e6) {
+        excluded = true;
+        continue;
+      }
+      matches.push({ s, file });
+    }
+    matches.sort((a, b) => {
+      const quality = (b.s.quality || 0) - (a.s.quality || 0);
+      const bytes = a.file.size - b.file.size;
+      return profile === "cinema" ? quality || bytes : bytes || quality;
+    });
+    const streams = [];
+    for (const { s, file } of matches.slice(0, limit)) {
+      const size =
+        file.size >= 1e9
+          ? (file.size / 1e9).toFixed(2) + " GB"
+          : Math.ceil(file.size / 1e6) + " MB";
       const ticket = await sealPlayback(env, {
         installation,
         hash: s.hash,
@@ -126,18 +146,21 @@ export async function findNew({
       });
       streams.push({
         name: "StreamX · TorBox cached",
-        title: s.path + " · " + s.label,
+        title: [size, s.quality && s.quality + "p", s.label, s.path]
+          .filter(Boolean)
+          .join(" · "),
         url: origin + "/play/" + ticket,
         behaviorHints: { filename: s.path, videoSize: file.size },
       });
-      if (streams.length >= limit) break;
     }
     return {
       state: streams.length
         ? "found"
-        : body.data.length
-          ? "file-mismatch"
-          : "uncached",
+        : excluded
+          ? "size-limit"
+          : body.data.length
+            ? "file-mismatch"
+            : "uncached",
       streams,
       count: sources.length,
     };
@@ -174,6 +197,7 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
     )
   )
     return fail(405, "Playback only");
+  let stage = "TorBox transfer check";
   try {
     const { hash, path, size } = choice;
     const result = await submitTorBoxCachedTransfer(
@@ -182,7 +206,8 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
     );
     if (!["existing", "reserved", "submitted"].includes(result.state))
       return fail(503, "Could not confirm availability");
-    for (const delay of [0, 600, 1400]) {
+    stage = "TorBox file lookup";
+    for (const delay of [0, 600, 1400, 2500, 3500]) {
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
       const endpoint =
         result.torrentId === undefined
@@ -196,7 +221,8 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
           signal: AbortSignal.timeout(3000),
         },
       );
-      if (!r.ok) break;
+      if (r.status === 404 && result.state === "submitted") continue;
+      if (!r.ok) return fail(503, stage + " returned HTTP " + r.status);
       const body = await boundedJson(r, 6000000);
       if (!body.success) break;
       const hits = []
@@ -204,11 +230,15 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
         .filter(
           (x) =>
             x?.hash?.toLowerCase() === hash &&
-            x.download_finished === true &&
+            (x.download_finished === true ||
+              (x.download_finished == null &&
+                x.download_present === true &&
+                x.progress === 1)) &&
             x.download_present !== false &&
             !x.airlocked,
         );
       if (hits.length !== 1) continue;
+      if (!hits[0].files?.length) continue;
       const file = selectedFile(hits[0].files, path, size);
       if (
         !file ||
@@ -216,9 +246,51 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
         !Number.isSafeInteger(hits[0].id)
       )
         return fail(409, "File mismatch");
+      stage = "TorBox download link";
       const location = await torBox(token, fetcher).resolve(
         "torbox:torrent:" + hits[0].id + ":" + file.id,
       );
+      if (req.headers.get("X-MediaForge-Probe") === "range") {
+        stage = "TorBox media check";
+        const target = new URL(location);
+        if (!target.hostname.endsWith(".torbox.app") || target.port)
+          return fail(502, "Link issued. Media host cannot be checked here.");
+        const media = await fetcher(target, {
+          headers: { Range: "bytes=0-1023" },
+          redirect: "manual",
+          signal: AbortSignal.timeout(8000),
+        });
+        try {
+          if (media.status !== 206)
+            return fail(
+              502,
+              "Media range request returned HTTP " + media.status,
+            );
+          const end = Math.min(1023, size - 1);
+          if (
+            media.headers.get("content-range") !==
+            "bytes 0-" + end + "/" + size
+          )
+            return fail(502, "Media range or file size mismatch");
+          const reader = media.body.getReader();
+          let bytes = 0;
+          while (bytes <= end) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            bytes += chunk.value.length;
+          }
+          reader.releaseLock();
+          if (bytes !== end + 1) return fail(502, "Incomplete media range");
+          return new Response(
+            "TorBox returned the first " +
+              bytes +
+              " bytes (HTTP 206). Device playback still needs testing.",
+            { headers },
+          );
+        } finally {
+          await media.body?.cancel().catch(() => {});
+        }
+      }
       return new Response(null, {
         status: 307,
         headers: { ...headers, location },
@@ -226,6 +298,6 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
     }
     return fail(503, "File not ready");
   } catch {
-    return fail(503, "TorBox unavailable");
+    return fail(503, stage + " failed");
   }
 }

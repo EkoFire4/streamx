@@ -1,9 +1,13 @@
 export const testPanel = `<section class="panel" id="source-test"><h2>Check Nuvio sources</h2>
-<p>Use the private MediaForge link installed in Nuvio. First test Tears of Steel (tt2285752) as a playback control. Then enter the IMDb ID of a completed TorBox download. Share only the status message.</p>
+<p>Use the private MediaForge link installed in Nuvio. Enter the IMDb ID of the movie or episode you tried in Nuvio. Share only the status message.</p>
 <label>Private MediaForge manifest URL<input type="password" id="test-manifest" autocomplete="off" placeholder="Use the installation link from step 03"></label>
 <label>IMDb ID or episode ID<input id="test-title" value="tt2285752" placeholder="tt1234567 or tt1234567:1:2"></label>
 <button type="button" id="test-sources">Check sources</button>
-<p role="status" id="source-result"></p></section>`;
+<p role="status" id="source-result"></p>
+<div id="probe-panel" hidden><label>TorBox source<select id="probe-choice"></select></label>
+<p>Testing adds the selected cached transfer to your TorBox account if needed and requests up to 1 KB of authorised media.</p>
+<button type="button" id="probe-media">Test playback link</button>
+<p role="status" id="probe-result"></p></div></section>`;
 
 export const testScript = String.raw`
 function retryText(retry){
@@ -27,8 +31,11 @@ if(libraryToggle){
  torbox.addEventListener('change',()=>{libraryToggle.disabled=!torbox.checked;if(!torbox.checked)libraryToggle.checked=false});
  libraryToggle.addEventListener('change',update);
 }
+document.getElementById('max-file-mb')?.addEventListener('change',update);
 const testButton=document.getElementById('test-sources');
 if(testButton)testButton.onclick=async()=>{
+ const panel=document.getElementById('probe-panel');
+ panel.hidden=true;
  const result=document.getElementById('source-result');
  const input=document.getElementById('test-manifest');
  const id=document.getElementById('test-title').value.trim();
@@ -43,6 +50,24 @@ if(testButton)testButton.onclick=async()=>{
   const r=await fetch(url,{redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'});
   if(!r.ok){result.textContent=r.status===404?'Installation unavailable. Check your private link.':'MediaForge returned HTTP '+r.status;return}
   const data=await r.json();
+  const choices=data.streams.filter(s=>typeof s.url==='string'&&s.url.startsWith(location.origin+'/play/')&&/^\/play\/[a-f0-9]{64,6000}$/.test(s.url.slice(location.origin.length)));
+  if(choices.length){
+    const select=document.getElementById('probe-choice');
+    const button=document.getElementById('probe-media');
+    const message=document.getElementById('probe-result');
+    select.replaceChildren(...choices.map(s=>new Option(s.title)));
+    message.textContent='';
+    panel.hidden=false;
+    button.onclick=async()=>{
+      message.textContent='Checking TorBox playback…';
+      button.disabled=testButton.disabled=select.disabled=true;
+      try{
+        const probe=await fetch(choices[select.selectedIndex].url,{headers:{'X-MediaForge-Probe':'range'},cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
+        message.textContent=probe.headers.get('content-type')?.startsWith('text/plain')?await probe.text():'Playback check returned HTTP '+probe.status;
+      }catch{message.textContent='Playback check unavailable.'}
+      finally{button.disabled=testButton.disabled=select.disabled=false}
+    };
+  }
   const status=r.headers.get('X-Torrentio-Status');
   const messages={
     'http-429':'Torrentio rate limited this request. '+retryText({seconds:Number(r.headers.get('X-Torrentio-Retry-After')),source:r.headers.get('X-Torrentio-Retry-Source')}),
@@ -58,7 +83,7 @@ if(testButton)testButton.onclick=async()=>{
   const count=Number(r.headers.get('X-Discovery-Count'));
   if(count)result.textContent+=' '+count+' discovery candidates before the TorBox cache check.';
   const fresh=r.headers.get('X-New-Sources');
-  if(fresh)result.textContent+=' New sources · '+({'disabled':'Off for this installation.','found':'Matching cached files found.','discovery-429':'Torrentio rate limited this search.','discovery':'Torrentio search unavailable.','cache-401':'Check TorBox credentials.','cache-403':'TorBox denied cache access.','cache-429':'TorBox rate limited this search.','empty':'No eligible upstream results.','uncached':'No results cached by TorBox.','file-mismatch':'Cached files did not match the selected release.'}[fresh]||'Cache check unavailable.');
+  if(fresh)result.textContent+=' New sources · '+({'disabled':'Off for this installation.','size-limit':'All matching files exceed your size limit. Increase it and create a new configuration.','found':'Matching cached files found.','discovery-429':'Torrentio rate limited this search.','discovery':'Torrentio search unavailable.','cache-401':'Check TorBox credentials.','cache-403':'TorBox denied cache access.','cache-429':'TorBox rate limited this search.','empty':'No eligible upstream results.','uncached':'No results cached by TorBox.','file-mismatch':'Cached files did not match the selected release.'}[fresh]||'Cache check unavailable.');
   const library=r.headers.get('X-TorBox-Library');
   if(library)result.textContent+=' TorBox library · '+({'resolved':'Link returned.','disabled':'Library lookup is off for this installation. Create a configuration with TorBox library enabled.',
     'not-configured':'No TorBox key in this installation.',
