@@ -38,7 +38,7 @@ public final class Home extends Activity {
     }
     GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setCornerRadius(dp(9));d.setColor(color);return d;}
     void selectable(TextView v,Runnable action){
-        v.setFocusable(true);v.setClickable(true);v.setOnClickListener(x->action.run());
+        v.setFocusableInTouchMode(true);v.setFocusable(true);v.setClickable(true);v.setOnClickListener(x->action.run());
         v.setBackground(bg(PANEL));v.setTextColor(WHITE);
         v.setOnFocusChangeListener((x,f)->{v.setBackground(bg(f?MINT:PANEL));v.setTextColor(f?BG:WHITE);});
     }
@@ -70,12 +70,12 @@ public final class Home extends Activity {
         LinearLayout root=line(false);root.setBackgroundColor(BG);root.setPadding(dp(32),dp(16),dp(32),dp(12));
         LinearLayout nav=line(true);root.addView(nav);
         TextView brand=text("MediaForge   ",21,MINT);brand.setTypeface(Typeface.DEFAULT_BOLD);nav.addView(brand);
-        button(nav,"Movies",()->root("movie"));button(nav,"Series",()->root("series"));
+        TextView movies=button(nav,"Movies",()->root("movie"));button(nav,"Series",()->root("series"));
         button(nav,"Search",()->{history.clear();search();});
         button(nav,"Downloads",()->{history.clear();downloads();});
         button(nav,"Settings",()->{history.clear();settings();});
         scroll=new ScrollView(this);content=line(false);scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        setContentView(root);root("movie");
+        setContentView(root);root("movie");movies.requestFocus();
     }
     protected void onDestroy(){revision++;posters.close();pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
     void root(String type){history.clear();catalogs(type);}
@@ -95,7 +95,7 @@ public final class Home extends Activity {
                 JSONObject row=rows.getJSONObject(i);if(!type.equals(row.optString("type")))continue;
                 String name=row.getString("name"),id=row.getString("id");
                 TextView b=button(content,name,()->go(()->catalogs(type),()->collection(base,type,name,id,0)));
-                if(first){b.requestFocus();first=false;}
+                if(first){first=false;}
             }
             if(first)status.setText("No collections of this type. Try Search.");
         });
@@ -139,7 +139,7 @@ public final class Home extends Activity {
             String title=m.optString("name",id);
             if(count%columns==0){strip=line(true);content.addView(strip,new LinearLayout.LayoutParams(-1,-2));}
             LinearLayout card=line(false);
-            card.setFocusable(true);card.setClickable(true);card.setPadding(dp(5),dp(5),dp(5),dp(5));
+            card.setFocusableInTouchMode(true);card.setFocusable(true);card.setClickable(true);card.setPadding(dp(5),dp(5),dp(5),dp(5));
             card.setBackground(bg(PANEL));
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
             params.setMargins(dp(4),dp(5),dp(4),dp(5));strip.addView(card,params);
@@ -328,6 +328,9 @@ public final class Home extends Activity {
                 }
             }catch(Exception e){problem(e);}
         }
-        if(first)content.addView(text("No local files available. Choose a TorBox source to save a title.",16,MUTED));
+        if(first){
+            content.addView(text("No local files available. Choose a TorBox source to save a title.",16,MUTED));
+            button(content,"Browse movies",()->root("movie")).requestFocus();
+        }
     }
 }

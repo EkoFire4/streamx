@@ -30,8 +30,11 @@ public class TvTest {
     @Test public void navigation(){
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(a->{
-                assertNotNull(a.getCurrentFocus());
-                a.settings();assertTrue(a.content.getChildAt(2).hasFocus());
+                assertNotNull("Launch must focus a navigation item",a.getCurrentFocus());
+                a.settings();});screen.onActivity(a->{assertTrue("Connect button must have focus",a.content.getChildAt(2).hasFocus());
+                a.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN,android.view.KeyEvent.KEYCODE_DPAD_DOWN));
+                a.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN));
+                assertTrue("D-pad must select the next action",a.content.getChildAt(3).hasFocus());
                 a.search();a.downloads();assertNotNull(a.content);
             });
         }
