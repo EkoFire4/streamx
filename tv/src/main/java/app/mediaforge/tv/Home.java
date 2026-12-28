@@ -22,7 +22,13 @@ public final class Home extends Activity {
     LinearLayout content,stage;
     Sidebar sidebar;
     Trailer trailer;
+    private AlertDialog pairingDialog;
+    private void cancelPairing(){
+        if(pairingDialog!=null)pairingDialog.dismiss();
+        pairingDialog=null;
+    }
     @Override protected void onPause(){
+        cancelPairing();
         if(trailer!=null)trailer.stop();
         super.onPause();
     }
@@ -74,6 +80,7 @@ public final class Home extends Activity {
         p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(t,p);return t;
     }
     void screen(String title,String subtitle){
+        cancelPairing();
         if(trailer!=null){trailer.stop();trailer=null;}
         revision++;posters.reset();stage.setVisibility(View.GONE);stage.removeAllViews();
         scroll.setVisibility(View.VISIBLE);content.removeAllViews();scroll.scrollTo(0,0);
@@ -271,7 +278,7 @@ public final class Home extends Activity {
     }
     void settings(){
         sidebar.select(4);
-        screen("Settings","Use your Fire TV phone keyboard to enter private links. Never share them.");
+        screen("Settings","Choose a connection, then select Paste by QR to enter a private link from your phone.");
         boolean connected=getSharedPreferences("secure",0).contains("account");
         button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(this::settings,()->setup(0))).requestFocus();
         if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
@@ -301,12 +308,59 @@ public final class Home extends Activity {
             });
         });
     }
+    void pair(EditText field,TextView verify){
+        ImageView image=new ImageView(this);
+        image.setMinimumHeight(dp(215));
+        image.setAdjustViewBounds(true);
+        image.setMaxHeight(dp(245));
+        AlertDialog dialog=new AlertDialog.Builder(this)
+            .setTitle("Scan with your phone   ·   3 minutes")
+            .setMessage("Use the same trusted home Wi-Fi. Paste your link on the phone. Keep this code private.")
+            .setView(image).setNegativeButton("Cancel",null).create();
+        pairingDialog=dialog;
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+        Runnable expire=()->{
+            if(dialog.isShowing()){
+                dialog.dismiss();
+                status.setText("Code expired. Select Paste by QR to try again.");
+            }
+        };
+        ui.postDelayed(expire,Pairing.TTL);
+        dialog.setOnDismissListener(d->ui.removeCallbacks(expire));
+        pool.execute(()->{
+            try(Pairing session=new Pairing(this,Pairing.local())){
+                Bitmap bitmap=session.qr();
+                ui.post(()->{
+                    if(!dialog.isShowing()){session.close();return;}
+                    dialog.setOnDismissListener(d->{ui.removeCallbacks(expire);session.close();});
+                    BitmapDrawable qr=new BitmapDrawable(getResources(),Bitmap.createScaledBitmap(bitmap,dp(230),dp(230),false));
+                    qr.setFilterBitmap(false);
+                    image.setImageDrawable(qr);
+                });
+                String paste=session.receive();
+                ui.post(()->{
+                    if(!dialog.isShowing())return;
+                    dialog.dismiss();
+                    field.setText(paste);
+                    verify.requestFocus();
+                    status.setText("Link received. Verify and save only if you sent it.");
+                });
+            }catch(Exception unavailable){
+                ui.post(()->{
+                    if(!dialog.isShowing())return;
+                    dialog.dismiss();
+                    status.setText("Pairing unavailable. Check home Wi-Fi and try again or paste manually.");
+                });
+            }
+        });
+    }
     void setup(int mode){
         screen(new String[]{"Connect MediaForge","Catalogue","Stream add-on"}[mode],
             mode==0?"Paste your private MediaForge manifest URL or its 64-character installation token. Do not enter a debrid API key.":
             "Only install trusted HTTPS add-ons. They receive requests directly from this device.");
         EditText field=input("Private manifest link",true);
-        button(content,"Verify and save",()->{
+        TextView verify=button(content,"Verify and save",()->{
             String raw=field.getText().toString().trim();status.setText("Checking manifest…");
             work(()->{
                 if(mode==0){
@@ -330,6 +384,7 @@ public final class Home extends Activity {
                 return true;
             },ok->{field.setText("");onBackPressed();status.setText("Saved securely on this device.");});
         });
+        button(content,"Paste by QR   ·   Use your phone",()->pair(field,verify));
         field.requestFocus();
     }
     void downloads(){
