@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class Transfers extends Service {
     static volatile String running="";
     static volatile String message="";
-    static volatile long progress;
+    static volatile long progress,total;
     static final AtomicBoolean stop=new AtomicBoolean();
     private static volatile HttpURLConnection connection;
     static File[] locations(Context c){
@@ -40,11 +40,12 @@ public final class Transfers extends Service {
             File f=file(c,job,done);
             if(f.exists()&&!f.delete())throw new IOException();
         }
+        DownloadQueue.drop(c,id);
         Vault.save(c,"job-"+id,null);
         Library.update(c,Library.WATCH,"offline-"+id,null);
     }
-    static void launch(Context c,String id){
-        Intent intent=new Intent(c,Transfers.class).putExtra("id",id);
+    static void launch(Context c){
+        Intent intent=new Intent(c,Transfers.class);
         if(Build.VERSION.SDK_INT>=26)c.startForegroundService(intent);else c.startService(intent);
     }
     static void pause(){
@@ -61,43 +62,77 @@ public final class Transfers extends Service {
         if(!running.isEmpty())return START_NOT_STICKY;
         if(Build.VERSION.SDK_INT>=26)getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("download","Downloads",NotificationManager.IMPORTANCE_LOW));
         startForeground(1,notice("Preparing download"));
-        String id=intent.getStringExtra("id");
-        running=id;stop.set(false);progress=0;message="Preparing download";
-        new Thread(()->{
-            PowerManager.WakeLock lock=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"MediaForge:save");
-            try{
-                lock.acquire(6*60*60*1000L);
-                JSONObject job=load(this,id);
-                for(int attempt=0;attempt<3&&!stop.get();attempt++){
+        stop.set(false);
+        pump();
+        return START_NOT_STICKY;
+    }
+    static volatile int changes;
+    private void pump(){
+        running="";
+        changes++;
+        try{
+            List<String> ids=DownloadQueue.ids(this);
+            if(!stop.get()&&!ids.isEmpty()){
+                String id=ids.get(0);
+                running=id;progress=0;total=0;message="Preparing download";
+                new Thread(()->process(id),"offline-queue").start();
+                return;
+            }
+        }catch(Exception e){message="Could not read queue. Reopen Downloads.";}
+        stopForeground(true);
+        stopSelf();
+    }
+    private void process(String id){
+        PowerManager.WakeLock lock=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"MediaForge:save");
+        JSONObject job=null;
+        String error=null;
+        try{
+            lock.acquire(6*60*60*1000L);
+            job=load(this,id);
+            File done=file(this,job,true);
+            if(!done.isFile()||done.length()!=job.optLong("size",-1)){
+                for(int attempt=0;!stop.get();attempt++){
                     try{
-                        transfer(job);
-                        message=stop.get()?"Paused":"Saved for offline viewing";
+                        DownloadQueue.resolve(this,job);
+                        if(!stop.get())transfer(job);
                         break;
                     }catch(Api.Failure e){throw e;}
                     catch(IOException e){
-                        if(attempt==2)throw e;
-                        message="Interrupted. Retrying…";
-                        if(!stop.get())Thread.sleep(1500L*(attempt+1));
+                        if(attempt>=3)throw e;
+                        message="Interrupted. Retry "+(attempt+1)+" of 3";
+                        for(int n=0;n<(20<<attempt)&&!stop.get();n++)Thread.sleep(100);
                     }
                 }
-            }catch(Api.Failure e){message=e.getMessage();}
-            catch(Exception e){message="Download interrupted. Check storage and connection, then resume.";}
-            finally{
-                if(lock.isHeld())lock.release();
-                if(stop.get())message="Download paused";
-                new Handler(Looper.getMainLooper()).post(()->{stopForeground(true);running="";stopSelf();});
             }
-        }).start();
-        return START_NOT_STICKY;
+        }catch(Api.Failure e){error=e.getMessage();}
+        catch(Exception e){error="Download interrupted. Check storage and connection, then retry.";}
+        finally{
+            if(lock.isHeld())lock.release();
+            try{
+                if(stop.get())message="Queue paused";
+                else{
+                    message=error==null?"Saved for offline viewing":error;
+                    if(job!=null){
+                        job.put("error",error==null?JSONObject.NULL:error);
+                        Vault.save(this,"job-"+id,job.toString());
+                    }
+                    if(error!=null&&(error.startsWith("Provider busy")||error.startsWith("Not enough")||
+                        error.startsWith("Reconnect")||error.startsWith("Connect your")||error.contains("HTTP 401")||error.contains("HTTP 403"))){
+                        stop.set(true);
+                    }else DownloadQueue.drop(this,id);
+                }
+            }catch(Exception e){stop.set(true);message="Queue paused. Could not save status.";}
+            new Handler(Looper.getMainLooper()).post(()->{if(id.equals(running))pump();});
+        }
     }
     public void onTimeout(int startId,int type){pause();stopSelf();}
     public void onDestroy(){if(!running.isEmpty())pause();super.onDestroy();}
     private void transfer(JSONObject job)throws Exception{
-        long size=job.getLong("size");
+        long size=job.getLong("size");total=size;
         File part=file(this,job,false),done=file(this,job,true);
         if(size<=0||done.exists()||part.length()>size)throw new Api.Failure("Invalid file size. Remove this download and try again.");
         long start=part.length();progress=start;
-        if(part.getParentFile().getUsableSpace()<size-start+33554432L)throw new Api.Failure("Not enough free space. Free some space and resume.");
+        if(part.getParentFile().getUsableSpace()-33554432L<size-start)throw new Api.Failure("Not enough free space. Free some space and resume.");
         if(start<size){
             String ticket=job.getString("url");
             if(!Rules.ticket(ticket))throw new IOException();
@@ -112,6 +147,7 @@ public final class Transfers extends Service {
                     throw new Api.Failure("Link expired. Select the source again.");
                 }
                 if(code==429)throw new Api.Failure("Provider busy. Resume later.");
+                if(code==408)throw new IOException();
                 if(code>=400&&code<500)throw new Api.Failure("Download unavailable (HTTP "+code+"). Check account and source.");
                 Rules.validate(code,start,size,h.getHeaderField("Content-Range"),h.getHeaderField("Content-Length"));
                 String disposition=h.getHeaderField("Content-Disposition");
