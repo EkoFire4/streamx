@@ -1,15 +1,20 @@
-export const testPanel = `<section class="panel" id="source-test"><h2>Check Nuvio sources</h2>
-<p>Use the private MediaForge link installed in Nuvio. Enter the IMDb ID of the movie or episode you tried in Nuvio. Share only the status message.</p>
+import {offlineScript} from './offline.js';
+export const testPanel = `<section class="panel" id="source-test"><h2>Check Nuvio sources and download offline</h2>
+<p>Use the private MediaForge link installed in Nuvio. Enter a movie IMDb ID or a series IMDb ID followed by season and episode, for example tt1234567:1:2. Save one authorised file at a time. Share only the status message.</p>
 <label>Private MediaForge manifest URL<input type="password" id="test-manifest" autocomplete="off" placeholder="Use the installation link from step 03"></label>
 <label>IMDb ID or episode ID<input id="test-title" value="tt2285752" placeholder="tt1234567 or tt1234567:1:2"></label>
 <button type="button" id="test-sources">Check sources</button>
 <p role="status" id="source-result"></p>
 <div id="probe-panel" hidden><label>TorBox source<select id="probe-choice"></select></label>
-<p>Testing adds the selected cached transfer to your TorBox account if needed and requests up to 1 KB of authorised media.</p>
+<button type="button" id="offline-save">Download for offline viewing</button>
+<progress id="offline-progress" hidden style="width:100%"></progress>
+<button type="button" id="offline-cancel" hidden>Cancel download</button>
+<p role="status" id="offline-status"></p>
+<p>Keep this tab open while saving. Downloading or testing adds the selected cached transfer to your TorBox account if needed. Testing requests up to 1 KB. Downloading saves the whole file.</p>
 <button type="button" id="probe-media">Test playback link</button>
 <p role="status" id="probe-result"></p></div></section>`;
 
-export const testScript = String.raw`
+export const testScript = offlineScript + String.raw`
 function retryText(retry){
  if(!Number.isSafeInteger(retry?.seconds)||retry.seconds<1)return 'Try again later.';
  const date=new Date(Date.now()+retry.seconds*1000).toLocaleString();
@@ -32,7 +37,23 @@ if(libraryToggle){
  libraryToggle.addEventListener('change',update);
 }
 document.getElementById('max-file-mb')?.addEventListener('change',update);
+const catalogueLink=document.getElementById('catalogue-link');
+if(catalogueLink){
+ const openCatalogue=()=>document.getElementById('catalogue').open=true;
+ catalogueLink.onclick=openCatalogue;
+ if(location.hash==='#catalogue')openCatalogue();
+}
+const otherToggle=document.getElementById('other-enabled');
+if(otherToggle){
+ const accounts=Array.from(document.querySelectorAll('[data-toggle="realDebrid"],[data-toggle="easyDebrid"]'));
+ for(const account of accounts)account.addEventListener('change',()=>{otherToggle.disabled=!accounts.some(a=>a.checked);if(otherToggle.disabled)otherToggle.checked=false;update()});
+ otherToggle.addEventListener('change',update);
+}
 const testButton=document.getElementById('test-sources');
+for(const field of document.querySelectorAll('#test-manifest,#test-title'))field.oninput=()=>{
+ document.getElementById('probe-panel').hidden=true;
+ document.getElementById('source-result').textContent='';
+};
 if(testButton)testButton.onclick=async()=>{
  const panel=document.getElementById('probe-panel');
  panel.hidden=true;
@@ -50,22 +71,24 @@ if(testButton)testButton.onclick=async()=>{
   const r=await fetch(url,{redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'});
   if(!r.ok){result.textContent=r.status===404?'Installation unavailable. Check your private link.':'MediaForge returned HTTP '+r.status;return}
   const data=await r.json();
-  const choices=data.streams.filter(s=>typeof s.url==='string'&&s.url.startsWith(location.origin+'/play/')&&/^\/play\/[a-f0-9]{64,6000}$/.test(s.url.slice(location.origin.length)));
+  const choices=data.streams.filter(s=>s.behaviorHints?.videoSize>0&&typeof s.url==='string'&&s.url.startsWith(location.origin+'/play/')&&/^\/play\/[a-f0-9]{64,6000}$/.test(s.url.slice(location.origin.length)));
   if(choices.length){
     const select=document.getElementById('probe-choice');
     const button=document.getElementById('probe-media');
     const message=document.getElementById('probe-result');
     select.replaceChildren(...choices.map(s=>new Option(s.title)));
+    select.onchange=()=>{message.textContent='';document.getElementById('offline-status').textContent='';document.getElementById('offline-progress').hidden=true};
     message.textContent='';
+    wireOffline(choices,select);
     panel.hidden=false;
     button.onclick=async()=>{
       message.textContent='Checking TorBox playback…';
-      button.disabled=testButton.disabled=select.disabled=true;
+      document.getElementById('offline-save').disabled=button.disabled=testButton.disabled=select.disabled=true;
       try{
         const probe=await fetch(choices[select.selectedIndex].url,{headers:{'X-MediaForge-Probe':'range'},cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
         message.textContent=probe.headers.get('content-type')?.startsWith('text/plain')?await probe.text():'Playback check returned HTTP '+probe.status;
       }catch{message.textContent='Playback check unavailable.'}
-      finally{button.disabled=testButton.disabled=select.disabled=false}
+      finally{document.getElementById('offline-save').disabled=button.disabled=testButton.disabled=select.disabled=false}
     };
   }
   const status=r.headers.get('X-Torrentio-Status');
@@ -80,6 +103,7 @@ if(testButton)testButton.onclick=async()=>{
     'unconfigured':'Torrentio is unavailable for this configuration.'
   };
   result.textContent=data.streams.length+' sources returned. '+(status?(messages[status]||'Torrentio request failed.'):'');
+  if(r.headers.has('X-Additional-Matches'))result.textContent+=' Real-Debrid / EasyDebrid matches before the display limit · '+r.headers.get('X-Additional-Matches')+'.';
   const count=Number(r.headers.get('X-Discovery-Count'));
   if(count)result.textContent+=' '+count+' discovery candidates before the TorBox cache check.';
   if(r.headers.get('X-Public-Discovery')==='discovery-429')result.textContent+=' Torrentio rate limited. '+retryText({seconds:Number(r.headers.get('X-Public-Retry-After'))});
