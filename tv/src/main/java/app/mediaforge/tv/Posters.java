@@ -1,31 +1,52 @@
 package app.mediaforge.tv;
 
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.graphics.*;
+import android.util.LruCache;
 import android.widget.ImageView;
 import java.io.*;
 import java.net.HttpURLConnection;
 import java.util.concurrent.*;
 
-/** Keep catalogue artwork in memory only. Private poster URLs may contain keys. */
+/** Artwork stays in a bounded memory cache. Never log private catalogue URLs. */
 final class Posters {
-    private final ThreadPoolExecutor threads=(ThreadPoolExecutor)Executors.newFixedThreadPool(4);
-    void reset(){threads.getQueue().clear();}
-    void close(){threads.shutdownNow();}
-    void fetch(ImageView view,String url){
-        if(!Addons.https(url))return;
-        threads.execute(()->{
+    private final ThreadPoolExecutor tiles=(ThreadPoolExecutor)Executors.newFixedThreadPool(4);
+    private final ThreadPoolExecutor hero=(ThreadPoolExecutor)Executors.newFixedThreadPool(2);
+    private final LruCache<String,Bitmap> images=new LruCache<String,Bitmap>(12*1024*1024){
+        protected int sizeOf(String k,Bitmap b){return b.getByteCount();}
+    };
+    void reset(){tiles.getQueue().clear();hero.getQueue().clear();}
+    void close(){tiles.shutdownNow();hero.shutdownNow();images.evictAll();}
+    void fetch(ImageView view,String url){load(view,url,false);}
+    void backdrop(ImageView view,String url){
+        hero.getQueue().clear();load(view,url,true);
+    }
+    private void load(ImageView view,String url,boolean wide){
+        if(!Addons.https(url)){view.setTag(null);view.setImageDrawable(null);return;}
+        String key=(wide?"wide":"tile")+url;
+        if(key.equals(view.getTag()))return;
+        view.setTag(key);
+        Bitmap hit=images.get(key);
+        if(hit!=null){view.animate().cancel();view.setAlpha(1f);view.setImageBitmap(hit);return;}
+        if(wide){view.animate().cancel();view.setAlpha(.35f);}
+        (wide?hero:tiles).execute(()->{
             try{
                 byte[] data=read(url);
                 BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
                 BitmapFactory.decodeByteArray(data,0,data.length,o);
-                if(o.outWidth<=0||o.outHeight<=0||o.outWidth>8192||o.outHeight>8192)return;
-                o.inJustDecodeBounds=false;
-                o.inSampleSize=1;
-                while(o.outWidth/o.inSampleSize>240||o.outHeight/o.inSampleSize>360)o.inSampleSize*=2;
+                if(o.outWidth<=0||o.outHeight<=0||o.outWidth>8192||o.outHeight>8192)throw new IOException();
+                o.inJustDecodeBounds=false;o.inSampleSize=1;
+                while(o.outWidth/o.inSampleSize>(wide?1600:320)||o.outHeight/o.inSampleSize>(wide?1000:480))o.inSampleSize*=2;
                 Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length,o);
-                if(b!=null)view.post(()->{if(view.isAttachedToWindow())view.setImageBitmap(b);});
-            }catch(Exception ignored){ /* Label remains available without artwork. */ }
+                if(b==null)throw new IOException();
+                images.put(key,b);
+                view.post(()->{
+                    if(view.isAttachedToWindow()&&key.equals(view.getTag())){
+                        view.setImageBitmap(b);view.setAlpha(.15f);view.animate().alpha(1).setDuration(wide?300:160).start();
+                    }
+                });
+            }catch(Exception ignored){
+                view.post(()->{if(key.equals(view.getTag())){view.setImageDrawable(null);view.setTag(null);}});
+            }
         });
     }
     private byte[] read(String url)throws Exception{
@@ -43,7 +64,7 @@ final class Posters {
                     ByteArrayOutputStream out=new ByteArrayOutputStream();
                     int n;byte[] buf=new byte[8192];
                     while((n=in.read(buf))!=-1){
-                        if(out.size()+n>2500000)throw new IOException();
+                        if(out.size()+n>4500000)throw new IOException();
                         out.write(buf,0,n);
                     }
                     return out.toByteArray();

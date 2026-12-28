@@ -15,11 +15,13 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class Home extends Activity {
-    static final int BG=0xff081320,PANEL=0xff172a3c,MINT=0xff65ead1,WHITE=0xffeef7ff,MUTED=0xffabc1d2;
+    static final int BG=0xff090d15,PANEL=0xff1c2230,GOLD=0xffffcd79,WHITE=0xfffafafa,MUTED=0xffb3bbcc;
     final ExecutorService pool=Executors.newFixedThreadPool(5);
     final Handler ui=new Handler(Looper.getMainLooper());
     final ArrayDeque<Runnable> history=new ArrayDeque<>();
-    LinearLayout content;
+    LinearLayout content,stage;
+    Sidebar sidebar;
+    int returnIndex=-1;
     TextView status;
     ScrollView scroll;
     int revision;
@@ -40,7 +42,7 @@ public final class Home extends Activity {
     void selectable(TextView v,Runnable action){
         v.setFocusableInTouchMode(true);v.setFocusable(true);v.setClickable(true);v.setOnClickListener(x->action.run());
         v.setBackground(bg(PANEL));v.setTextColor(WHITE);
-        v.setOnFocusChangeListener((x,f)->{v.setBackground(bg(f?MINT:PANEL));v.setTextColor(f?BG:WHITE);});
+        v.setOnFocusChangeListener((x,f)->{v.setBackground(bg(f?GOLD:PANEL));v.setTextColor(f?BG:WHITE);});
     }
     TextView button(LinearLayout parent,String value,Runnable action){
         TextView t=text(value,15,WHITE);selectable(t,action);
@@ -57,18 +59,19 @@ public final class Home extends Activity {
             next.requestRectangleOnScreen(new Rect(0,0,next.getWidth(),next.getHeight()));
             return true;
         });
-        t.setTypeface(Typeface.DEFAULT_BOLD);t.setGravity(Gravity.CENTER_VERTICAL);t.setMinHeight(dp(43));
+        t.setTypeface(Typeface.create("sans-serif-medium",0));t.setGravity(Gravity.CENTER_VERTICAL);t.setMinHeight(dp(43));
         t.setPadding(dp(14),dp(8),dp(14),dp(8));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(parent.getOrientation()==0?-2:-1,-2);
         p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(t,p);return t;
     }
     void screen(String title,String subtitle){
-        revision++;posters.reset();content.removeAllViews();scroll.scrollTo(0,0);
+        revision++;posters.reset();stage.setVisibility(View.GONE);stage.removeAllViews();
+        scroll.setVisibility(View.VISIBLE);content.removeAllViews();scroll.scrollTo(0,0);
         TextView h=text(title,26,WHITE);h.setTypeface(Typeface.DEFAULT_BOLD);content.addView(h);
         status=text(subtitle,14,MUTED);content.addView(status);
     }
     void go(Runnable parent,Runnable next){history.push(parent);next.run();}
-    public void onBackPressed(){if(history.isEmpty())finish();else history.pop().run();}
+    public void onBackPressed(){if(!history.isEmpty())history.pop().run();else if(!sidebar.hasFocus())sidebar.focusActive();else finish();}
     void problem(Exception e){status.setText(e instanceof Api.Failure?e.getMessage():"Could not complete this request. Check connection or add-on settings.");}
     <T> void work(Work<T> job,Result<T> result){
         int version=revision;
@@ -80,21 +83,24 @@ public final class Home extends Activity {
     public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        LinearLayout root=line(false);root.setBackgroundColor(BG);root.setPadding(dp(32),dp(16),dp(32),dp(12));
-        LinearLayout nav=line(true);root.addView(nav);
-        TextView brand=text("MediaForge   ",21,MINT);brand.setTypeface(Typeface.DEFAULT_BOLD);nav.addView(brand);
-        TextView movies=button(nav,"Movies",()->root("movie"));button(nav,"Series",()->root("series"));
-        button(nav,"Search",()->{history.clear();search();});
-        button(nav,"Downloads",()->{history.clear();downloads();});
-        button(nav,"Settings",()->{history.clear();settings();});
-        scroll=new ScrollView(this);content=line(false);scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        setContentView(root);root("movie");movies.requestFocus();
+        LinearLayout root=line(true);root.setBackgroundColor(BG);
+        sidebar=new Sidebar(this);root.addView(sidebar,new LinearLayout.LayoutParams(dp(171),-1));
+        FrameLayout canvas=new FrameLayout(this);root.addView(canvas,new LinearLayout.LayoutParams(0,-1,1));
+        canvas.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff1b2332,BG,BG}));
+        scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setFocusable(false);
+        content=line(false);content.setPadding(dp(26),dp(25),dp(30),dp(30));scroll.addView(content);
+        canvas.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+        stage=line(false);canvas.addView(stage,new FrameLayout.LayoutParams(-1,-1));
+        setContentView(root);root("movie");sidebar.focusActive();
     }
     protected void onDestroy(){revision++;posters.close();pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
-    void root(String type){history.clear();catalogs(type);}
-    void catalogs(String type){
-        screen(type.equals("movie")?"Movies":"TV series","Loading HoneyForge…");
-        button(content,"Search by title or IMDb ID",()->go(()->catalogs(type),this::search));
+    void root(String type){
+        history.clear();returnIndex=-1;sidebar.select(type.equals("movie")?0:1);
+        catalogs(type,true);
+    }
+    void catalogs(String type,boolean featured){
+        screen(featured?(type.equals("movie")?"Movies":"TV series"):"Collections","Loading catalogue…");
+        button(content,"Search by title or IMDb ID",()->go(()->catalogs(type,featured),this::search));
         work(()->{
             String custom=Vault.read(this,"catalog");
             if(custom==null&&builtin==null)builtin=Addons.defaults();
@@ -107,16 +113,20 @@ public final class Home extends Activity {
             for(int i=0;i<rows.length();i++){
                 JSONObject row=rows.getJSONObject(i);if(!type.equals(row.optString("type")))continue;
                 String name=row.getString("name"),id=row.getString("id");
-                TextView b=button(content,name,()->go(()->catalogs(type),()->collection(base,type,name,id,0)));
-                if(first){first=false;}
+                if(featured){collection(base,type,name,id,0);return;}
+                TextView b=button(content,name,()->go(()->catalogs(type,false),()->collection(base,type,name,id,0)));
+                if(first){b.requestFocus();first=false;}
             }
             if(first)status.setText("No collections of this type. Try Search.");
         });
     }
     void collection(String base,String type,String name,String id,int skip){
         screen(name,"Loading collection…");
+        Runnable restore=()->collection(base,type,name,id,skip);
+        Runnable browse=()->{history.clear();go(restore,()->catalogs(type,false));};
+        button(content,"Collections",browse);
         work(()->Api.get(base+"catalog/"+type+"/"+android.net.Uri.encode(id)+(skip==0?"":"/skip="+skip)+".json").getJSONArray("metas"),
-            list->titles(list,type,()->collection(base,type,name,id,skip),()->go(()->collection(base,type,name,id,skip),()->collection(base,type,name,id,skip+list.length()))));
+            list->new Cinema(this,type,name,restore,browse).render(list,()->go(restore,()->collection(base,type,name,id,skip+list.length()))));
     }
     EditText input(String hint,boolean secret){
         EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setHintTextColor(MUTED);e.setTextColor(WHITE);
@@ -165,7 +175,7 @@ public final class Home extends Activity {
             card.setContentDescription(details);
             card.setOnClickListener(v->go(parent,()->openTitle(id,type,title)));
             card.setOnFocusChangeListener((v,focus)->{
-                v.setBackground(bg(focus?MINT:PANEL));label.setTextColor(focus?BG:WHITE);
+                v.setBackground(bg(focus?GOLD:PANEL));label.setTextColor(focus?BG:WHITE);
                 if(focus)status.setText(details);
             });
             if(count++==0)card.requestFocus();
@@ -240,6 +250,7 @@ public final class Home extends Activity {
         throw new Api.Failure("Reconnect storage or select Internal in Settings.");
     }
     void settings(){
+        sidebar.select(4);
         screen("Settings","Use your Fire TV phone keyboard to enter private links. Never share them.");
         boolean connected=getSharedPreferences("secure",0).contains("account");
         button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(this::settings,()->setup(0))).requestFocus();
@@ -300,6 +311,7 @@ public final class Home extends Activity {
         field.requestFocus();
     }
     void downloads(){
+        sidebar.select(3);
         screen("Downloads",Transfers.message.isEmpty()?"Movies and episodes saved on this device":Transfers.message);
         int version=revision;
         boolean first=true;

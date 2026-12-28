@@ -5,6 +5,31 @@ import android.content.Context;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class TvTest {
+    @Test public void cinemaRemote() throws Exception {
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        org.json.JSONArray titles=new org.json.JSONArray("[{id:'tt1234567',name:'First'},{id:'tt7654321',name:'Second'}]");
+        java.util.concurrent.CountDownLatch layout=new java.util.concurrent.CountDownLatch(1);
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                a.screen("Movies","Popular");
+                a.sidebar.focusActive();
+                a.stage.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->layout.countDown());
+                try{new Cinema(a,"movie","Popular",()->{},()->{}).render(titles,null);}
+                catch(Exception ex){throw new AssertionError(ex);}
+            });
+            assertTrue(layout.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            inst.waitForIdleSync();
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
+            screen.onActivity(a->assertTrue(((android.widget.TextView)a.getCurrentFocus()).getText().toString().contains("View sources")));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+            screen.onActivity(a->assertEquals("First",a.getCurrentFocus().getContentDescription()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
+            screen.onActivity(a->assertEquals("Second",a.getCurrentFocus().getContentDescription()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_LEFT);
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_LEFT);
+            screen.onActivity(a->assertTrue(a.sidebar.hasFocus()));
+        }
+    }
     @Test public void offlinePlayback() throws Exception {
         android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
         Context c=inst.getTargetContext();
