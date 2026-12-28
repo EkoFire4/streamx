@@ -1,3 +1,4 @@
+import {kvGate} from './provider-fetch.js';
 import {cooldown,retryWindow} from './torrentio-cooldown.js';
 import {boundedJson} from './security.js';
 // Hosts must be explicitly enabled by the operator after permission review.
@@ -56,7 +57,7 @@ function privateProviderAdapter(env,fetcher,provider){
  return [{name:'private-'+provider,async search(type,id,report){
  if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
  if(provider==='torrentio'&&!report&&env.torrentioReport)report=env.torrentioReport;
- const gate=provider==='torrentio'?await cooldown(manifest,env.torrentioCooldownCache):{};
+ const gate=await cooldown(manifest,env.torrentioCooldownCache??kvGate(env.providerKV));
  if(gate.remaining){
   report?.({reason:'http-429',retry:gate.remaining});
   throw Error('Private provider cooling down');
@@ -67,7 +68,7 @@ function privateProviderAdapter(env,fetcher,provider){
  let stage='connection-error';
  try{const response=await fetcher(url,{redirect:provider==='torrentio'||typeof report==='function'?'manual':'error',signal:controller.signal,headers:{accept:'application/json'}});
  if(!response.ok){const status=response.status;
- if(provider==='torrentio'&&status===429){
+ if(status===429){
   retry=retryWindow(response.headers.get('retry-after'));
   await gate.save?.(retry);
  }

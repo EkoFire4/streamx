@@ -82,10 +82,12 @@ if(testButton)testButton.onclick=async()=>{
   result.textContent=data.streams.length+' sources returned. '+(status?(messages[status]||'Torrentio request failed.'):'');
   const count=Number(r.headers.get('X-Discovery-Count'));
   if(count)result.textContent+=' '+count+' discovery candidates before the TorBox cache check.';
+  if(r.headers.get('X-Public-Discovery')==='discovery-429')result.textContent+=' Torrentio rate limited. '+retryText({seconds:Number(r.headers.get('X-Public-Retry-After'))});
+  result.textContent+=' '+choices.length+' new TorBox playback links.';
   const fresh=r.headers.get('X-New-Sources');
-  if(fresh)result.textContent+=' New sources · '+({'disabled':'Off for this installation.','size-limit':'All matching files exceed your size limit. Increase it and create a new configuration.','found':'Matching cached files found.','discovery-429':'Torrentio rate limited this search.','discovery':'Torrentio search unavailable.','cache-401':'Check TorBox credentials.','cache-403':'TorBox denied cache access.','cache-429':'TorBox rate limited this search.','empty':'No eligible upstream results.','uncached':'No results cached by TorBox.','file-mismatch':'Cached files did not match the selected release.'}[fresh]||'Cache check unavailable.');
+  if(fresh)result.textContent+=' New sources · '+({'disabled':'Off for this installation.','search-401':'TorBox Search rejected credentials.','search-403':'TorBox Search access denied.','search-429':'TorBox Search is rate limited.','search-empty':'TorBox Search found no cached matches.','search-unavailable':'TorBox Search unavailable.','size-limit':'All matching files exceed your size limit. Increase it and create a new configuration.','found':'Matching cached files found.','discovery-429':'Torrentio rate limited this search.','discovery':'Torrentio search unavailable.','cache-401':'Check TorBox credentials.','cache-403':'TorBox denied cache access.','cache-429':'TorBox rate limited this search.','empty':'No eligible upstream results.','uncached':'No results cached by TorBox.','file-mismatch':'Cached files did not match the selected release.'}[fresh]||'Cache check unavailable.');
   const library=r.headers.get('X-TorBox-Library');
-  if(library)result.textContent+=' TorBox library · '+({'resolved':'Link returned.','disabled':'Library lookup is off for this installation. Create a configuration with TorBox library enabled.',
+  if(library)result.textContent+=' TorBox library · '+({'resolved':'Link returned.','disabled':'Off. Optional for new sources.',
     'not-configured':'No TorBox key in this installation.',
     'empty':'No library results for this title. Only existing downloads are searched.',
     'quality':'The resolution filter excluded the match. Choose Any.',

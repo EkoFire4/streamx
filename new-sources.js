@@ -1,3 +1,7 @@
+import { kvGate } from "./provider-fetch.js";
+import { cooldown, retryWindow } from "./torrentio-cooldown.js";
+import { limited } from "./provider-fetch.js";
+import { searchTorBox, fromCache } from "./torbox-search.js";
 import { selectVideoFile } from "./files.js";
 import { torrentio } from "./torrentio.js";
 import { boundedJson } from "./security.js";
@@ -27,12 +31,35 @@ function selectedFile(files, path, size) {
     return;
   return file;
 }
-export async function searchPublic(type, id, fetcher) {
+export async function searchPublic(type, id, fetcher = fetch, kv) {
+  const key = "public:torrentio:v1:" + type + ":" + id;
   try {
-    return { items: await torrentio(type, id, fetcher) };
+    const hit = await kv?.get(key, "json");
+    if (Array.isArray(hit) && hit.length) return { items: hit };
+  } catch {}
+  let retry;
+  try {
+    const request = limited(fetcher, "public:torrentio", kv);
+    const items = await torrentio(type, id, async (url, options) => {
+      const r = await request(url, {
+        ...options,
+        signal: AbortSignal.timeout(5000),
+      });
+      if (r.status === 429)
+        retry = retryWindow(r.headers.get("retry-after")).seconds;
+      return r;
+    });
+    if (items.length)
+      try {
+        await kv?.put(key, JSON.stringify(items.slice(0, 100)), {
+          expirationTtl: 900,
+        });
+      } catch {}
+    return { items };
   } catch (e) {
     return {
       items: [],
+      retry,
       error: e.message === "Torrentio HTTP 429" ? "discovery-429" : "discovery",
     };
   }
@@ -54,7 +81,8 @@ export async function findNew({
 }) {
   let stage = "discovery";
   try {
-    const response = await (publicSearch ?? searchPublic(type, id, fetcher));
+    const response = await (publicSearch ??
+      searchPublic(type, id, fetcher, env?.STREAM_CACHE));
     const candidates = new Map();
     for (const x of upstream) {
       if (
@@ -89,7 +117,7 @@ export async function findNew({
       if (!candidates.has(key))
         candidates.set(key, { ...x, label: "Torrentio" });
     }
-    const sources = [...candidates.values()]
+    let sources = [...candidates.values()]
       .filter(
         (s) =>
           s.path.length <= 255 &&
@@ -98,7 +126,18 @@ export async function findNew({
             (s.quality && s.quality <= maxQuality)),
       )
       .slice(0, 40);
-    if (!sources.length) return { state: response.error || "empty" };
+    if (!sources.length) {
+      const fallback = await searchTorBox(
+        type,
+        id,
+        token,
+        fetcher,
+        env?.STREAM_CACHE,
+      );
+      sources = fallback.items || [];
+      if (!sources.length)
+        return { state: fallback.state, retry: fallback.retry };
+    }
     stage = "cache";
     const url = new URL(base + "checkcached");
     url.searchParams.set(
@@ -107,7 +146,11 @@ export async function findNew({
     );
     url.searchParams.set("format", "list");
     url.searchParams.set("list_files", "true");
-    const r = await fetcher(url, {
+    const r = await limited(
+      fetcher,
+      "torbox-cache:" + token,
+      env?.STREAM_CACHE,
+    )(url, {
       headers: { authorization: "Bearer " + token },
       signal: AbortSignal.timeout(4500),
       redirect: "manual",
@@ -117,8 +160,13 @@ export async function findNew({
     if (!body?.success || !Array.isArray(body.data)) return { state: "cache" };
     const matches = [];
     let excluded = false;
-    for (const s of sources) {
+    for (let s of sources) {
       const hit = body.data.find((x) => x?.hash?.toLowerCase() === s.hash);
+      if (!s.path) {
+        const matched = fromCache(hit?.files, type, id, maxQuality);
+        if (!matched) continue;
+        s = { ...s, ...matched };
+      }
       const file = selectedFile(hit?.files, s.path, s.size);
       if (!file) continue;
       if (maxFileMB && file.size > maxFileMB * 1e6) {
@@ -197,13 +245,49 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
     )
   )
     return fail(405, "Playback only");
+  let retry;
+  const delayed = () =>
+    new Response(
+      "TorBox rate limited playback. Retry in " + retry + " seconds.",
+      { status: 429, headers: { ...headers, "retry-after": String(retry) } },
+    );
   let stage = "TorBox transfer check";
   try {
+    const raw = fetcher;
+    fetcher = async (url, options) => {
+      const target = new URL(url);
+      if (target.hostname !== "api.torbox.app") return raw(url, options);
+      const scope = target.pathname.endsWith("/checkcached")
+        ? "torbox-cache:"
+        : "torbox:" + target.pathname + ":";
+      const r = await limited(
+        raw,
+        scope + token,
+        env.STREAM_CACHE,
+      )(url, options);
+      if (r.status === 429)
+        retry = retryWindow(r.headers.get("retry-after")).seconds;
+      return r;
+    };
     const { hash, path, size } = choice;
     const result = await submitTorBoxCachedTransfer(
       { token, hash, authorised: true, consent: true },
-      { claim: durableTransferClaim(env.TRANSFER_RESERVATIONS), fetcher },
+      {
+        claim: async (key) => {
+          const gate = await cooldown(
+            "torbox:/v1/api/torrents/createtorrent:" + token,
+            kvGate(env.STREAM_CACHE),
+          );
+          if (gate.remaining) {
+            retry = gate.remaining.seconds;
+            return false;
+          }
+          return durableTransferClaim(env.TRANSFER_RESERVATIONS)(key);
+        },
+        fetcher,
+      },
     );
+    if (retry) return delayed();
     if (!["existing", "reserved", "submitted"].includes(result.state))
       return fail(503, "Could not confirm availability");
     stage = "TorBox file lookup";
@@ -221,6 +305,7 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
           signal: AbortSignal.timeout(3000),
         },
       );
+      if (retry) return delayed();
       if (r.status === 404 && result.state === "submitted") continue;
       if (!r.ok) return fail(503, stage + " returned HTTP " + r.status);
       const body = await boundedJson(r, 6000000);
@@ -298,6 +383,7 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
     }
     return fail(503, "File not ready");
   } catch {
+    if (retry) return delayed();
     return fail(503, stage + " failed");
   }
 }
