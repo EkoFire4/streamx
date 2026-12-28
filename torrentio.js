@@ -41,14 +41,17 @@ export async function torrentio(type, id, fetcher = fetch) {
     )
   )
     throw Error("Invalid movie or episode ID");
+  let stage = "request";
   try {
     const r = await fetcher(
       "https://torrentio.strem.fun/stream/" + type + "/" + id + ".json",
       { redirect: "error", signal: AbortSignal.timeout(15000) },
     );
     if (!r.ok) throw Object.assign(Error(), { status: r.status });
+    stage = "reading response";
     const { streams } = await boundedJson(r, 4000000);
     if (!Array.isArray(streams)) throw Error();
+    stage = "normalization";
     return normalizeSources(streams, type, id);
   } catch (e) {
     throw Error(
@@ -56,7 +59,7 @@ export async function torrentio(type, id, fetcher = fetch) {
         ? "Torrentio timeout"
         : e.status
           ? "Torrentio HTTP " + e.status
-          : "Torrentio unavailable or invalid response",
+          : "Torrentio unavailable during " + stage,
     );
   }
 }
