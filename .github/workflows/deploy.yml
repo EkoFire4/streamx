@@ -1,24 +1,7 @@
-name: Deploy beta
-on:
-  workflow_dispatch:
-    inputs:
-      enable_debrid:
-        description: Enable personal Debrid configurations (requires KV and vault secret)
-        type: boolean
-        default: false
-      rotate_vault_key:
-        description: Generate a new private vault key (invalidates existing private links)
-        type: boolean
-        default: false
-      enable_debrid_open_test:
-        description: Enable experimental Debrid resolution of the licensed Blender test film
-        type: boolean
-        default: false
+name: Deploy MediaForge web
+on: workflow_dispatch
 permissions:
   contents: read
-concurrency:
-  group: streamx-beta
-  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -28,25 +11,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm test
-      - name: Deploy Worker
+      - run: node --test test/mediaforge-web.test.js
+      - run: npx --yes wrangler@4 deploy --config mediaforge-web.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          USER_VAULT_ID: ${{ vars.USER_VAULT_ID }}
-          ROTATE_VAULT_KEY: ${{ inputs.rotate_vault_key }}
-          ENABLE_DEBRID: ${{ inputs.enable_debrid }}
-          ENABLE_DEBRID_OPEN_TEST: ${{ inputs.enable_debrid_open_test }}
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
-          if [ "$ENABLE_DEBRID" = true ]; then
-            [[ "$USER_VAULT_ID" =~ ^[a-f0-9]{32}$ ]]
-            printf '\n[[kv_namespaces]]\nbinding = "USER_VAULT"\nid = "%s"\n' "$USER_VAULT_ID" >> wrangler.toml
-            if [ "$ROTATE_VAULT_KEY" = true ]; then
-              node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' | npx --yes wrangler@4 secret put VAULT_KEY
-            else
-              npx --yes wrangler@4 secret list | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{if(!JSON.parse(s).some(x=>x.name==="VAULT_KEY"))process.exit(1)})'
-            fi
-          fi
-          npx --yes wrangler@4 deploy --keep-vars --var ENABLE_CREDENTIALS:"$ENABLE_DEBRID" --var PUBLIC_MODE:true --var ENABLE_OPEN_FILMS:true --var ENABLE_ARCHIVE:true --var ENABLE_DEBRID_OPEN_TEST:"$ENABLE_DEBRID_OPEN_TEST"
