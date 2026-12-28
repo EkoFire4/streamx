@@ -91,7 +91,7 @@ final class Trailer {
         return "<!doctype html><meta name='viewport' content='width=device-width, initial-scale=1'>"+
             "<style>html,body,#video{margin:0;width:100%;height:100%;overflow:hidden}</style>"+
             "<div id='video'></div><script>window.previewState=0;function onYouTubeIframeAPIReady(){"+
-            "new YT.Player('video',{videoId:'"+id+"',playerVars:{playsinline:1,origin:location.origin},"+
+            "window.previewPlayer=new YT.Player('video',{videoId:'"+id+"',playerVars:{playsinline:1,origin:location.origin},"+
             "events:{onReady:function(e){"+(sound?"":"e.target.mute();")+"e.target.playVideo()},"+
             "onError:function(){previewState=-1},onAutoplayBlocked:function(){previewState=-1},"+
             "onStateChange:function(e){previewState=e.data===0?-1:e.data===1?1:0}}})}</script>"+

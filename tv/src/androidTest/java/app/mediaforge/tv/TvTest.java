@@ -32,6 +32,20 @@ public class TvTest {
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
             assertFalse(created.await(2,java.util.concurrent.TimeUnit.SECONDS));
             assertTrue(created.await(8,java.util.concurrent.TimeUnit.SECONDS));
+            // Separate live provider evidence from deterministic focus assertions.
+            java.util.concurrent.atomic.AtomicBoolean played=new java.util.concurrent.atomic.AtomicBoolean();
+            for(int i=0;i<32&&!played.get();i++){
+                Thread.sleep(500);
+                screen.onActivity(a->{
+                    android.view.ViewGroup frame=(android.view.ViewGroup)a.stage.getChildAt(0);
+                    android.view.View last=frame.getChildAt(frame.getChildCount()-1);
+                    if(last instanceof android.webkit.WebView)
+                        ((android.webkit.WebView)last).evaluateJavascript(
+                            "window.previewState===1 && previewPlayer.isMuted() && previewPlayer.getCurrentTime()>1",
+                            result->{if("true".equals(result))played.set(true);});
+                });
+            }
+            android.util.Log.i("TrailerSmoke",played.get()?"Muted player advanced past one second":"Live playback unconfirmed");
             screen.onActivity(a->{
                 a.sidebar.focusActive();
                 android.view.ViewGroup frame=(android.view.ViewGroup)a.stage.getChildAt(0);
