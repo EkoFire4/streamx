@@ -22,7 +22,13 @@ public class TvTest {
                 android.view.ViewGroup frame=(android.view.ViewGroup)a.stage.getChildAt(0);
                 frame.setOnHierarchyChangeListener(new android.view.ViewGroup.OnHierarchyChangeListener(){
                     public void onChildViewAdded(android.view.View p,android.view.View v){
-                        if(v instanceof android.webkit.WebView)created.countDown();
+                        if(v instanceof android.webkit.WebView)v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
+                            assertTrue("Right margin",r<p.getWidth());
+                            assertTrue("Vertical margins",t>0&&b<p.getHeight());
+                            assertEquals("Widescreen",16*(b-t),9*(r-l),9);
+                            assertTrue("Separate details",frame.getChildAt(frame.getChildCount()-2).getRight()<l);
+                            created.countDown();
+                        });
                     }
                     public void onChildViewRemoved(android.view.View p,android.view.View v){}
                 });

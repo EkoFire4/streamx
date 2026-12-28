@@ -84,6 +84,10 @@ final class Cinema {
         frame.addView(art,new FrameLayout.LayoutParams(-1,-1));
         shade(frame,GradientDrawable.Orientation.LEFT_RIGHT,BG,0xf5090d15,0xb8090d15,0x40090d15,0x08090d15);
         shade(frame,GradientDrawable.Orientation.BOTTOM_TOP,BG,0x95090d15,0x09090d15,0x00090d15,0x28090d15);
+        View dim=new View(h);
+        dim.setBackgroundColor(BG);
+        dim.setAlpha(0f);
+        frame.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout details=h.line(false);
         details.setPadding(h.dp(30),h.dp(15),0,h.dp(6));
         details.setGravity(Gravity.CENTER_VERTICAL);
@@ -155,7 +159,7 @@ final class Cinema {
             details.setLayoutParams(params);
             title.setTextSize(playing?25:title.getText().length()>32?26:34);
             summary.setMaxLines(playing||height<500?2:3);
-            art.animate().alpha(playing?.17f:1f).setDuration(240).start();
+            dim.animate().alpha(playing?.83f:0f).setDuration(240).start();
         });
         h.trailer=preview;
         for(TextView tile:tiles)tile.setOnFocusChangeListener(wrap(tile.getOnFocusChangeListener(),preview));
