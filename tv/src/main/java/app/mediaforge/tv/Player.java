@@ -17,6 +17,61 @@ public final class Player extends Activity {
     private long position;
     private String key,title;
     private boolean rendered,ended;
+    private String media;
+    PlaybackMenu menu;
+    android.app.AlertDialog countdown;
+    private android.os.CountDownTimer timer;
+    private int generation;
+
+    @Override public boolean onKeyDown(int code,KeyEvent event){
+        if(code==KeyEvent.KEYCODE_MENU&&menu!=null){
+            if(event.getRepeatCount()==0)menu.show();
+            return true;
+        }
+        return super.onKeyDown(code,event);
+    }
+    private void cancelNext(){
+        generation++;
+        if(timer!=null)timer.cancel();
+        if(countdown!=null)countdown.dismiss();
+    }
+    private void checkNext(){
+        if(media==null||!Rules.id(media)||!media.contains(":")||!hasWindowFocus()
+            ||!getSharedPreferences("prefs",0).getBoolean("autoNext",true))return;
+        int request=++generation;
+        new Thread(()->{
+            try{
+                NextEpisode next=NextEpisode.lookup(getApplicationContext(),media,title,key.startsWith("offline-"));
+                if(next!=null)runOnUiThread(()->{
+                    if(request==generation&&ended&&hasWindowFocus()&&!isFinishing())offer(next);
+                });
+            }catch(Exception ignored){/* Keep the finished episode available for replay. */}
+        },"episode-lookup").start();
+    }
+    private void advance(NextEpisode next){
+        cancelNext();
+        setResult(RESULT_OK,next.result());
+        finish();
+    }
+    void offer(NextEpisode next){
+        cancelNext();
+        countdown=new android.app.AlertDialog.Builder(this).setTitle("Up next")
+            .setMessage(next.title+"\nStarting in 10 seconds")
+            .setNegativeButton("Cancel",null).setPositiveButton("Play now",(d,i)->advance(next)).create();
+        timer=new android.os.CountDownTimer(10000,500){
+            public void onTick(long ms){countdown.setMessage(next.title+"\nStarting in "+((ms+999)/1000)+" seconds");}
+            public void onFinish(){if(countdown.isShowing())advance(next);}
+        };
+        countdown.setOnDismissListener(d->timer.cancel());
+        countdown.show();
+        countdown.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).requestFocus();
+        timer.start();
+    }
+    @Override protected void onPause(){
+        cancelNext();
+        if(menu!=null)menu.close();
+        super.onPause();
+    }
     private void checkpoint(){
         if(!rendered||engine==null)return;
         try{Library.progress(this,key,title,engine.getCurrentPosition(),engine.getDuration(),ended);}
@@ -33,9 +88,14 @@ public final class Player extends Activity {
         super.onCreate(b);
         String job=getIntent().getStringExtra("job");
         key=job==null?getIntent().getStringExtra("media"):"offline-"+job;
+        media=getIntent().getStringExtra("media");
         title=getIntent().getStringExtra("title");
         try{
-            if(job!=null)title=Transfers.load(this,job).optString("title","Offline");
+            if(job!=null){
+                JSONObject record=Transfers.load(this,job);
+                title=record.optString("title","Offline");
+                media=record.optString("media","");
+            }
             JSONObject row=key==null?null:Library.find(this,Library.WATCH,key);
             if(row!=null)position=row.optLong("position");
         }catch(Exception ignored){}
@@ -51,8 +111,19 @@ public final class Player extends Activity {
         badge.setMargins(unit,unit,unit,unit);
         view.addView(logo,badge);
         logo.setVisibility(View.INVISIBLE);
-        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)visibility->
-            logo.setVisibility(visibility));
+        android.widget.TextView hint=new android.widget.TextView(this);
+        hint.setText("☰   Menu    ·    Audio, subtitles & speed");
+        hint.setTextColor(Home.GOLD);hint.setTextSize(15);
+        hint.setPadding(unit/2,unit/3,unit/2,unit/3);
+        hint.setBackgroundColor(0xcc090d15);
+        android.widget.FrameLayout.LayoutParams info=new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);
+        info.setMargins(unit,unit,unit,unit);view.addView(hint,info);
+        hint.setVisibility(View.INVISIBLE);
+        hint.setOnClickListener(v->{if(menu!=null)menu.show();});
+        view.setShowSubtitleButton(true);
+        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)visibility->{
+            logo.setVisibility(visibility);hint.setVisibility(visibility);
+        });
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
         android.widget.ProgressBar spinner=view.findViewById(androidx.media3.ui.R.id.exo_buffering);
         if(spinner!=null)spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Home.GOLD));
@@ -74,13 +145,14 @@ public final class Player extends Activity {
                 if(!Addons.https(url))throw new IllegalArgumentException();
                 uri=Uri.parse(url);
             }
-            engine=new ExoPlayer.Builder(this).build();
+            engine=new ExoPlayer.Builder(this).setSeekBackIncrementMs(10000).setSeekForwardIncrementMs(10000).build();
+            menu=new PlaybackMenu(this,engine);
             view.setPlayer(engine);view.requestFocus();
             engine.addListener(new androidx.media3.common.Player.Listener(){
                 public void onRenderedFirstFrame(){rendered=true;}
                 public void onPlaybackStateChanged(int state){
                     ended=state==androidx.media3.common.Player.STATE_ENDED;
-                    if(ended)checkpoint();
+                    if(ended){checkpoint();checkNext();}else cancelNext();
                 }
                 public void onPlayerError(PlaybackException error){
                     Toast.makeText(Player.this,"Playback failed. Try another format or refresh sources.",Toast.LENGTH_LONG).show();
@@ -93,7 +165,7 @@ public final class Player extends Activity {
     }
     protected void onSaveInstanceState(Bundle b){b.putLong("position",engine==null?position:engine.getCurrentPosition());super.onSaveInstanceState(b);}
     protected void onStop(){
-        view.removeCallbacks(tick);checkpoint();
+        menu=null;view.removeCallbacks(tick);checkpoint();
         if(engine!=null){position=engine.getCurrentPosition();view.setPlayer(null);engine.release();engine=null;}
         super.onStop();
     }

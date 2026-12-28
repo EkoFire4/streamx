@@ -239,7 +239,7 @@ public final class Home extends Activity {
                     String prefix=watch?(offline?"Offline  ·  ":"")+"▶  "+Library.clock(ms)+"   ":"";
                     LinearLayout row=line(true);content.addView(row);
                     TextView entry=button(row,prefix+title,()->{
-                        if(offline)startActivity(new Intent(this,Player.class).putExtra("job",key.substring(8)));
+                        if(offline)launchPlayer(new Intent(this,Player.class).putExtra("job",key.substring(8)));
                         else if(watch)go(this::library,()->quick(key,title));
                         else go(this::library,()->openTitle(key,item.optString("type","movie"),title));
                     });
@@ -272,8 +272,20 @@ public final class Home extends Activity {
             });
         }catch(Exception e){problem(e);}
     }
+    private static final int PLAY_REQUEST=70;
+    void launchPlayer(Intent intent){startActivityForResult(intent,PLAY_REQUEST);}
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=PLAY_REQUEST||result!=RESULT_OK||data==null)return;
+        String job=data.getStringExtra("job"),id=data.getStringExtra("media");
+        if(job!=null)launchPlayer(new Intent(this,Player.class).putExtra("job",job));
+        else if(id!=null&&Rules.id(id)&&id.contains(":")){
+            String title=data.getStringExtra("title");
+            quick(id,title);
+        }
+    }
     void play(String id,String title,JSONObject stream){
-        startActivity(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title).putExtra("url",stream.optString("url")));
+        launchPlayer(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title).putExtra("url",stream.optString("url")));
     }
     void quick(String id,String title){
         screen(title,"Looking for a playable source…");
@@ -415,6 +427,7 @@ public final class Home extends Activity {
         button(content,"Add Stremio stream add-on",()->go(this::settings,()->setup(2)));
         button(content,"Manage installed stream add-ons",()->go(this::settings,this::manage));
         toggle("trailers","Autoplay YouTube trailers after 3 seconds",true);
+        toggle("autoNext","Play next episode after 10 seconds",true);
         toggle("trailerSound","Trailer sound",false);
         content.addView(text("Download location   /   App files are removed on uninstall",15,MUTED));
         for(File dir:Transfers.locations(this)){
@@ -532,7 +545,7 @@ public final class Home extends Activity {
                 TextView info=text(saved?"Offline  ·  "+job.getString("file"):"Paused",14,MUTED);content.addView(info);
                 LinearLayout row=line(true);content.addView(row);
                 TextView primary;
-                if(saved)primary=button(row,"Play offline",()->startActivity(new Intent(this,Player.class).putExtra("job",id)));
+                if(saved)primary=button(row,"Play offline",()->launchPlayer(new Intent(this,Player.class).putExtra("job",id)));
                 else if(active)primary=button(row,"Pause",Transfers::pause);
                 else primary=button(row,"Resume",()->{
                     if(Transfers.running.isEmpty()){Transfers.launch(this,id);ui.postDelayed(()->{if(revision==version)downloads();},400);}
