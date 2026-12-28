@@ -1,3 +1,4 @@
+import { downloadName } from "./offline.js";
 import { isMediaHost, relayMedia } from "./torbox-media.js";
 import { LinkFailure } from "./torbox-link.js";
 import { kvGate } from "./provider-fetch.js";
@@ -10,7 +11,7 @@ import { boundedJson } from "./security.js";
 import { readUser, sealPlayback, openPlayback } from "./vault.js";
 import { durableTransferClaim } from "./transfer-reservations.js";
 import { submitTorBoxCachedTransfer } from "./torbox-retrieval.js";
-import { torBox } from "./providers.js";
+import { torBox, resolveUserTorrent } from "./providers.js";
 import { rateGuard } from "./config.js";
 
 const base = "https://api.torbox.app/v1/api/torrents/";
@@ -238,7 +239,15 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
   if (!choice) return fail(404, "Refresh sources");
   const user = await readUser(env, choice.installation);
   const token = user?.credentials?.torBox;
-  if (!user?.newSources || !token) return fail(403, "Access revoked");
+  const other = choice.provider;
+  if (
+    other
+      ? !user?.otherSources ||
+        !["realDebrid", "easyDebrid"].includes(other) ||
+        !user.credentials[other]
+      : !user?.newSources || !token
+  )
+    return fail(403, "Access revoked");
   if (req.method === "HEAD") return new Response(null, { headers });
   if (
     req.method !== "GET" ||
@@ -247,6 +256,23 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
     )
   )
     return fail(405, "Playback only");
+  if (other) {
+    if (new URL(req.url).searchParams.has("download"))
+      return fail(400, "Offline saving requires a TorBox source");
+    const result = await resolveUserTorrent(
+      { [other]: user.credentials[other] },
+      choice.hash,
+      choice.index,
+      fetcher,
+      { path: choice.path, index: choice.index },
+    );
+    if (!result)
+      return fail(502, "Provider could not match the selected video");
+    return new Response(null, {
+      status: 307,
+      headers: { ...headers, location: result.url },
+    });
+  }
   let retry;
   const delayed = () =>
     new Response(
@@ -431,6 +457,20 @@ export async function play(req, env, fetcher = (...a) => fetch(...a)) {
         } finally {
           await media.body?.cancel().catch(() => {});
         }
+      }
+      if (new URL(req.url).searchParams.get("download") === "1") {
+        const media = await relayMedia(
+          location.privateMedia ?? new URL(location),
+          req,
+          size,
+          fetcher,
+        );
+        if (media.ok)
+          media.headers.set(
+            "content-disposition",
+            'attachment; filename="' + downloadName(path) + '"',
+          );
+        return media;
       }
       if (location.privateMedia)
         return await relayMedia(location.privateMedia, req, size, fetcher);

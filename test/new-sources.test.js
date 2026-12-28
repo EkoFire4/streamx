@@ -37,6 +37,14 @@ test("new episode outside library resolves only on playback and cannot be replay
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const u = new URL(url);
     if (u.hostname === "nexus-369.neur.tb-cdn.st") {
+      if (mode === "download")
+        return new Response(new Uint8Array(75), {
+          headers: {
+            "content-type": "video/mp4",
+            "content-length": "75",
+            "set-cookie": secret,
+          },
+        });
       if (mode === "private" && options.headers.Range !== "bytes=0-1023") {
         assert.equal(options.redirect, "manual");
         assert.deepEqual(options.headers, {
@@ -150,6 +158,15 @@ test("new episode outside library resolves only on playback and cannot be replay
   const check = await call(url, { headers: { "X-MediaForge-Probe": "range" } });
   assert.equal(check.status, 200);
   assert.ok(!(await check.text()).includes(secret));
+  mode = "download";
+  const download = await call(url + "?download=1");
+  assert.equal(download.status, 200);
+  assert.equal(
+    download.headers.get("content-disposition"),
+    'attachment; filename="MediaForge-Show.S01E02.1080p.mp4"',
+  );
+  assert.equal((await download.arrayBuffer()).byteLength, 75);
+  assert.equal(download.headers.get("set-cookie"), null);
   mode = "outage";
   assert.equal((await call(url)).status, 307);
   mode = "locked";
