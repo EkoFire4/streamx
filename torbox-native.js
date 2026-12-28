@@ -21,7 +21,7 @@ export function libraryMatches(items, meta, type, id, maxQuality) {
   const matches = [];
   for (const entry of items) {
     if (
-      !["torrent", "webdl"].includes(entry?.download_type) ||
+      !["torrent", "webdl", "usenet"].includes(entry?.download_type) ||
       !Number.isSafeInteger(entry.id) ||
       entry.id < 0 ||
       entry.airlocked ||
@@ -43,6 +43,8 @@ export function libraryMatches(items, meta, type, id, maxQuality) {
     if (!selected) continue;
     const file = entry.files[selected.index];
     if (
+      file.infected ||
+      file.zipped ||
       !Number.isSafeInteger(file.id) ||
       file.id < 0 ||
       !Number.isSafeInteger(file.size) ||
@@ -74,7 +76,7 @@ export function libraryMatches(items, meta, type, id, maxQuality) {
       quality,
       asset:
         "torbox:" +
-        (entry.download_type === "torrent" ? "torrent" : "web") +
+        (entry.download_type === "webdl" ? "web" : entry.download_type) +
         ":" +
         entry.id +
         ":" +
@@ -100,6 +102,7 @@ export async function libraryStream(
     return { state: "invalid" };
   const base = id.split(":")[0];
   const signal = AbortSignal.timeout(6500);
+  let stage = "metadata";
   try {
     const info = await fetcher(
       "https://v3-cinemeta.strem.io/meta/" + type + "/" + base + ".json",
@@ -109,6 +112,7 @@ export async function libraryStream(
     const { meta } = await boundedJson(info, 3000000);
     if (meta?.id !== base || meta.type !== type || !normalise(meta.name))
       return { state: "metadata" };
+    stage = "search";
     const url = new URL("https://api.torbox.app/v1/api/downloads/search");
     url.searchParams.set(
       "query",
@@ -125,8 +129,73 @@ export async function libraryStream(
     const body = await boundedJson(r, 4000000);
     if (body?.success !== true || !Array.isArray(body.data))
       return { state: "unavailable" };
-    const [hit] = libraryMatches(body.data, meta, type, id, maxQuality);
-    if (!hit) return { state: "no-match" };
+    if (!body.data.length) return { state: "empty" };
+    const items = body.data;
+    let [hit] = libraryMatches(items, meta, type, id, maxQuality);
+    // Search summaries can omit files and completion flags. Read the exact
+    // provider item before trusting a candidate, even when progress is 1.
+    if (!hit) {
+      stage = "details";
+      const partial = items
+        .filter(
+          (x) =>
+            x &&
+            ["torrent", "webdl", "usenet"].includes(x.download_type) &&
+            Number.isSafeInteger(x.id) &&
+            x.id >= 0 &&
+            !x.airlocked &&
+            x.download_finished !== false &&
+            x.download_present !== false &&
+            (x.progress === 1 ||
+              x.download_finished === true ||
+              x.cached === true) &&
+            (!x.files?.length ||
+              (x.download_finished == null && x.download_present == null)),
+        )
+        .slice(0, 3);
+      for (const item of partial) {
+        const kind =
+          item.download_type === "torrent" ? "torrents" : item.download_type;
+        const detail = await fetcher(
+          "https://api.torbox.app/v1/api/" +
+            kind +
+            "/myitem?id=" +
+            item.id +
+            "&files=true",
+          {
+            signal,
+            redirect: "manual",
+            headers: { authorization: "Bearer " + token },
+          },
+        );
+        if (detail.status === 404) continue;
+        if (!detail.ok) return { state: "http-" + detail.status };
+        const data = await boundedJson(detail, 4000000);
+        if (data?.success !== true || data.data?.id !== item.id) continue;
+        Object.assign(item, {
+          ...data.data,
+          download_type: item.download_type,
+        });
+        [hit] = libraryMatches([item], meta, type, id, maxQuality);
+        if (hit) break;
+      }
+    }
+    if (!hit) {
+      if (libraryMatches(items, meta, type, id, Infinity).length)
+        return { state: "quality" };
+      if (
+        !items.some(
+          (x) =>
+            x?.files?.length &&
+            x.download_present !== false &&
+            x.download_finished !== false &&
+            !x.airlocked,
+        )
+      )
+        return { state: "no-files" };
+      return { state: "no-match" };
+    }
+    stage = "link";
     const link = await torBox(token, (u, o) =>
       fetcher(u, { ...o, signal }),
     ).resolve(hit.asset);
@@ -142,6 +211,6 @@ export async function libraryStream(
       },
     };
   } catch {
-    return { state: signal.aborted ? "timeout" : "unavailable" };
+    return { state: signal.aborted ? "timeout" : stage };
   }
 }

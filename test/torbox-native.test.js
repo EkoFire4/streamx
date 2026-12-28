@@ -136,3 +136,66 @@ test("provider refusal does not expose tokens", async () => {
   );
   assert.deepEqual(result, { state: "http-401" });
 });
+test("hydrate TorBox search summaries using the selected item ID", async () => {
+  for (const [kind, route] of [
+    ["torrent", "torrents"],
+    ["webdl", "webdl"],
+    ["usenet", "usenet"],
+  ]) {
+    const result = await libraryStream(
+      "private-token",
+      "series",
+      id,
+      Infinity,
+      async (url, opts) => {
+        const u = new URL(url);
+        if (u.host.includes("cinemeta")) return Response.json({ meta });
+        if (u.pathname.endsWith("/search"))
+          return Response.json({
+            success: true,
+            data: [{ download_type: kind, id: 33, progress: 1, cached: true }],
+          });
+        if (u.pathname.endsWith("/myitem")) {
+          assert.equal(u.pathname, "/v1/api/" + route + "/myitem");
+          assert.equal(u.searchParams.get("id"), "33");
+          assert.equal(opts.headers.authorization, "Bearer private-token");
+          return Response.json({
+            success: true,
+            data: { ...item, download_type: kind },
+          });
+        }
+        assert.equal(u.pathname, "/v1/api/" + route + "/requestdl");
+        assert.equal(u.searchParams.get("file_id"), "78");
+        assert.equal(
+          u.searchParams.get((kind === "webdl" ? "web" : kind) + "_id"),
+          "33",
+        );
+        return Response.json({
+          success: true,
+          data: "https://cdn.example.org/video.mp4",
+        });
+      },
+    );
+    assert.equal(result.state, "resolved");
+  }
+});
+test("distinguish empty search, unavailable files, identity and resolution", async () => {
+  for (const [data, state] of [
+    [[], "empty"],
+    [[{ ...item, download_present: false }], "no-files"],
+    [[{ ...item, name: "Another series" }], "no-match"],
+    [[item], "quality"],
+  ]) {
+    const result = await libraryStream(
+      "private-token",
+      "series",
+      id,
+      720,
+      async (u) =>
+        String(u).includes("cinemeta")
+          ? Response.json({ meta })
+          : Response.json({ success: true, data }),
+    );
+    assert.equal(result.state, state);
+  }
+});

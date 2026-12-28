@@ -1,5 +1,5 @@
 export const testPanel = `<section class="panel" id="source-test"><h2>Check Nuvio sources</h2>
-<p>Test the same private MediaForge installation you added to Nuvio. Keep the link private.</p>
+<p>Use the private MediaForge link installed in Nuvio. First test Tears of Steel (tt2285752) as a playback control. Then enter the IMDb ID of a completed TorBox download. Share only the status message.</p>
 <label>Private MediaForge manifest URL<input type="password" id="test-manifest" autocomplete="off" placeholder="Use the installation link from step 03"></label>
 <label>IMDb ID or episode ID<input id="test-title" value="tt2285752" placeholder="tt1234567 or tt1234567:1:2"></label>
 <button type="button" id="test-sources">Check sources</button>
@@ -21,7 +21,7 @@ if(direct)direct.onclick=async()=>{
  try{await navigator.clipboard.writeText(value);message.textContent='Private link copied. Paste it into Nuvio only.'}
  catch{message.textContent='Clipboard unavailable. Copy the original link from Torrentio.'}
 };
-const libraryToggle=document.getElementById('library-enabled');
+for(const libraryToggle of document.querySelectorAll('#library-enabled,#new-enabled'))
 if(libraryToggle){
  const torbox=document.querySelector('[data-toggle="torBox"]');
  torbox.addEventListener('change',()=>{libraryToggle.disabled=!torbox.checked;if(!torbox.checked)libraryToggle.checked=false});
@@ -55,7 +55,19 @@ if(testButton)testButton.onclick=async()=>{
     'unconfigured':'Torrentio is unavailable for this configuration.'
   };
   result.textContent=data.streams.length+' sources returned. '+(status?(messages[status]||'Torrentio request failed.'):'');
+  const count=Number(r.headers.get('X-Discovery-Count'));
+  if(count)result.textContent+=' '+count+' discovery candidates before the TorBox cache check.';
+  const fresh=r.headers.get('X-New-Sources');
+  if(fresh)result.textContent+=' New sources · '+({'disabled':'Off for this installation.','found':'Matching cached files found.','discovery-429':'Torrentio rate limited this search.','discovery':'Torrentio search unavailable.','cache-401':'Check TorBox credentials.','cache-403':'TorBox denied cache access.','cache-429':'TorBox rate limited this search.','empty':'No eligible public results.','uncached':'No results cached by TorBox.','file-mismatch':'Cached files did not match the selected release.'}[fresh]||'Cache check unavailable.');
   const library=r.headers.get('X-TorBox-Library');
-  if(library)result.textContent+=' TorBox library · '+({'resolved':'Link returned.','no-match':'No matching completed file.','metadata':'Title lookup failed.','http-401':'Check your API key.','http-403':'Access denied.','http-429':'Rate limited.'}[library]||'Lookup unavailable.');
+  if(library)result.textContent+=' TorBox library · '+({'resolved':'Link returned.','disabled':'Library lookup is off for this installation. Create a configuration with TorBox library enabled.',
+    'not-configured':'No TorBox key in this installation.',
+    'empty':'No library results for this title. Only existing downloads are searched.',
+    'quality':'The resolution filter excluded the match. Choose Any.',
+    'no-files':'No available completed files in the search results.',
+    'details':'Could not read the matched download details.',
+    'search':'Library search failed.',
+    'link':'File matched but TorBox did not return a usable link.',
+    'no-match':'Files found, but no unique match for the title, year and episode.','metadata':'Title lookup failed.','http-401':'Check your API key.','http-403':'Access denied.','http-429':'Rate limited.'}[library]||'Lookup unavailable.');
  }catch{result.textContent='Source check unavailable.'}finally{testButton.disabled=false}
 };`;
