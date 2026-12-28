@@ -5,6 +5,28 @@ import android.content.Context;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class TvTest {
+    @Test public void offlinePlayback() throws Exception {
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Context c=inst.getTargetContext();
+        String id=java.util.UUID.randomUUID().toString();
+        org.json.JSONObject job=new org.json.JSONObject().put("dir",c.getFilesDir().getAbsolutePath()).put("job",id);
+        java.io.File file=Transfers.file(c,job,true);
+        try(java.io.InputStream in=inst.getContext().getAssets().open("probe.mp4");java.io.FileOutputStream out=new java.io.FileOutputStream(file)){
+            byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+        }
+        Vault.save(c,"job-"+id,job.put("size",file.length()).put("title","Test").toString());
+        try(ActivityScenario<Player> scenario=ActivityScenario.launch(new android.content.Intent(c,Player.class).putExtra("job",id))){
+            java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+            scenario.onActivity(a->{
+                androidx.media3.common.Player player=((androidx.media3.ui.PlayerView)((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0)).getPlayer();
+                if(player.getVideoSize().width>0&&player.isPlaying())latch.countDown();
+                player.addListener(new androidx.media3.common.Player.Listener(){
+                    public void onRenderedFirstFrame(){latch.countDown();}
+                });
+            });
+            assertTrue(latch.await(20,java.util.concurrent.TimeUnit.SECONDS));
+        }finally{Transfers.remove(c,id);}
+    }
     @Test public void navigation(){
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(a->{

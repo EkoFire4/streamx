@@ -1,6 +1,7 @@
 package app.mediaforge.tv;
 
 import android.app.*;
+import android.net.Uri;
 import android.os.*;
 import android.graphics.*;
 import android.graphics.drawable.*;
@@ -22,7 +23,8 @@ public final class Home extends Activity {
     TextView status;
     ScrollView scroll;
     int revision;
-    String builtin;
+    volatile String builtin;
+    final Posters posters=new Posters();
     interface Work<T>{T get() throws Exception;}
     interface Result<T>{void show(T data)throws Exception;}
     int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
@@ -48,7 +50,7 @@ public final class Home extends Activity {
         p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(t,p);return t;
     }
     void screen(String title,String subtitle){
-        revision++;content.removeAllViews();scroll.scrollTo(0,0);
+        revision++;posters.reset();content.removeAllViews();scroll.scrollTo(0,0);
         TextView h=text(title,26,WHITE);h.setTypeface(Typeface.DEFAULT_BOLD);content.addView(h);
         status=text(subtitle,14,MUTED);content.addView(status);
     }
@@ -75,7 +77,7 @@ public final class Home extends Activity {
         scroll=new ScrollView(this);content=line(false);scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);root("movie");
     }
-    protected void onDestroy(){revision++;pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
+    protected void onDestroy(){revision++;posters.close();pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
     void root(String type){history.clear();catalogs(type);}
     void catalogs(String type){
         screen(type.equals("movie")?"Movies":"TV series","Loading HoneyForge…");
@@ -128,15 +130,34 @@ public final class Home extends Activity {
     }
     String clean(String s){return s.replaceAll("(?i)(?:https?|stremio)://\\S+","[link]").replaceAll("[\\p{Cntrl}]"," ");}
     void titles(JSONArray list,String type,Runnable parent,Runnable more)throws Exception{
-        int count=0;
+        int count=0;LinearLayout strip=null;
+        int columns=5;
         for(int i=0;i<list.length()&&count<150;i++){
             JSONObject m=list.getJSONObject(i);
             String id=m.optString("imdb_id",m.optString("id"));
             if(!id.matches("tt[0-9]{7,12}"))continue;
             String title=m.optString("name",id);
-            TextView b=button(content,title+"    "+m.optString("releaseInfo",""),()->go(parent,()->openTitle(id,type,title)));
-            if(count++==0)b.requestFocus();
+            if(count%columns==0){strip=line(true);content.addView(strip,new LinearLayout.LayoutParams(-1,-2));}
+            LinearLayout card=line(false);
+            card.setFocusable(true);card.setClickable(true);card.setPadding(dp(5),dp(5),dp(5),dp(5));
+            card.setBackground(bg(PANEL));
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
+            params.setMargins(dp(4),dp(5),dp(4),dp(5));strip.addView(card,params);
+            ImageView art=new ImageView(this);art.setBackgroundColor(BG);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(art,new LinearLayout.LayoutParams(-1,dp(196)));
+            posters.fetch(art,m.optString("poster",""));
+            TextView label=text(title,14,WHITE);label.setLines(2);label.setEllipsize(TextUtils.TruncateAt.END);
+            card.addView(label);
+            String details=title+"   "+m.optString("releaseInfo","");
+            card.setContentDescription(details);
+            card.setOnClickListener(v->go(parent,()->openTitle(id,type,title)));
+            card.setOnFocusChangeListener((v,focus)->{
+                v.setBackground(bg(focus?MINT:PANEL));label.setTextColor(focus?BG:WHITE);
+                if(focus)status.setText(details);
+            });
+            if(count++==0)card.requestFocus();
         }
+        if(strip!=null)while(strip.getChildCount()<columns)strip.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         status.setText(count==0?"No matching titles with IMDb IDs.":count+" titles   /   Select to browse sources");
         if(count>=20&&more!=null)button(content,"Next page  →",more);
     }
