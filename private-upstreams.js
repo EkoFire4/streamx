@@ -93,5 +93,5 @@ export async function checkPrivateTorrentioSources(manifest,env={},fetcher=(...a
  const [adapter]=privateTorrentioAdapter({...env,PRIVATE_TORRENTIO_MANIFEST:manifest},fetcher);
  if(!adapter)return {state:'unconfigured',reason:'invalid-provider-configuration'};
  let report;
- try{await adapter.search('movie','tt2285752',value=>{report=value});return report?{state:'responded',...report}:{state:'unavailable'};}catch{return {state:'unavailable',reason:report?.reason||'connection-error'};}
+ try{await adapter.search('movie','tt2285752',value=>{report=value});return report?{state:'responded',...report}:{state:'unavailable'};}catch{return {state:'unavailable',reason:report?.reason||'connection-error',...(report?.retry?{retry:report.retry}:{})};}
 }

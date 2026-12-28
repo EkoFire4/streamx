@@ -75,3 +75,10 @@ test('a private 429 pauses source checks across titles without storing the manif
  await assert.rejects(other.search('movie','tt2285752'));
  assert.equal(calls,2);
 });
+
+import {checkPrivateTorrentioSources} from '../private-upstreams.js';
+test('verification exposes the same cooldown as playback diagnostics',async()=>{
+ const env={ENABLE_PRIVATE_TORRENTIO:'true',PRIVATE_TORRENTIO_ORIGIN:'https://addon.example.org'};
+ const result=await checkPrivateTorrentioSources('https://addon.example.org/config/manifest.json',env,async()=>new Response(null,{status:429}));
+ assert.deepEqual(result,{state:'unavailable',reason:'http-429',retry:{seconds:300,source:'local'}});
+});
