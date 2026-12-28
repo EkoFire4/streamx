@@ -1,3 +1,4 @@
+import {torBoxFile} from './files.js';
 import {checkTorBoxCache} from './torbox-cache.js';
 import {matchProviderFile} from './files.js';
 import {boundedJson,httpsUrl} from './security.js';
@@ -32,10 +33,12 @@ export async function resolveLibraryTorrent(token,hash,fileIdx,fetcher=fetch,exp
  if(!item)return null;
  const info=await get('torrents/info/'+item.id);
  if(!Array.isArray(info.files)||!Array.isArray(info.links)||info.files.length>10000)return null;
- // Only unambiguous single-file torrents: provider file IDs are not torrent indices.
- if(info.files.length!==1||fileIdx!==0||info.files[0].selected!==1||info.links.length!==1)return null;
- if(expected&&!matchProviderFile([{index:0,path:info.files[0].path?.replace(/^\//,''),sizeBytes:info.files[0].bytes}],expected))return null;
- const url=await realDebrid(token,fetcher).resolve(info.links[0]);
+ const file=info.files[fileIdx];
+ if(file?.selected!==1||(!expected&&info.files.length!==1))return null;
+ if(expected&&!matchProviderFile([{index:fileIdx,path:file.path?.replace(/^\//,''),sizeBytes:file.bytes}],expected))return null;
+ const selected=info.files.filter(f=>f.selected===1);
+ if(selected.length!==info.links.length)return null;
+ const url=await realDebrid(token,fetcher).resolve(info.links[selected.indexOf(file)]);
  if(url.includes(token)||decodeURIComponent(url).includes(token))return null;
  return url;
 }
@@ -154,10 +157,14 @@ export async function resolveTorBoxLibrary(token,hash,expected,fetcher=fetch){
  const hits=data.data.filter(x=>typeof x?.hash==='string'&&x.hash.toLowerCase()===hash.toLowerCase()&&x.download_finished===true);
  if(hits.length!==1)return null;
  const item=hits[0];
- if(!Number.isSafeInteger(item.id)||item.id<0||!Array.isArray(item.files)||item.files.length>10000)return null;
- const matches=item.files.filter(f=>Number.isSafeInteger(f?.id)&&f.id>=0&&matchProviderFile([{index:expected.index,path:expected.path.includes('/')?f.name:f.name?.split('/').pop(),sizeBytes:f.size}],expected));
- if(matches.length!==1)return null;
- const f=matches[0];
+ if(!Number.isSafeInteger(item.id)||item.id<0)return null;
+ // TorBox can omit non-video entries. Match sparse lists by unique name.
+ let f=torBoxFile(item.files,expected);
+ if(!f&&Array.isArray(item.files)&&expected.index>=item.files.length&&item.files.length<=10000){
+ const hits=item.files.filter(x=>typeof x?.name==='string'&&matchProviderFile([{index:expected.index,path:expected.path.includes('/')?x.name:x.name.split('/').pop(),sizeBytes:x.size}],expected));
+ if(hits.length===1&&Number.isSafeInteger(hits[0].id)&&hits[0].id>=0&&item.files.filter(x=>x?.id===hits[0].id).length===1)f=hits[0];
+ }
+ if(!f)return null;
  return torBox(token,fetcher).resolve('torbox:torrent:'+item.id+':'+f.id);
 }
 
