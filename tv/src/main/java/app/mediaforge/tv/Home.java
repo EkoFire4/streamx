@@ -365,6 +365,7 @@ public final class Home extends Activity {
     }
     void episodes(String id,String title,JSONArray episodes,int season){
         screen(title,"Season "+season);
+        button(content,"↓   Download season",()->seasonDownload(id,title,episodes,season));
         boolean first=true;
         for(int i=0;i<episodes.length();i++){
             JSONObject e=episodes.optJSONObject(i);if(e==null||season!=e.optInt("season",-1))continue;
@@ -401,13 +402,8 @@ public final class Home extends Activity {
         button(content,"▶   Play now",()->play(media,title,s)).requestFocus();
         if(s.optLong("size")>0&&Rules.ticket(s.optString("url"))){
             button(content,"↓   Download for offline viewing",()->{
-                if(!Transfers.running.isEmpty()){status.setText("Pause your current download first.");return;}
-                try{
-                    String id=UUID.randomUUID().toString();
-                    JSONObject job=new JSONObject(s.toString()).put("job",id).put("title",title).put("dir",storage().getAbsolutePath());
-                    Vault.save(this,"job-"+id,job.toString());
-                    Transfers.launch(this,id);history.clear();downloads();
-                }catch(Exception e){problem(e);}
+                try{enqueue(Collections.singletonList(new JSONObject(s.toString()).put("title",title)));}
+                catch(Exception e){problem(e);}
             });
             content.addView(text("Play or save adds the cached file to TorBox if needed. Storage is set in Settings.",14,MUTED));
         }
@@ -552,49 +548,107 @@ public final class Home extends Activity {
         button(content,"Paste by QR   ·   Use your phone",()->pair(field,verify));
         field.requestFocus();
     }
+    void enqueue(List<JSONObject> items){
+        try{
+            File dir=storage();
+            if(dir.getUsableSpace()<=33554432L)throw new Api.Failure("Not enough space. Check storage in Settings.");
+            boolean start=DownloadQueue.ids(this).isEmpty();
+            int count=DownloadQueue.add(this,items,dir);
+            if(count==0){status.setText("Already listed in Downloads. Resume or remove the existing entry.");return;}
+            if(start&&Transfers.running.isEmpty())Transfers.launch(this);
+            history.clear();downloads();
+        }catch(Exception e){problem(e);}
+    }
+    void seasonDownload(String series,String title,JSONArray episodes,int season){
+        try{
+            if(Vault.read(this,"account")==null)throw new Api.Failure("Connect MediaForge in Settings first.");
+            List<JSONObject> items=DownloadQueue.season(series,title,episodes,season);
+            if(items.isEmpty()){status.setText("No episodes to queue.");return;}
+            File dir=storage();
+            String free=android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace());
+            new AlertDialog.Builder(this).setTitle("Download season "+season+"?")
+                .setMessage(items.size()+" episodes  ·  "+free+" free\n\nSkip existing titles. For each authorised episode, use the best matching MediaForge source. This may add cached files to TorBox. Total size depends on source availability.").setNegativeButton("Cancel",null)
+                .setPositiveButton("Queue season",(d,w)->enqueue(items)).show();
+        }catch(Exception e){problem(e);}
+    }
     void downloads(){
         sidebar.select(3);
         screen("Downloads",Transfers.message.isEmpty()?"Movies and episodes saved on this device":Transfers.message);
-        int version=revision;
+        int version=revision,change=Transfers.changes;
         boolean first=true;
-        for(String key:getSharedPreferences("secure",0).getAll().keySet()){
-            if(!key.startsWith("job-"))continue;
+        List<String> queue;
+        try{queue=DownloadQueue.ids(this);}catch(Exception e){problem(e);return;}
+        LinkedHashSet<String> all=new LinkedHashSet<>(queue);
+        for(String key:getSharedPreferences("secure",0).getAll().keySet())
+            if(key.startsWith("job-"))all.add(key.substring(4));
+        boolean busy=!Transfers.running.isEmpty();
+        if(!queue.isEmpty()){
+            TextView control=button(content,(busy?"Pause queue":"Resume queue")+"   ·   "+queue.size()+" remaining",()->{
+                try{if(busy)Transfers.pause();else Transfers.launch(this);}
+                catch(Exception e){problem(e);}
+            });
+            control.requestFocus();first=false;
+        }
+        TextView space=text("",14,MUTED);content.addView(space);
+        List<Runnable> updates=new ArrayList<>();
+        for(String id:all){
             try{
-                String id=key.substring(4);
                 JSONObject job=Transfers.load(this,id);
                 File done=Transfers.file(this,job,true),part=Transfers.file(this,job,false);
-                boolean saved=done.isFile()&&done.length()==job.getLong("size");
-                boolean active=Transfers.running.equals(id);
+                long size=job.optLong("size",0);
+                boolean saved=size>0&&done.isFile()&&done.length()==size;
+                boolean active=Transfers.running.equals(id),queued=queue.contains(id);
                 content.addView(text(job.getString("title"),18,WHITE));
-                TextView info=text(saved?"Offline  ·  "+job.getString("file"):"Paused",14,MUTED);content.addView(info);
+                TextView info=text(saved?"Offline  ·  "+android.text.format.Formatter.formatFileSize(this,size):"",14,MUTED);
+                content.addView(info);
                 LinearLayout row=line(true);content.addView(row);
-                TextView primary;
+                TextView primary=null;
                 if(saved)primary=button(row,"Play offline",()->launchPlayer(new Intent(this,Player.class).putExtra("job",id)));
-                else if(active)primary=button(row,"Pause",Transfers::pause);
-                else primary=button(row,"Resume",()->{
-                    if(Transfers.running.isEmpty()){Transfers.launch(this,id);ui.postDelayed(()->{if(revision==version)downloads();},400);}
-                    else status.setText("Pause your current download first.");
+                else if(active)primary=button(row,"Pause queue",Transfers::pause);
+                else if(!queued)primary=button(row,"Resume",()->{
+                    try{
+                        DownloadQueue.resume(this,id);
+                        if(Transfers.running.isEmpty())Transfers.launch(this);
+                        downloads();
+                    }catch(Exception e){problem(e);}
                 });
-                if(!active)button(row,saved?"Delete":"Cancel download",()->new AlertDialog.Builder(this).setMessage("Remove this file and download record?").setNegativeButton("Keep",null).setPositiveButton("Remove",(d,w)->{
-                    try{Transfers.remove(this,id);downloads();}catch(Exception e){problem(e);}
-                }).show());
-                if(first){primary.requestFocus();first=false;}
+                if(!active){
+                    TextView remove=button(row,saved?"Delete":"Cancel download",()->new AlertDialog.Builder(this).setMessage("Remove this file and download record?").setNegativeButton("Keep",null).setPositiveButton("Remove",(d,w)->{
+                        try{Transfers.remove(this,id);downloads();}catch(Exception e){problem(e);}
+                    }).show());
+                    if(primary==null)primary=remove;
+                }
+                if(first&&primary!=null){primary.requestFocus();first=false;}
                 if(!saved){
                     ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                    bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
                     content.addView(bar,new LinearLayout.LayoutParams(-1,dp(14)));
-                    long size=job.getLong("size");
-                    Runnable update=new Runnable(){public void run(){
-                        if(version!=revision)return;
-                        if(active!=Transfers.running.equals(id)||(done.exists()&&done.length()==size)){downloads();return;}
-                        long bytes=active?Transfers.progress:part.length();
-                        bar.setProgress((int)(100.0*bytes/size));
-                        info.setText((active?Transfers.message:"Paused")+"  ·  "+bar.getProgress()+"%  ·  "+bytes/1000000+" / "+size/1000000+" MB");
-                        ui.postDelayed(this,750);
-                    }};
-                    ui.postDelayed(update,150);
+                    long partial=part.length();
+                    updates.add(()->{
+                        long bytes=active?Transfers.progress:partial;
+                        String state=active?Transfers.message:queued&&busy?"Queued":job.optString("error",queued?"Waiting":"Paused");
+                        long total=size>0?size:active?Transfers.total:0;
+                        if(total>0)bar.setProgress((int)(100.0*bytes/total));
+                        info.setText(state+(total>0?"  ·  "+bar.getProgress()+"%  ·  "+bytes/1000000+" / "+total/1000000+" MB":""));
+                    });
                 }
             }catch(Exception e){problem(e);}
         }
+        new Runnable(){
+            public void run(){
+                if(version!=revision)return;
+                if(change!=Transfers.changes){downloads();return;}
+                StringBuilder summary=new StringBuilder();
+                for(File dir:Transfers.locations(Home.this)){
+                    if(summary.length()>0)summary.append("     ");
+                    summary.append(dir.equals(getFilesDir())?"Internal   ":"USB   ")
+                        .append(android.text.format.Formatter.formatFileSize(Home.this,dir.getUsableSpace())).append(" free");
+                }
+                space.setText(summary);
+                for(Runnable update:updates)update.run();
+                if(busy||!queue.isEmpty())ui.postDelayed(this,1000);
+            }
+        }.run();
         if(first){
             content.addView(text("No local files available. Choose a TorBox source to save a title.",16,MUTED));
             button(content,"Browse movies",()->root("movie")).requestFocus();
