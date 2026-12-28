@@ -21,6 +21,12 @@ if(direct)direct.onclick=async()=>{
  try{await navigator.clipboard.writeText(value);message.textContent='Private link copied. Paste it into Nuvio only.'}
  catch{message.textContent='Clipboard unavailable. Copy the original link from Torrentio.'}
 };
+const libraryToggle=document.getElementById('library-enabled');
+if(libraryToggle){
+ const torbox=document.querySelector('[data-toggle="torBox"]');
+ torbox.addEventListener('change',()=>{libraryToggle.disabled=!torbox.checked;if(!torbox.checked)libraryToggle.checked=false});
+ libraryToggle.addEventListener('change',update);
+}
 const testButton=document.getElementById('test-sources');
 if(testButton)testButton.onclick=async()=>{
  const result=document.getElementById('source-result');
@@ -49,5 +55,7 @@ if(testButton)testButton.onclick=async()=>{
     'unconfigured':'Torrentio is unavailable for this configuration.'
   };
   result.textContent=data.streams.length+' sources returned. '+(status?(messages[status]||'Torrentio request failed.'):'');
+  const library=r.headers.get('X-TorBox-Library');
+  if(library)result.textContent+=' TorBox library · '+({'resolved':'Link returned.','no-match':'No matching completed file.','metadata':'Title lookup failed.','http-401':'Check your API key.','http-403':'Access denied.','http-429':'Rate limited.'}[library]||'Lookup unavailable.');
  }catch{result.textContent='Source check unavailable.'}finally{testButton.disabled=false}
 };`;
