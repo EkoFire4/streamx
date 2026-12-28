@@ -46,8 +46,8 @@ function decode(path, signal) {
   });
 }
 
-async function transfer(url, part, size, signal, progress, fetcher) {
-  let offset = fs.existsSync(part) ? fs.statSync(part).size : 0;
+async function transfer(url, part, size, signal, progress, fetcher, resume) {
+  let offset = resume && fs.existsSync(part) ? fs.statSync(part).size : 0;
   if (offset === size) return;
   if (offset > size) offset = 0;
   const timeout = new AbortController();
@@ -112,6 +112,7 @@ async function transfer(url, part, size, signal, progress, fetcher) {
 
 export async function download({
   resolve,
+  provider = false,
   output,
   size,
   sha256,
@@ -121,9 +122,10 @@ export async function download({
   delay = 1000,
 }) {
   if (
-    !Number.isSafeInteger(size) ||
-    size < 1 ||
-    !/^([a-f0-9]{64})$/.test(sha256)
+    !provider &&
+    (!Number.isSafeInteger(size) ||
+      size < 1 ||
+      !/^([a-f0-9]{64})$/.test(sha256))
   )
     throw new Failure("Expected byte size and SHA-256 required");
   const part = output + ".streamx-part";
@@ -134,8 +136,18 @@ export async function download({
     signal.throwIfAborted();
     update({ state: "resolving", attempt });
     try {
-      const url = await resolve();
-      update({ state: "downloading" });
+      const resolved = await resolve();
+      const url = provider ? resolved.url : resolved;
+      if (provider) {
+        if (
+          !Number.isSafeInteger(resolved.size) ||
+          resolved.size < 1 ||
+          (size !== undefined && size !== resolved.size)
+        )
+          throw new Failure("Invalid or inconsistent provider size");
+        size = resolved.size;
+      }
+      update({ state: "downloading", size });
       await transfer(
         url,
         part,
@@ -143,6 +155,7 @@ export async function download({
         signal,
         (bytes) => update({ bytes }),
         fetcher,
+        Boolean(sha256),
       );
       break;
     } catch (e) {
@@ -159,7 +172,8 @@ export async function download({
     }
   }
   update({ state: "verifying", bytes: size });
-  if ((await digest(part, signal)) !== sha256) {
+  const observedSha256 = await digest(part, signal);
+  if (sha256 && observedSha256 !== sha256) {
     fs.unlinkSync(part);
     throw new Failure("SHA-256 mismatch");
   }
@@ -167,5 +181,5 @@ export async function download({
   signal.throwIfAborted();
   fs.linkSync(part, output);
   fs.unlinkSync(part);
-  update({ state: "complete" });
+  update({ state: "complete", observedSha256 });
 }

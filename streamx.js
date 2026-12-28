@@ -27,7 +27,7 @@ try {
     const plan = JSON.parse(readFileSync(0, "utf8"));
     await runJob(plan, arg, {
       dir,
-      token: process.env.TORBOX_TOKEN,
+      token: id === "--token-fd3" ? readFileSync(3, "utf8") : process.env.TORBOX_TOKEN,
       signal: controller.signal,
       report: (job) => console.log(JSON.stringify(job)),
     });

@@ -317,3 +317,93 @@ test("episode discovery through cached submission, reconciliation and local deli
   assert.equal(selected, "15");
   assert.deepEqual(fs.readFileSync(output), bytes);
 });
+
+test("TorBox size mode delivers a decoded episode without trusting an old partial", async (t) => {
+  const dir = temp(t),
+    output = join(dir, "episode.mp4"),
+    bytes = movie(dir);
+  const plan = {
+    id,
+    type: "series",
+    authorised: true,
+    hash,
+    index: 1,
+    path,
+    integrity: "torbox-size",
+  };
+  const reports = [];
+  let size = bytes.length,
+    transfers = 0;
+  const options = {
+    dir,
+    token: "private-test",
+    signal: new AbortController().signal,
+    report: (j) => reports.push(j),
+    fetcher: async (u, o) => {
+      const url = new URL(u);
+      if (url.hostname === "torrentio.strem.fun")
+        return Response.json({ streams: [source] });
+      if (url.pathname.endsWith("mylist"))
+        return Response.json({
+          success: true,
+          data: [
+            {
+              hash,
+              id: 8,
+              download_finished: true,
+              files: [
+                { name: "other", id: 6 },
+                { name: path, id: 33, size },
+              ],
+            },
+          ],
+        });
+      if (url.pathname.endsWith("requestdl"))
+        return Response.json({
+          success: true,
+          data: "https://media.example/video",
+        });
+      if (url.hostname === "media.example") {
+        transfers++;
+        assert.equal(o.headers.range, undefined);
+        return new Response(bytes);
+      }
+      throw Error();
+    },
+  };
+  fs.writeFileSync(output + ".streamx-part", Buffer.alloc(size));
+  await runJob(plan, output, options);
+  assert.deepEqual(fs.readFileSync(output), bytes);
+  const job = reports.at(-1);
+  assert.equal(job.state, "complete");
+  assert.equal(job.integrity, "torbox-size");
+  assert.equal(job.observedSha256, sha(bytes));
+  assert.equal(job.sha256, undefined);
+  assert.equal(job.size, size);
+  assert.ok(!JSON.stringify(reports).includes("private-test"));
+  await assert.rejects(
+    runJob({ ...plan, index: 2 }, output, options),
+    /another source/,
+  );
+  size = undefined;
+  await assert.rejects(runJob(plan, output + "2", options), /valid file size/);
+  assert.equal(transfers, 1);
+});
+test("TorBox size opt-in cannot replace a direct URL or pinned digest", async (t) => {
+  const dir = temp(t),
+    output = join(dir, "video");
+  for (const fields of [
+    { url: "https://example.org" },
+    { sha256: sha("pinned") },
+    { size: 42 },
+  ]) {
+    await assert.rejects(
+      runJob(
+        { authorised: true, integrity: "torbox-size", ...fields },
+        output,
+        { dir },
+      ),
+      /cannot override/,
+    );
+  }
+});

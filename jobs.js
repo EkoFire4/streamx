@@ -53,7 +53,7 @@ export async function retrieve(
     );
     signal.throwIfAborted();
     if (error) throw error;
-    if (result.state === "playable") return result.url;
+    if (result.state === "playable") return result;
     if (result.state === "mismatch")
       throw new Failure("TorBox file identity mismatch");
     if (i === 0 && result.state === "unknown") {
@@ -96,15 +96,55 @@ export async function runJob(
     throw new Failure("Job locked. Check for a running download");
   }
   try {
-    const { size, sha256 } = plan;
-    if (!Number.isSafeInteger(size) || size < 1 || typeof sha256 !== "string" || !/^[a-f0-9]{64}$/.test(sha256))
-      throw new Failure("Expected byte size and SHA-256 required");
+    const provider = plan.integrity === "torbox-size";
+    let { size, sha256 } = plan;
     const prior = fs.existsSync(file)
       ? JSON.parse(fs.readFileSync(file))
       : null;
-    if (prior && (prior.sha256 !== sha256 || prior.size !== size))
-      throw new Failure("Destination reserved for another file");
-    const job = { id, size, sha256, bytes: 0, runs: (prior?.runs || 0) + 1 };
+    let sourceId;
+    if (provider) {
+      if ("url" in plan || "size" in plan || "sha256" in plan)
+        throw new Failure(
+          "TorBox size mode cannot override direct or pinned metadata",
+        );
+      sourceId = createHash("sha256")
+        .update(
+          JSON.stringify([
+            plan.type,
+            plan.id,
+            plan.hash,
+            plan.index,
+            plan.path,
+          ]),
+        )
+        .digest("hex");
+      if (prior && prior.sourceId !== sourceId)
+        throw new Failure("Destination reserved for another source");
+      size = prior?.size;
+      sha256 = prior?.observedSha256;
+    } else {
+      if (
+        !Number.isSafeInteger(size) ||
+        size < 1 ||
+        typeof sha256 !== "string" ||
+        !/^[a-f0-9]{64}$/.test(sha256)
+      )
+        throw new Failure("Expected byte size and SHA-256 required");
+      if (
+        prior &&
+        (prior.sourceId || prior.sha256 !== sha256 || prior.size !== size)
+      )
+        throw new Failure("Destination reserved for another file");
+    }
+    const job = {
+      id,
+      size,
+      sourceId,
+      integrity: provider ? "torbox-size" : "pinned",
+      ...(provider ? { observedSha256: sha256 } : { sha256 }),
+      bytes: 0,
+      runs: (prior?.runs || 0) + 1,
+    };
     let last = 0;
     function update(change) {
       Object.assign(job, change);
@@ -134,7 +174,7 @@ export async function runJob(
           )
         )
           throw new Failure("Selected source no longer matches discovery");
-        return retrieve(
+        const result = await retrieve(
           {
             token,
             hash,
@@ -146,8 +186,15 @@ export async function runJob(
           signal,
           fetcher,
         );
+        if (!Number.isSafeInteger(result.size) || result.size < 1)
+          throw new Failure("TorBox did not supply a valid file size");
+        if (size !== undefined && result.size !== size)
+          throw new Failure("TorBox file size changed");
+        size = result.size;
+        return provider ? result : result.url;
       };
       await download({
+        provider,
         resolve: source,
         output,
         size,

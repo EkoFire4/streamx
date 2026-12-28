@@ -17,6 +17,6 @@ export async function recoverTorBoxTransfer(token,hash,expected,fetcher=fetch){
  const f=torBoxFile(item.files,expected);
  if(!f)return {state:'mismatch'};
  const url=await torBox(token,fetcher).resolve('torbox:torrent:'+item.id+':'+f.id);
- return {state:'playable',url};
+ return {state:'playable',url,size:f.size};
  }catch{return {state:'unknown'}}
 }
