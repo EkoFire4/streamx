@@ -54,8 +54,9 @@ function privateProviderAdapter(env,fetcher,provider){
  let origins;try{origins=JSON.parse((provider==='comet'?env.PRIVATE_COMET_MEDIA_ORIGINS:provider==='stremthru'?env.PRIVATE_STREMTHRU_MEDIA_ORIGINS:provider==='aiostreams'?env.PRIVATE_AIOSTREAMS_MEDIA_ORIGINS:env.PRIVATE_TORRENTIO_MEDIA_ORIGINS)||'[]');if(!Array.isArray(origins)||origins.length>8||!origins.every(x=>typeof x==='string'&&new URL(x).protocol==='https:'&&new URL(x).origin===x))return []}catch{return []}
  return [{name:'private-'+provider,async search(type,id,report){
  if(!['movie','series'].includes(type)||typeof id!=='string'||!(type==='movie'?/^tt\d{7,12}$/:/^tt\d{7,12}:\d{1,4}:\d{1,4}$/).test(id))return [];
+ if(provider==='torrentio'&&!report&&env.torrentioReport)report=env.torrentioReport;
  const url=manifest.slice(0,-'manifest.json'.length)+'stream/'+type+'/'+encodeURIComponent(id)+'.json';
- const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),typeof report==='function'?20000:8000);
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),report&&report!==env.torrentioReport?20000:8000);
  let stage='connection-error';
  try{const response=await fetcher(url,{redirect:provider==='torrentio'||typeof report==='function'?'manual':'error',signal:controller.signal,headers:{accept:'application/json'}});
  if(!response.ok){const status=response.status;stage=status>=300&&status<400?'redirect-blocked':status>=400&&status<=599?'http-'+status:'http-error';try{await response.body?.cancel()}catch{}throw Error('Private provider unavailable');}
@@ -63,7 +64,7 @@ function privateProviderAdapter(env,fetcher,provider){
  const normalized=normalizeUpstreamStreams(payload,{type,id,allowedOrigins:origins,allowTorrents:env.ENABLE_TORRENTS==='true',diagnostics,rejectedOrigins});
  if(typeof report==='function')report({received:Array.isArray(payload?.streams)?payload.streams.length:0,accepted:normalized.length,rejected:diagnostics,...(noticeCount?{possibleNotices:noticeCount}:{}),...(rejectedOrigins?.size?{rejectedOrigins:[...rejectedOrigins]}:{})});
  try{for(const [reason,count] of Object.entries(diagnostics))env.METRICS?.writeDataPoint({indexes:['streamx-private-rejections'],blobs:[provider,reason],doubles:[count]})}catch{}
- return normalized.map(x=>({...x,source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}catch(error){if(typeof report==='function')report({reason:controller.signal.aborted?'timeout':stage});throw error;}finally{clearTimeout(timer)}
+ return normalized.map(x=>({...x,...(provider==='torrentio'&&x.filename?{filePath:x.filename}:{}),source:provider==='comet'?'Private Comet':provider==='stremthru'?'Private StremThru':provider==='aiostreams'?'Private AIOStreams':'Private Torrentio'}));}catch(error){if(typeof report==='function')report({reason:controller.signal.aborted?'timeout':stage});throw error;}finally{clearTimeout(timer)}
  }}];
 }
 

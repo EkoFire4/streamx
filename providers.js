@@ -58,7 +58,7 @@ export function torBox(token,fetcher=fetch){
  const kind=m[1]==='torrent'?'torrents':'webdl';
  const u=new URL('https://api.torbox.app/v1/api/'+kind+'/requestdl');
  u.searchParams.set('token',token);u.searchParams.set(m[1]==='torrent'?'torrent_id':'web_id',m[2]);u.searchParams.set('file_id',m[3]);u.searchParams.set('redirect','false');
- const r=await fetcher(u,{redirect:'error',signal:AbortSignal.timeout(2500)});
+ const r=await fetcher(u,{redirect:'manual',signal:AbortSignal.timeout(2500)});
  if(!r.ok)throw Error('Provider unavailable');
  const data=await boundedJson(r,65536);if(data?.success!==true||typeof data.data!=='string')throw Error('Link unavailable');
  const link=httpsUrl(data.data);if(link.hostname==='api.torbox.app'||link.href.includes(token)||decodeURIComponent(link.href).includes(token))throw Error('Unsafe playback link');
@@ -125,14 +125,14 @@ export function userProviders(credentials={},fetcher=fetch){
 }
 
 export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,expected=null){
- if(!/^[a-f0-9]{40}$/i.test(hash)||fileIdx!==0)return null;
+ if(!/^[a-f0-9]{40}$/i.test(hash)||!Number.isSafeInteger(fileIdx)||fileIdx<0||(expected&&expected.index!==fileIdx))return null;
  for(const [name,token] of Object.entries(credentials||{})){
  try{
  if(name==='realDebrid'){
  const url=await resolveLibraryTorrent(token,hash,fileIdx,fetcher,expected);
  if(url)return {url,provider:'Real-Debrid'};
  }
- if(name==='torBox'&&expected?.index===0){
+ if(name==='torBox'&&expected?.index===fileIdx){
  const result=await inspectTorBoxSource(token,hash,expected,fetcher);
  if(result.state==='playable')return {url:result.url,provider:'TorBox'};
  }
@@ -147,7 +147,7 @@ export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,
 
 export async function resolveTorBoxLibrary(token,hash,expected,fetcher=fetch){
  if(!/^[a-f0-9]{40}$/i.test(hash)||!Number.isSafeInteger(expected?.index)||expected.index<0)return null;
- const r=await fetcher('https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=false&limit=100',{headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(2500)});
+ const r=await fetcher('https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=false&limit=100',{headers:{authorization:'Bearer '+token},redirect:'manual',signal:AbortSignal.timeout(2500)});
  if(!r.ok)return null;
  const data=await boundedJson(r);
  if(data?.success!==true||!Array.isArray(data.data)||data.data.length>100)return null;
@@ -155,7 +155,7 @@ export async function resolveTorBoxLibrary(token,hash,expected,fetcher=fetch){
  if(hits.length!==1)return null;
  const item=hits[0];
  if(!Number.isSafeInteger(item.id)||item.id<0||!Array.isArray(item.files)||item.files.length>10000)return null;
- const matches=item.files.filter(f=>Number.isSafeInteger(f?.id)&&f.id>=0&&matchProviderFile([{index:expected.index,path:f.name,sizeBytes:f.size}],expected));
+ const matches=item.files.filter(f=>Number.isSafeInteger(f?.id)&&f.id>=0&&matchProviderFile([{index:expected.index,path:expected.path.includes('/')?f.name:f.name?.split('/').pop(),sizeBytes:f.size}],expected));
  if(matches.length!==1)return null;
  const f=matches[0];
  return torBox(token,fetcher).resolve('torbox:torrent:'+item.id+':'+f.id);

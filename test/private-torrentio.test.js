@@ -29,3 +29,28 @@ test('Torrentio accepts a configured origin with a root slash and normalizes Ins
   assert.equal(privateManifest(origin+path,{...env,PRIVATE_TORRENTIO_ORIGIN:origin+'/other'},'torrentio'),null);
  }
 });
+
+import {resolveUserTorrent} from '../providers.js';
+test('private Torrentio episode retains identity through TorBox resolution',async()=>{
+ const hash='f'.repeat(40),filename='Film.S01E02.mp4';
+ const env={ENABLE_PRIVATE_TORRENTIO:'true',PRIVATE_TORRENTIO_ORIGIN:'https://addon.example.org',PRIVATE_TORRENTIO_MANIFEST:'https://addon.example.org/sort=size/manifest.json',ENABLE_TORRENTS:'true'};
+ const [adapter]=privateTorrentioAdapter(env,async()=>Response.json({streams:[{title:filename,behaviorHints:{filename},fileIdx:2,infoHash:hash}]}));
+ const [s]=await adapter.search('series','tt1234567:1:2');
+ assert.equal(s.filePath,filename);
+ let selected;
+ const fetcher=async url=>{
+ if(String(url).includes('mylist'))return Response.json({success:true,data:[{hash,id:3,download_finished:true,files:[{id:5,name:'x.mp4'},{id:7,name:'Season/'+filename}]}]});
+ selected=new URL(url).searchParams.get('file_id');
+ return Response.json({success:true,data:'https://cdn.example.org/film.mp4'});
+ };
+ const result=await resolveUserTorrent({torBox:'fixture-token'},hash,s.fileIdx,fetcher,{index:s.fileIdx,path:s.filePath});
+ assert.equal(result?.provider,'TorBox');
+ assert.equal(selected,'7');
+});
+test('live stream diagnostics distinguish rate limiting from empty results',async()=>{
+ let reason;
+ const env={ENABLE_PRIVATE_TORRENTIO:'true',PRIVATE_TORRENTIO_ORIGIN:'https://addon.example.org',PRIVATE_TORRENTIO_MANIFEST:'https://addon.example.org/sort=size/manifest.json',torrentioReport:d=>reason=d.reason};
+ const [adapter]=privateTorrentioAdapter(env,async()=>new Response(null,{status:429}));
+ await assert.rejects(adapter.search('movie','tt2285752'));
+ assert.equal(reason,'http-429');
+});
