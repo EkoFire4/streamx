@@ -1,3 +1,6 @@
+*.streamx-part
+*.plan.json
+.streamx-v2/
 node_modules/
 .wrangler/
 .dev.vars
