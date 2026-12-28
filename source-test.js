@@ -58,7 +58,7 @@ if(testButton)testButton.onclick=async()=>{
   const count=Number(r.headers.get('X-Discovery-Count'));
   if(count)result.textContent+=' '+count+' discovery candidates before the TorBox cache check.';
   const fresh=r.headers.get('X-New-Sources');
-  if(fresh)result.textContent+=' New sources · '+({'disabled':'Off for this installation.','found':'Matching cached files found.','discovery-429':'Torrentio rate limited this search.','discovery':'Torrentio search unavailable.','cache-401':'Check TorBox credentials.','cache-403':'TorBox denied cache access.','cache-429':'TorBox rate limited this search.','empty':'No eligible public results.','uncached':'No results cached by TorBox.','file-mismatch':'Cached files did not match the selected release.'}[fresh]||'Cache check unavailable.');
+  if(fresh)result.textContent+=' New sources · '+({'disabled':'Off for this installation.','found':'Matching cached files found.','discovery-429':'Torrentio rate limited this search.','discovery':'Torrentio search unavailable.','cache-401':'Check TorBox credentials.','cache-403':'TorBox denied cache access.','cache-429':'TorBox rate limited this search.','empty':'No eligible upstream results.','uncached':'No results cached by TorBox.','file-mismatch':'Cached files did not match the selected release.'}[fresh]||'Cache check unavailable.');
   const library=r.headers.get('X-TorBox-Library');
   if(library)result.textContent+=' TorBox library · '+({'resolved':'Link returned.','disabled':'Library lookup is off for this installation. Create a configuration with TorBox library enabled.',
     'not-configured':'No TorBox key in this installation.',

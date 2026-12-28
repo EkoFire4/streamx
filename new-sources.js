@@ -1,3 +1,4 @@
+import { selectVideoFile } from "./files.js";
 import { torrentio } from "./torrentio.js";
 import { boundedJson } from "./security.js";
 import { readUser, sealPlayback, openPlayback } from "./vault.js";
@@ -26,6 +27,16 @@ function selectedFile(files, path, size) {
     return;
   return file;
 }
+export async function searchPublic(type, id, fetcher) {
+  try {
+    return { items: await torrentio(type, id, fetcher) };
+  } catch (e) {
+    return {
+      items: [],
+      error: e.message === "Torrentio HTTP 429" ? "discovery-429" : "discovery",
+    };
+  }
+}
 export async function findNew({
   env,
   token,
@@ -35,11 +46,48 @@ export async function findNew({
   id,
   maxQuality,
   limit,
+  upstream = [],
+  publicSearch,
   fetcher = (...a) => fetch(...a),
 }) {
   let stage = "discovery";
   try {
-    const sources = (await torrentio(type, id, fetcher))
+    const response = await (publicSearch ?? searchPublic(type, id, fetcher));
+    const candidates = new Map();
+    for (const x of upstream) {
+      if (
+        x.type !== type ||
+        x.id !== id ||
+        !/^([a-f0-9]{40})$/i.test(x.infoHash) ||
+        !x.filename
+      )
+        continue;
+      if (!selectVideoFile([{ index: x.fileIdx, path: x.filename }], type, id))
+        continue;
+      const hash = x.infoHash.toLowerCase();
+      const label = [
+        "Private Torrentio",
+        "Private Comet",
+        "Private StremThru",
+        "Private AIOStreams",
+      ].includes(x.source)
+        ? x.source
+        : "Configured upstream";
+      candidates.set(hash + ":" + x.fileIdx, {
+        hash,
+        index: x.fileIdx,
+        path: x.filename,
+        size: x.sizeBytes,
+        quality: x.quality,
+        label,
+      });
+    }
+    for (const x of response.items) {
+      const key = x.hash + ":" + x.index;
+      if (!candidates.has(key))
+        candidates.set(key, { ...x, label: "Torrentio" });
+    }
+    const sources = [...candidates.values()]
       .filter(
         (s) =>
           s.path.length <= 255 &&
@@ -48,7 +96,7 @@ export async function findNew({
             (s.quality && s.quality <= maxQuality)),
       )
       .slice(0, 40);
-    if (!sources.length) return { state: "empty" };
+    if (!sources.length) return { state: response.error || "empty" };
     stage = "cache";
     const url = new URL(base + "checkcached");
     url.searchParams.set(
@@ -68,7 +116,7 @@ export async function findNew({
     const streams = [];
     for (const s of sources) {
       const hit = body.data.find((x) => x?.hash?.toLowerCase() === s.hash);
-      const file = selectedFile(hit?.files, s.path);
+      const file = selectedFile(hit?.files, s.path, s.size);
       if (!file) continue;
       const ticket = await sealPlayback(env, {
         installation,
@@ -78,7 +126,7 @@ export async function findNew({
       });
       streams.push({
         name: "StreamX · TorBox cached",
-        title: s.path + " · " + s.seeds + " seeds",
+        title: s.path + " · " + s.label,
         url: origin + "/play/" + ticket,
         behaviorHints: { filename: s.path, videoSize: file.size },
       });

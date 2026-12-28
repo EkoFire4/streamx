@@ -119,3 +119,40 @@ test("new search rejects wrong episode in cache and handles empty cache", async 
     assert.deepEqual(result.streams, []);
   }
 });
+
+test("configured upstream sources reach TorBox during public Torrentio failure", async () => {
+  const candidate = {
+    type: "series",
+    id,
+    filename: path,
+    fileIdx: 7,
+    infoHash: hash,
+    quality: 1080,
+    sizeBytes: 75,
+    source: "Private Comet",
+  };
+  const result = await findNew({
+    env: { VAULT_KEY: "bd".repeat(32) },
+    installation: "a".repeat(64),
+    origin,
+    type: "series",
+    id,
+    limit: 5,
+    token: "fixture-key",
+    upstream: [
+      candidate,
+      { ...candidate, source: "Private StremThru" },
+      { ...candidate, id: "tt1234567:1:1" },
+    ],
+    fetcher: async (u, o) => {
+      if (String(u).includes("torrentio"))
+        return new Response(null, { status: 429 });
+      assert.equal(new URL(u).searchParams.get("hash"), hash);
+      assert.equal(o.headers.authorization, "Bearer fixture-key");
+      return Response.json({ success: true, data: [{ hash, files: [file] }] });
+    },
+  });
+  assert.equal(result.count, 1);
+  assert.equal(result.streams.length, 1);
+  assert.ok(result.streams[0].url.startsWith(origin + "/play/"));
+});
