@@ -20,6 +20,25 @@ public final class Player extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         view=new PlayerView(this);
         setContentView(view);
+        int unit=Math.round(24*getResources().getDisplayMetrics().density);
+        android.widget.ImageView logo=new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.mark);
+        android.widget.FrameLayout.LayoutParams badge=new android.widget.FrameLayout.LayoutParams(
+            unit*2,unit*3/2,Gravity.TOP|Gravity.START);
+        badge.setMargins(unit,unit,unit,unit);
+        view.addView(logo,badge);
+        logo.setVisibility(View.INVISIBLE);
+        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)visibility->
+            logo.setVisibility(visibility));
+        view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
+        android.widget.ProgressBar spinner=view.findViewById(androidx.media3.ui.R.id.exo_buffering);
+        if(spinner!=null)spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Home.GOLD));
+        View timeline=view.findViewById(androidx.media3.ui.R.id.exo_progress);
+        if(timeline instanceof androidx.media3.ui.DefaultTimeBar){
+            androidx.media3.ui.DefaultTimeBar bar=(androidx.media3.ui.DefaultTimeBar)timeline;
+            bar.setPlayedColor(Home.GOLD);
+            bar.setScrubberColor(Home.GOLD);
+        }
     }
     protected void onStart(){
         super.onStart();

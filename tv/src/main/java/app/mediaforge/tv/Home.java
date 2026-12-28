@@ -109,6 +109,18 @@ public final class Home extends Activity {
         canvas.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
         stage=line(false);canvas.addView(stage,new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);root("movie");sidebar.focusActive();
+        if(b==null){
+            ImageView intro=new ImageView(this);
+            intro.setImageResource(R.drawable.splash);
+            intro.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            intro.setBackgroundColor(BG);
+            intro.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            addContentView(intro,new ViewGroup.LayoutParams(-1,-1));
+            intro.animate().scaleX(1.035f).scaleY(1.035f).alpha(0f)
+                .setStartDelay(550).setDuration(370).withEndAction(()->{
+                    if(intro.getParent() instanceof ViewGroup)((ViewGroup)intro.getParent()).removeView(intro);
+                }).start();
+        }
     }
     protected void onDestroy(){revision++;posters.close();pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
     void root(String type){

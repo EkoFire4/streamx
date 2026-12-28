@@ -21,7 +21,7 @@ final class Sidebar extends LinearLayout {
         TextView brand=h.text("MediaForge",16,WHITE);
         brand.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brand.setLetterSpacing(-.04f);
         brand.setGravity(Gravity.CENTER_VERTICAL);brand.setSingleLine();
-        Icon mark=new Icon(5);mark.setBounds(0,0,h.dp(25),h.dp(25));mark.tint=GOLD;
+        Drawable mark=h.getDrawable(R.drawable.mark);mark.setBounds(0,0,h.dp(28),h.dp(21));
         brand.setCompoundDrawables(mark,null,null,null);brand.setCompoundDrawablePadding(h.dp(7));
         addView(brand,new LayoutParams(-1,h.dp(42)));
         addView(new Space(h),new LayoutParams(-1,0,.45f));
