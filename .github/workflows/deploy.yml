@@ -90,6 +90,7 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
+          node provision-cache.mjs
           if [ "$ENABLE_DEBRID" = true ]; then
             [[ "$USER_VAULT_ID" =~ ^[a-f0-9]{32}$ ]]
             printf '\n[[kv_namespaces]]\nbinding = "USER_VAULT"\nid = "%s"\n' "$USER_VAULT_ID" >> wrangler.toml
