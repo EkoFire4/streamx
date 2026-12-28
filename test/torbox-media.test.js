@@ -15,7 +15,11 @@ test("private TorBox delivery rejects unrelated hosts, arbitrary ports and API r
       Response.json({ success: true, data: url + "/fixture-secret" }),
     );
     await assert.rejects(provider.playback("torbox:torrent:123:2"), {
-      code: "unsafe",
+      code: url.includes(":8443")
+        ? "port"
+        : url.includes("api.torbox.app")
+          ? "api"
+          : "host",
     });
   }
 });
@@ -67,4 +71,38 @@ test("relay never follows redirects or forwards errors, invalid ranges or incorr
       .status,
     416,
   );
+});
+test("regional CDN links stay server-side when private, including manual redirects", async () => {
+  for (const zone of ["st", "io", "earth", "pw", "cx"]) {
+    for (const redirect of [true, false]) {
+      const url =
+        "https://nexus-369.neur.tb-cdn." + zone + "/file?auth=fixture-secret";
+      const p = torBox("fixture-secret", async () =>
+        redirect
+          ? Response.redirect(url)
+          : Response.json({ success: true, data: url }),
+      );
+      const result = await p.playback("torbox:torrent:123:2");
+      assert.equal(result.privateMedia.href, url);
+      await assert.rejects(p.resolve("torbox:torrent:123:2"), {
+        code: "unsafe",
+      });
+    }
+  }
+});
+test("CDN lookalikes cannot receive private requests or redirects", async () => {
+  for (const host of [
+    "tb-cdn.io.example.org",
+    "malicioustb-cdn.io",
+    "nexus.tb-cdn.xyz",
+    "tb-cdn.io",
+  ]) {
+    const p = torBox("fixture-secret", async () =>
+      Response.redirect("https://" + host + "/fixture-secret"),
+    );
+    await assert.rejects(p.playback("torbox:torrent:123:2"), {
+      code: "host",
+      message: "TorBox returned an unrecognised delivery host.",
+    });
+  }
 });

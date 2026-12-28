@@ -36,7 +36,7 @@ test("new episode outside library resolves only on playback and cannot be replay
     onlyCached;
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const u = new URL(url);
-    if (u.hostname === "cdn.torbox.app") {
+    if (u.hostname === "nexus-369.neur.tb-cdn.st") {
       if (mode === "private" && options.headers.Range !== "bytes=0-1023") {
         assert.equal(options.redirect, "manual");
         assert.deepEqual(options.headers, {
@@ -89,12 +89,12 @@ test("new episode outside library resolves only on playback and cannot be replay
       return data({ id: 99, hash, download_finished: true, files: [file] });
     if (u.pathname.endsWith("requestdl")) {
       if (mode === "private")
-        return data("https://cdn.torbox.app/file?auth=" + secret);
+        return data("https://nexus-369.neur.tb-cdn.st/file?auth=" + secret);
       if (mode === "timeout") throw new DOMException(secret, "TimeoutError");
       if (mode === "bad-body") return new Response(secret);
       if (mode === "denied") return new Response(secret, { status: 403 });
       selected = u.searchParams.get("file_id");
-      return data("https://cdn.torbox.app/file.mp4");
+      return data("https://nexus-369.neur.tb-cdn.st/file.mp4");
     }
     throw Error();
   });
@@ -125,7 +125,7 @@ test("new episode outside library resolves only on playback and cannot be replay
   assert.equal(playback.status, 307);
   assert.equal(
     playback.headers.get("location"),
-    "https://cdn.torbox.app/file.mp4",
+    "https://nexus-369.neur.tb-cdn.st/file.mp4",
   );
   assert.equal(posts, 1);
   assert.equal(onlyCached, "true");

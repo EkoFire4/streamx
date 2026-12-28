@@ -1,12 +1,22 @@
 // Only a server-resolved TorBox CDN URL may reach this transport.
 // Never forward client credentials or reflect upstream headers and error bodies.
+// Regional delivery zones published by https://api.torbox.app/v1/api/speedtest.
+// Require a label boundary, never a substring or an arbitrary tb-cdn TLD.
+const zones = [
+  "torbox.app",
+  "tb-cdn.st",
+  "tb-cdn.io",
+  "tb-cdn.earth",
+  "tb-cdn.pw",
+  "tb-cdn.cx",
+];
 export function isMediaHost(url) {
   return (
     url.protocol === "https:" &&
     !url.username &&
     !url.password &&
     !url.port &&
-    url.hostname.endsWith(".torbox.app") &&
+    zones.some((zone) => url.hostname.endsWith("." + zone)) &&
     url.hostname !== "api.torbox.app"
   );
 }

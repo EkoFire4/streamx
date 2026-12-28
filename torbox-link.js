@@ -8,6 +8,9 @@ const reasons = {
   response: "TorBox returned an unreadable download response",
   denied: "TorBox declined to issue a download link",
   missing: "TorBox returned no download URL",
+  api: "TorBox returned an API link instead of a media destination.",
+  port: "TorBox returned a media URL on an unsupported port.",
+  host: "TorBox returned an unrecognised delivery host.",
   unsafe: "MediaForge blocked an unsafe TorBox URL",
   invalid: "TorBox returned an invalid download URL",
   account: "TorBox declined the account or subscription",
@@ -25,10 +28,11 @@ function validate(value, token, redirect, privatePlayback) {
     throw new LinkFailure("missing");
   try {
     const link = httpsUrl(value);
-    if (
-      link.hostname === "api.torbox.app" ||
-      (redirect && (!link.hostname.endsWith(".torbox.app") || link.port))
-    )
+    if (privatePlayback && link.hostname === "api.torbox.app")
+      throw new LinkFailure("api");
+    if (privatePlayback && link.port) throw new LinkFailure("port");
+    if (privatePlayback && !isMediaHost(link)) throw new LinkFailure("host");
+    if (link.hostname === "api.torbox.app" || (redirect && !isMediaHost(link)))
       throw new LinkFailure("unsafe");
     let decoded = link.href;
     for (let i = 0; i < 3; i++) {
