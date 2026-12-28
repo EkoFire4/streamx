@@ -21,6 +21,15 @@ public final class Home extends Activity {
     final ArrayDeque<Runnable> history=new ArrayDeque<>();
     LinearLayout content,stage;
     Sidebar sidebar;
+    final Profiles profiles=new Profiles(this);
+    private boolean playing;
+    @Override protected void onStop(){
+        if(!playing&&!isFinishing()&&Profiles.unlocked){
+            try{if(Profiles.current(this).has("pin"))profiles.choose();}
+            catch(Exception e){profiles.choose();}
+        }
+        super.onStop();
+    }
     Trailer trailer;
     private AlertDialog pairingDialog;
     private void cancelPairing(){
@@ -89,7 +98,7 @@ public final class Home extends Activity {
         status=text(subtitle,14,MUTED);content.addView(status);
     }
     void go(Runnable parent,Runnable next){history.push(parent);next.run();}
-    public void onBackPressed(){if(!history.isEmpty())history.pop().run();else if(!sidebar.hasFocus())sidebar.focusActive();else finish();}
+    public void onBackPressed(){if(!history.isEmpty())history.pop().run();else if(Profiles.unlocked&&!sidebar.hasFocus())sidebar.focusActive();else finish();}
     void problem(Exception e){status.setText(e instanceof Api.Failure?e.getMessage():"Could not complete this request. Check connection or add-on settings.");}
     <T> void work(Work<T> job,Result<T> result){
         int version=revision;
@@ -109,7 +118,12 @@ public final class Home extends Activity {
         content=line(false);content.setPadding(dp(26),dp(25),dp(30),dp(30));scroll.addView(content);
         canvas.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
         stage=line(false);canvas.addView(stage,new FrameLayout.LayoutParams(-1,-1));
-        setContentView(root);root("movie");sidebar.focusActive();
+        setContentView(root);
+        try{
+            JSONArray people=Profiles.all(this);
+            if(people.length()>1||people.getJSONObject(0).has("pin"))profiles.choose();
+            else profiles.enter("owner");
+        }catch(Exception e){profiles.choose();}
         if(b==null){
             ImageView intro=new ImageView(this);
             intro.setImageResource(R.drawable.splash);
@@ -223,6 +237,7 @@ public final class Home extends Activity {
     void library(){
         sidebar.select(5);
         screen("Library","Saved privately on this device");
+        try{status.setText(Profiles.current(this).getString("name")+"   ·   My List and viewing progress on this TV");}catch(Exception e){problem(e);}
         showingLibrary=true;
         try{
             boolean first=true;
@@ -273,10 +288,16 @@ public final class Home extends Activity {
         }catch(Exception e){problem(e);}
     }
     private static final int PLAY_REQUEST=70;
-    void launchPlayer(Intent intent){startActivityForResult(intent,PLAY_REQUEST);}
+    void launchPlayer(Intent intent){
+        playing=true;
+        startActivityForResult(intent.putExtra("profile",Profiles.active),PLAY_REQUEST);
+    }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request!=PLAY_REQUEST||result!=RESULT_OK||data==null)return;
+        if(request!=PLAY_REQUEST)return;
+        playing=false;
+        if(!Profiles.unlocked){profiles.choose();return;}
+        if(result!=RESULT_OK||data==null)return;
         String job=data.getStringExtra("job"),id=data.getStringExtra("media");
         if(job!=null)launchPlayer(new Intent(this,Player.class).putExtra("job",job));
         else if(id!=null&&Rules.id(id)&&id.contains(":")){
@@ -437,11 +458,17 @@ public final class Home extends Activity {
         screen("Settings","Choose a connection, then select Paste by QR to enter a private link from your phone.");
         boolean connected=getSharedPreferences("secure",0).contains("account");
         button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(this::settings,()->setup(0))).requestFocus();
+        try{
+            button(content,"Profiles   ·   "+Profiles.current(this).getString("name"),()->go(this::settings,profiles::manage));
+        }catch(Exception e){problem(e);}
         if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
         button(content,"Import HoneyForge or another catalogue",()->go(this::settings,()->setup(1)));
         if(getSharedPreferences("secure",0).contains("catalog"))button(content,"Restore default HoneyForge rows",()->forget("catalog"));
         button(content,"Add Stremio stream add-on",()->go(this::settings,()->setup(2)));
         button(content,"Manage installed stream add-ons",()->go(this::settings,this::manage));
+        try{button(content,"Check for updates   ·   v"+Updates.installed(this).versionName,()->Updates.check(this,true));}
+        catch(Exception e){problem(e);}
+        toggle("updates","Check for updates daily",true);
         choice("resolution","Preferred resolution",SourcePolicy.RES);
         choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
         content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));

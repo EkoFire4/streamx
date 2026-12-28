@@ -87,6 +87,8 @@ public final class Player extends Activity {
     };
     public void onCreate(Bundle b){
         super.onCreate(b);
+        String profile=getIntent().getStringExtra("profile");
+        if(profile!=null&&(!Profiles.unlocked||!profile.equals(Profiles.active))){finish();return;}
         String job=getIntent().getStringExtra("job");
         key=job==null?getIntent().getStringExtra("media"):"offline-"+job;
         media=getIntent().getStringExtra("media");
@@ -137,6 +139,7 @@ public final class Player extends Activity {
     }
     protected void onStart(){
         super.onStart();
+        if(view==null){finish();return;}
         try{
             String id=getIntent().getStringExtra("job");
             Uri uri;
@@ -187,8 +190,13 @@ public final class Player extends Activity {
     protected void onSaveInstanceState(Bundle b){b.putLong("position",engine==null?position:engine.getCurrentPosition());super.onSaveInstanceState(b);}
     protected void onStop(){
         if(recovery!=null){recovery.close();recovery=null;}
+        if(view==null){super.onStop();return;}
         menu=null;view.removeCallbacks(tick);checkpoint();
         if(engine!=null){position=engine.getCurrentPosition();view.setPlayer(null);engine.release();engine=null;}
+        if(!isFinishing()&&getIntent().hasExtra("profile")){
+            try{if(Profiles.current(this).has("pin")){Profiles.unlocked=false;finish();}}
+            catch(Exception e){Profiles.unlocked=false;finish();}
+        }
         super.onStop();
     }
 }
