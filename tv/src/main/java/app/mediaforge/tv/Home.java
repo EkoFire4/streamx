@@ -552,9 +552,10 @@ public final class Home extends Activity {
         try{
             File dir=storage();
             if(dir.getUsableSpace()<=33554432L)throw new Api.Failure("Not enough space. Check storage in Settings.");
+            boolean start=DownloadQueue.ids(this).isEmpty();
             int count=DownloadQueue.add(this,items,dir);
             if(count==0){status.setText("Already listed in Downloads. Resume or remove the existing entry.");return;}
-            if(Transfers.running.isEmpty())Transfers.launch(this);
+            if(start&&Transfers.running.isEmpty())Transfers.launch(this);
             history.clear();downloads();
         }catch(Exception e){problem(e);}
     }

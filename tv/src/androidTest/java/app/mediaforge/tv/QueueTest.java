@@ -10,6 +10,23 @@ import java.io.*;
 import java.util.*;
 
 public class QueueTest {
+    @Test public void retryPolicy()throws Exception{
+        Transfers.stop.set(false);
+        List<Integer> waits=new ArrayList<>();
+        Transfers.retry(()->{if(waits.size()<3)throw Api.Failure.http(503);},waits::add);
+        assertEquals(Arrays.asList(2000,4000,8000),waits);
+        try{
+            Transfers.retry(()->{throw Api.Failure.http(429);},ms->fail("Do not retry during rate limits"));
+            fail("Expected pause");
+        }catch(Api.Failure e){assertTrue(e.pauseQueue);}
+        assertFalse(Api.Failure.http(404).retry);
+        assertTrue(Api.Failure.http(401).pauseQueue);
+        waits.clear();
+        try{
+            Transfers.retry(()->{throw new IOException();},waits::add);
+            fail("Expected bounded failure");
+        }catch(IOException expected){assertEquals(3,waits.size());}
+    }
     @Test public void orderDedupResumeAndCancel()throws Exception{
         Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
         JSONArray rows=new JSONArray("[{season:2,episode:5},{season:1,episode:3},{season:1,episode:2},{season:1,episode:2}]");

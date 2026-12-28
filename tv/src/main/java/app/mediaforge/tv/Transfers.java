@@ -28,7 +28,7 @@ public final class Transfers extends Service {
         if(!id.matches("[a-f0-9-]{36}"))throw new IOException();
         for(File dir:locations(c))if(dir.getAbsolutePath().equals(job.getString("dir")))
             return new File(dir,id+(complete?".video":".part"));
-        throw new Api.Failure("Reconnect the storage device.");
+        throw new Api.Failure("Reconnect the storage device.",true,false);
     }
     static JSONObject load(Context c,String id)throws Exception{
         return new JSONObject(Vault.read(c,"job-"+id));
@@ -82,29 +82,37 @@ public final class Transfers extends Service {
         stopForeground(true);
         stopSelf();
     }
+    interface Attempt { void run()throws Exception; }
+    interface Delay { void waitFor(int ms)throws InterruptedException; }
+    static void retry(Attempt task,Delay delay)throws Exception{
+        for(int attempt=0;!stop.get();attempt++){
+            try{task.run();return;}
+            catch(IOException e){
+                if(attempt>=3||(e instanceof Api.Failure&&!((Api.Failure)e).retry))throw e;
+                message="Interrupted. Retry "+(attempt+1)+" of 3";
+                delay.waitFor(2000<<attempt);
+            }
+        }
+    }
     private void process(String id){
         PowerManager.WakeLock lock=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"MediaForge:save");
         JSONObject job=null;
         String error=null;
+        boolean blocked=false;
         try{
             lock.acquire(6*60*60*1000L);
             job=load(this,id);
             File done=file(this,job,true);
             if(!done.isFile()||done.length()!=job.optLong("size",-1)){
-                for(int attempt=0;!stop.get();attempt++){
-                    try{
-                        DownloadQueue.resolve(this,job);
-                        if(!stop.get())transfer(job);
-                        break;
-                    }catch(Api.Failure e){throw e;}
-                    catch(IOException e){
-                        if(attempt>=3)throw e;
-                        message="Interrupted. Retry "+(attempt+1)+" of 3";
-                        for(int n=0;n<(20<<attempt)&&!stop.get();n++)Thread.sleep(100);
-                    }
-                }
+                JSONObject current=job;
+                retry(()->{
+                    DownloadQueue.resolve(this,current);
+                    if(!stop.get())transfer(current);
+                },ms->{
+                    for(int n=0;n<ms&&!stop.get();n+=100)Thread.sleep(100);
+                });
             }
-        }catch(Api.Failure e){error=e.getMessage();}
+        }catch(Api.Failure e){error=e.getMessage();blocked=e.pauseQueue;}
         catch(Exception e){error="Download interrupted. Check storage and connection, then retry.";}
         finally{
             if(lock.isHeld())lock.release();
@@ -116,8 +124,7 @@ public final class Transfers extends Service {
                         job.put("error",error==null?JSONObject.NULL:error);
                         Vault.save(this,"job-"+id,job.toString());
                     }
-                    if(error!=null&&(error.startsWith("Provider busy")||error.startsWith("Not enough")||
-                        error.startsWith("Reconnect")||error.startsWith("Connect your")||error.contains("HTTP 401")||error.contains("HTTP 403"))){
+                    if(blocked){
                         stop.set(true);
                     }else DownloadQueue.drop(this,id);
                 }
@@ -132,7 +139,7 @@ public final class Transfers extends Service {
         File part=file(this,job,false),done=file(this,job,true);
         if(size<=0||done.exists()||part.length()>size)throw new Api.Failure("Invalid file size. Remove this download and try again.");
         long start=part.length();progress=start;
-        if(part.getParentFile().getUsableSpace()-33554432L<size-start)throw new Api.Failure("Not enough free space. Free some space and resume.");
+        if(part.getParentFile().getUsableSpace()-33554432L<size-start)throw new Api.Failure("Not enough free space. Free some space and resume.",true,false);
         if(start<size){
             String ticket=job.getString("url");
             if(!Rules.ticket(ticket))throw new IOException();
@@ -146,9 +153,7 @@ public final class Transfers extends Service {
                     if(start>0)throw new Api.Failure("Link expired. Remove the partial file and select the source again.");
                     throw new Api.Failure("Link expired. Select the source again.");
                 }
-                if(code==429)throw new Api.Failure("Provider busy. Resume later.");
-                if(code==408)throw new IOException();
-                if(code>=400&&code<500)throw new Api.Failure("Download unavailable (HTTP "+code+"). Check account and source.");
+                if(code>=400)throw Api.Failure.http(code);
                 Rules.validate(code,start,size,h.getHeaderField("Content-Range"),h.getHeaderField("Content-Length"));
                 String disposition=h.getHeaderField("Content-Disposition");
                 if(disposition==null||!disposition.startsWith("attachment;"))throw new IOException();

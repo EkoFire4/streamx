@@ -9,7 +9,15 @@ import org.json.*;
 final class Api {
     static final String META="https://v3-cinemeta.strem.io";
     static class Failure extends IOException {
-        Failure(String msg){super(msg);}
+        final boolean pauseQueue,retry;
+        Failure(String msg){this(msg,false,false);}
+        Failure(String msg,boolean pauseQueue,boolean retry){
+            super(msg);this.pauseQueue=pauseQueue;this.retry=retry;
+        }
+        static Failure http(int status){
+            return new Failure(status==429?"Provider busy. Resume later.":"Request failed (HTTP "+status+"). Check connection and account.",
+                status==429||status==401||status==403,status==408||status>=500);
+        }
     }
     static HttpURLConnection open(String url)throws Exception{
         HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();
@@ -24,7 +32,7 @@ final class Api {
         HttpURLConnection h=open(url);
         try{
             int status=h.getResponseCode();
-            if(status!=200)throw new Failure(status==429?"Provider busy. Try again shortly.":"Request failed (HTTP "+status+"). Check connection and account.");
+            if(status!=200)throw Failure.http(status);
             try(InputStream in=h.getInputStream()){
                 ByteArrayOutputStream out=new ByteArrayOutputStream();
                 byte[] b=new byte[16384];int n;
@@ -45,7 +53,7 @@ final class Api {
     static JSONArray sources(Context c,String id)throws Exception{
         if(!Rules.id(id))throw new Failure("Check the IMDb ID.");
         String key=Vault.read(c,"account");
-        if(key==null)throw new Failure("Connect your private account in Settings first.");
+        if(key==null)throw new Failure("Connect your private account in Settings first.",true,false);
         JSONArray all=get(Rules.BASE+"/u-"+Rules.account(key)+"/stream/"+(id.contains(":")?"series":"movie")+"/"+id+".json").getJSONArray("streams");
         JSONArray found=new JSONArray();
         for(int i=0;i<all.length();i++){
