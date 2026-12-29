@@ -44,3 +44,9 @@ Run `node --test test/remote-link.test.js` for local coverage. Set `MF_LINK_SMOK
 Requires MediaForge TV 1.6.0 or later. Create a private configuration on the MediaForge website. In TV Settings, choose Connect MediaForge (or Replace link), then Remote install. On the website choose Install in MediaForge. Scan the TV QR code inside the dialog if supported. Otherwise, scan with your phone camera and choose Copy pairing link on the page that opens. Paste that short-lived private link into the dialog on the same phone. Choose Send to TV and confirm with Verify and save on the TV. Keep the pairing link private and clear it from your clipboard. The site does not receive confirmation of installation.
 
 The web_only deployment option updates the mediaforge and mediaforge-link Workers. It leaves streamx-addon and its provider settings unchanged.
+
+## Install a HoneyForge catalogue (web integration 1.8.0)
+
+On https://honeyforge.vercel.app/ choose rows and open **Finalize → Install in MediaForge**. In MediaForge TV 1.6.0 or newer, open **Settings → Import HoneyForge or another catalogue → Remote install**. Scan inside the dialog or use the phone pairing page's **Copy pairing link** option. Choose **Send to TV**, then **Verify and save** on the TV. This replaces the active catalogue and leaves the provider configuration alone. Keep the pairing code and catalogue link private. The catalogue link can contain keys. The TV accepts links up to 32,000 characters.
+
+HoneyForge is deployed separately on Vercel. For future builds based on the original site, apply the integrate function from honeyforge/patch.mjs to the original public/index.html once, and publish honeyforge/tv-send.cjs as api/tv-send.js alongside the unchanged HoneyForge files. Retain these changes when redeploying HoneyForge from other sources.
