@@ -52,6 +52,7 @@ function page(nonce){return `<!doctype html><meta name="viewport" content="width
 <p id="status" role="status">Scan the remote QR code in MediaForge TV settings to begin.</p>
 <input type="password" autocomplete="off" aria-label="Manifest URL" placeholder="Paste manifest URL" id="link" hidden>
 <button id="send" hidden>Send to MediaForge TV</button>
+<button id="copy-pair" hidden>Copy pairing link</button>
 <script nonce="${nonce}">
 const fragment=location.hash.slice(1);
 history.replaceState(null,'','/');
@@ -61,6 +62,16 @@ if(/^[012][a-f0-9]{64}$/.test(fragment)){
   document.querySelector('#title').textContent=['Connect MediaForge','Install catalogue','Install stream add-on'][mode];
   msg.textContent='Paste your trusted manifest link. Never enter a provider API key. Confirm on the TV within three minutes.';
   field.hidden=send.hidden=false;
+  const copy=document.querySelector('#copy-pair');
+  if(mode==='0'&&copy){
+    copy.hidden=false;
+    copy.onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(location.origin+'/#'+fragment);
+        msg.textContent='Private pairing link copied. Paste it under Install in MediaForge on the MediaForge website. Keep it private.';
+      }catch{msg.textContent='Clipboard unavailable. Paste your manifest here instead.';}
+    };
+  }
   send.onclick=async()=>{
     const text=field.value.trim(),bytes=new TextEncoder().encode(text);
     if(bytes.length>32000||!(/^(https|stremio):\\/\\/.+\\/manifest[.]json$/.test(text)||(mode==='0'&&/^[a-f0-9]{64}$/.test(text)))){
@@ -75,7 +86,7 @@ if(/^[012][a-f0-9]{64}$/.test(fragment)){
       const data=btoa(String.fromCharCode(...iv,...new Uint8Array(enc)));
       const response=await fetch('/link',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'send',id,data})});
       if(response.status!==201)throw Error();
-      field.value='';field.hidden=send.hidden=true;msg.textContent='Sent. Choose Verify and save on your TV to finish.';
+      if(copy)copy.hidden=true;field.value='';field.hidden=send.hidden=true;msg.textContent='Sent. Choose Verify and save on your TV to finish.';
     }catch{msg.textContent='Could not send. Scan a fresh QR code on the TV.';send.disabled=false;}
   };
 }

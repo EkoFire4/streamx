@@ -38,3 +38,9 @@ In Settings select **Connect MediaForge**, **Import HoneyForge or another catalo
 Each QR is private and lasts at most three minutes. The browser reads the random 256-bit key from the URL fragment and clears the fragment. It encrypts the link using AES-GCM with a random IV and authenticates the setup mode. The dedicated mediaforge-link Worker receives a SHA-256 session identifier and ciphertext. Its Durable Object allows one delivery and schedules deletion. Closing the TV dialog stops polling. The browser page itself must be trusted because it handles plaintext. Keep QR images and installation links private. No persistent device association is created.
 
 Run `node --test test/remote-link.test.js` for local coverage. Set `MF_LINK_SMOKE=1` to exercise the deployed relay with a synthetic manifest. Use the Deploy beta workflow's link_only option to deploy only this relay.
+
+## Install in MediaForge from the website
+
+Requires MediaForge TV 1.6.0 or later. Create a private configuration on the MediaForge website. In TV Settings, choose Connect MediaForge (or Replace link), then Remote install. On the website choose Install in MediaForge. Scan the TV QR code inside the dialog if supported. Otherwise, scan with your phone camera and choose Copy pairing link on the page that opens. Paste that short-lived private link into the dialog on the same phone. Choose Send to TV and confirm with Verify and save on the TV. Keep the pairing link private and clear it from your clipboard. The site does not receive confirmation of installation.
+
+The web_only deployment option updates the mediaforge and mediaforge-link Workers. It leaves streamx-addon and its provider settings unchanged.

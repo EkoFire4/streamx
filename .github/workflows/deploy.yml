@@ -2,6 +2,10 @@ name: Deploy beta
 on:
   workflow_dispatch:
     inputs:
+      web_only:
+        description: Deploy the MediaForge web front end and TV relay only
+        type: boolean
+        default: false
       link_only:
         description: Deploy only the MediaForge TV encrypted pairing relay
         type: boolean
@@ -60,22 +64,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: npm test
+      - if: inputs.web_only
+        run: node --test test/mediaforge-web.test.js test/remote-link.test.js test/nuvio-install.test.js
+      - if: ${{ !inputs.web_only }}
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - if: ${{ !inputs.web_only }}
+        run: npm test
       - name: Deploy pairing relay
-        if: inputs.link_only
+        if: inputs.link_only || inputs.web_only
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --config relay/wrangler.toml
+      - name: Deploy MediaForge web
+        if: inputs.web_only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --config mediaforge-web.toml
       - name: Deploy isolated fixture
-        if: inputs.fixture_only && !inputs.link_only
+        if: inputs.fixture_only && !inputs.link_only && !inputs.web_only
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --config fixtures/wrangler.toml
       - name: Deploy Worker
-        if: ${{ !inputs.fixture_only && !inputs.link_only }}
+        if: ${{ !inputs.fixture_only && !inputs.link_only && !inputs.web_only }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
