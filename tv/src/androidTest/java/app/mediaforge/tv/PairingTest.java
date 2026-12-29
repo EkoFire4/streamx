@@ -14,6 +14,26 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PairingTest {
+    @Test public void remoteLinkAuthenticated()throws Exception{
+        RemotePair session=new RemotePair(1);
+        String fragment=new URL(session.url()).getRef();
+        assertEquals('1',fragment.charAt(0));
+        byte[] key=new byte[32];
+        for(int i=0;i<32;i++)key[i]=(byte)Integer.parseInt(fragment.substring(1+i*2,3+i*2),16);
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));
+        cipher.updateAAD(new byte[]{'1'});
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        data.write(cipher.getIV());
+        String link="https://example.org/manifest.json";
+        data.write(cipher.doFinal(link.getBytes(StandardCharsets.UTF_8)));
+        byte[] bytes=data.toByteArray();
+        assertEquals(link,session.decrypt(android.util.Base64.encodeToString(bytes,2)));
+        bytes[13]^=1;
+        try{session.decrypt(android.util.Base64.encodeToString(bytes,2));fail("Tamper accepted");}
+        catch(javax.crypto.BadPaddingException expected){}
+        session.close();
+    }
     @Test public void scanEncryptAndConsume()throws Exception{
         try(Pairing p=new Pairing(InstrumentationRegistry.getInstrumentation().getTargetContext(),InetAddress.getByName("127.0.0.1"))){
             Bitmap b=p.qr();

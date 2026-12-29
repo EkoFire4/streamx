@@ -504,14 +504,15 @@ public final class Home extends Activity {
             });
         });
     }
-    void pair(EditText field,TextView verify){
+    void pair(EditText field,TextView verify,int mode){
+        boolean remote=mode>=0;
         ImageView image=new ImageView(this);
         image.setMinimumHeight(dp(215));
         image.setAdjustViewBounds(true);
         image.setMaxHeight(dp(245));
         AlertDialog dialog=new AlertDialog.Builder(this)
             .setTitle("Scan with your phone   ·   3 minutes")
-            .setMessage("Use the same trusted home Wi-Fi. Paste your link on the phone. Keep this code private.")
+            .setMessage(remote?"Remote install. Scan privately and send the link. Confirm on this TV.": "Use the same trusted home Wi-Fi. Paste your link on the phone. Keep this code private.")
             .setView(image).setNegativeButton("Cancel",null).create();
         pairingDialog=dialog;
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -525,7 +526,7 @@ public final class Home extends Activity {
         ui.postDelayed(expire,Pairing.TTL);
         dialog.setOnDismissListener(d->ui.removeCallbacks(expire));
         pool.execute(()->{
-            try(Pairing session=new Pairing(this,Pairing.local())){
+            try(LinkSession session=remote?new RemotePair(mode):new Pairing(this,Pairing.local())){
                 Bitmap bitmap=session.qr();
                 ui.post(()->{
                     if(!dialog.isShowing()){session.close();return;}
@@ -546,7 +547,7 @@ public final class Home extends Activity {
                 ui.post(()->{
                     if(!dialog.isShowing())return;
                     dialog.dismiss();
-                    status.setText("Pairing unavailable. Check home Wi-Fi and try again or paste manually.");
+                    status.setText(remote?"Remote session unavailable. Try again or use local QR.":"Pairing unavailable. Check home Wi-Fi and try again or paste manually.");
                 });
             }
         });
@@ -580,7 +581,8 @@ public final class Home extends Activity {
                 return true;
             },ok->{field.setText("");onBackPressed();status.setText("Saved securely on this device.");});
         });
-        button(content,"Paste by QR   ·   Use your phone",()->pair(field,verify));
+        button(content,"Remote install   ·   Scan from any network",()->pair(field,verify,mode));
+        button(content,"Paste by QR   ·   Same Wi-Fi",()->pair(field,verify,-1));
         field.requestFocus();
     }
     void enqueue(List<JSONObject> items){
