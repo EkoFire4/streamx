@@ -88,8 +88,9 @@ public final class Home extends Activity {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(parent.getOrientation()==0?-2:-1,-2);
         p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(t,p);return t;
     }
+    Landing visibleLanding;
     void screen(String title,String subtitle){
-        showingLibrary=false;
+        visibleLanding=null;showingLibrary=false;
         cancelPairing();
         if(trailer!=null){trailer.stop();trailer=null;}
         revision++;posters.reset();stage.setVisibility(View.GONE);stage.removeAllViews();
@@ -301,7 +302,10 @@ public final class Home extends Activity {
         if(request!=PLAY_REQUEST)return;
         playing=false;
         if(!Profiles.unlocked){profiles.choose();return;}
-        if(result!=RESULT_OK||data==null)return;
+        if(result!=RESULT_OK||data==null){
+            if(visibleLanding!=null)visibleLanding.restore();
+            return;
+        }
         String job=data.getStringExtra("job"),id=data.getStringExtra("media");
         if(job!=null)launchPlayer(new Intent(this,Player.class).putExtra("job",job));
         else if(id!=null&&Rules.id(id)&&id.contains(":")){
