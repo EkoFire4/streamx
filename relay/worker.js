@@ -1,13 +1,22 @@
 import {devices} from './devices.js';
 const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
 const reply=(status,body='')=>new Response(body,{status,headers});
+const outcomes=['saved','dismissed','failed','missed'];
+const deviceOps=['enable','push','take','linked','revoke','status','cancel',...outcomes];
+function withoutPayload(s,status){
+  return {device:true,expires:s.expires,tag:s.tag,status};
+}
+async function receipt(data){
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data));
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
 export class Link {
   constructor(ctx){this.ctx=ctx}
   async alarm(){
     const db=this.ctx.storage;
     const s=await db.get('session');
     if(s?.device&&s.expires>Date.now()){
-      if(s.data&&s.until<=Date.now())await db.put('session',{device:true,expires:s.expires});
+      if(s.data&&s.until<=Date.now())await db.put('session',withoutPayload(s,'expired'));
       await db.setAlarm(s.until>Date.now()?Math.min(s.until,s.expires):s.expires);
     }else await db.deleteAll();
   }
@@ -27,15 +36,27 @@ export class Link {
         if(op==='revoke'){await db.deleteAll();return reply(201);}
         if(now>=state.expires)return reply(410);
         if(op==='linked')return reply(200);
+        if(op==='status'){
+          if(!state.tag)return reply(202);
+          return reply(200,state.tag+':'+(state.data&&state.until<=now?'expired':state.status));
+        }
+        if(op==='cancel'||outcomes.includes(op)){
+          if(!state.tag||state.tag!==data)return reply(409);
+          if(state.status===op)return reply(201);
+          if(op==='cancel'?(!state.data||state.until<=now):state.status!=='received')return reply(409);
+          await db.put('session',withoutPayload(state,op));
+          await db.setAlarm(state.expires);
+          return reply(201);
+        }
         if(op==='push'){
           if(state.data&&state.until>now)return reply(409);
-          await db.put('session',{...state,data,until:now+86400000});
+          await db.put('session',{...state,data,until:now+86400000,tag:await receipt(data),status:'queued'});
           await db.setAlarm(Math.min(state.expires,now+86400000));
           return reply(201);
         }
         if(op!=='take')return reply(409);
         if(!state.data)return reply(202);
-        await db.put('session',{device:true,expires:state.expires});
+        await db.put('session',withoutPayload(state,state.until>now?'received':'expired'));
         await db.setAlarm(state.expires);
         return state.until>now?reply(200,state.data):reply(202);
       }
@@ -80,12 +101,14 @@ export default {
     if(req.headers.get('Content-Type')!=='application/json'||!(Number(req.headers.get('Content-Length'))<=50000)||!req.headers.has('Content-Length'))return reply(400);
     if(!(await env.LIMIT.limit({key:req.headers.get('CF-Connecting-IP')||'unknown'})).success)return reply(429);
     const body=await req.json().catch(()=>null);
-    if(!body||typeof body.id!=='string'||!/^([a-f0-9]{64})$/.test(body.id)||!['open','send','poll','offer','join','enable','push','take','linked','revoke'].includes(body.op))return reply(400);
+    if(!body||typeof body.id!=='string'||!/^([a-f0-9]{64})$/.test(body.id)||!['open','send','poll','offer','join',...deviceOps].includes(body.op))return reply(400);
+    const report=outcomes.includes(body.op)||body.op==='cancel';
+    if(report&&(typeof body.data!=='string'||!(/^[a-f0-9]{64}$/).test(body.data)))return reply(400);
     const payload=['send','push','offer','join'].includes(body.op);
     if(['offer','join'].includes(body.op)&&body.data?.length!==124)return reply(400);
     if(payload&&(typeof body.data!=='string'||!/^([A-Za-z0-9+/]{39,44000}={0,2})$/.test(body.data)))return reply(400);
-    return env.LINKS.get(env.LINKS.idFromName((['enable','push','take','linked','revoke'].includes(body.op)?'device:':'')+body.id)).fetch('https://internal/',{
-      method:'POST',body:JSON.stringify({op:body.op,data:payload?body.data:undefined})});
+    return env.LINKS.get(env.LINKS.idFromName((deviceOps.includes(body.op)?'device:':'')+body.id)).fetch('https://internal/',{
+      method:'POST',body:JSON.stringify({op:body.op,data:(payload||report)?body.data:undefined})});
   }
 };
 function page(nonce){return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">

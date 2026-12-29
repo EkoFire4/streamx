@@ -12,7 +12,11 @@ small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb
 <label>Saved TV<select id="tv"></select></label>
 <label>Install<select id="kind"><option value="0">MediaForge configuration</option><option value="1">Catalogue</option><option value="2">Stream add-on</option></select></label>
 <label>Manifest link<input id="manifest" type="password" autocomplete="off" placeholder="Paste an installation link"></label>
-<button id="send">Send to TV</button><button id="forget">Forget selected TV</button>
+<button id="send">Send to TV</button>
+<div id="delivery" hidden style="border:1px solid #42536b;padding:14px;border-radius:12px;margin-bottom:12px">
+<small>LAST INSTALL</small><div role="status" id="outcome"></div>
+<button id="cancel" hidden>Cancel queued install</button></div>
+<button id="forget">Forget selected TV</button>
 </section>
 <p id="status" role="status"></p>
 <section><details id="setup" open><summary>Link a TV</summary>
@@ -53,6 +57,7 @@ async function refresh(id){
   if(id)el('tv').value=id;
   el('sendBox').hidden=!screens.length;
   el('setup').open=!screens.length;
+  watch();
 }
 async function call(op,id,data){
   return fetch('/link',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,id,data})});
@@ -89,6 +94,62 @@ el('link').onclick=async()=>{
   finally{el('link').disabled=false;}
 };
 const selected=()=>screens.find(s=>s.id===el('tv').value);
+let timer,serial=0,queuedTag='';
+const states={
+  queued:'Waiting for the TV. Open MediaForge within 24 hours.',
+  received:'Collected by the TV. Waiting for confirmation. TV versions before 2.0 cannot confirm the save.',
+  saved:'Verified and saved on the TV.',
+  failed:'Verification or saving failed. Check your manifest and try again.',
+  dismissed:'Dismissed on the TV. Nothing was installed.',
+  missed:'The TV was unavailable. Send again while the app is open.',
+  cancel:'Cancelled before delivery.',
+  expired:'Expired before delivery. Send again.'
+};
+function watch(){
+  const device=selected(),run=++serial;
+  clearTimeout(timer);
+  queuedTag='';
+  el('delivery').hidden=el('cancel').hidden=true;
+  if(!device)return;
+  async function update(){
+    if(run!==serial||document.hidden)return;
+    try{
+      const r=await call('status',device.id);
+      const [tag,state]=(await r.text()).split(':');
+      if(run!==serial)return;
+      if(r.status===202)return;
+      if(r.status===410){
+        el('delivery').hidden=false;
+        el('outcome').textContent='TV link expired or revoked. Link again.';
+        el('cancel').hidden=true;return;
+      }
+      if(r.status!==200||!/^[a-f0-9]{64}$/.test(tag)||!Object.hasOwn(states,state))throw Error();
+      el('delivery').hidden=false;
+      el('outcome').textContent=states[state];
+      queuedTag=state==='queued'?tag:'';
+      el('cancel').hidden=!queuedTag;
+      if(state!=='queued'&&state!=='received')return;
+    }catch{
+      if(run!==serial)return;
+      el('delivery').hidden=false;el('cancel').hidden=true;
+      el('outcome').textContent='Checking delivery again shortly…';
+    }
+    timer=setTimeout(update,5000);
+  }
+  update();
+}
+el('tv').onchange=()=>{msg('');watch();};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)watch();});
+el('cancel').onclick=async()=>{
+  const device=selected(),tag=queuedTag;
+  if(!device||!tag)return;
+  el('cancel').disabled=true;
+  try{
+    const r=await call('cancel',device.id,tag);
+    msg(r.status===201?'':'Could not cancel. Check the latest TV status.');
+  }catch{msg('Unable to confirm cancellation.');}
+  finally{el('cancel').disabled=false;watch();}
+};
 el('forget').onclick=async()=>{
   const s=selected();if(!s||!confirm('Forget this TV in this browser?'))return;
   await storage('delete',s.id);await refresh();msg('TV forgotten. Choose Unlink on the TV to revoke access.');
@@ -106,11 +167,11 @@ el('send').onclick=async()=>{
     const iv=crypto.getRandomValues(new Uint8Array(12));
     const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encode('D')},s.key,encode(kind+url));
     const r=await call('push',s.id,b64([...iv,...new Uint8Array(cipher)]));
-    if(r.status===409)return msg('An install is waiting. Open MediaForge on the TV to review it first.');
+    if(r.status===409){watch();return msg('An install is waiting. Review it or cancel before sending another.');}
     if(r.status===410)return msg('This link expired or was revoked. Forget the TV and link again.');
     if(r.status!==201)throw Error();
     el('manifest').value='';
-    msg('Queued for '+s.name+'. Open MediaForge within 24 hours, then choose Review and Verify and save.');
+    msg('Sent to '+s.name+'. Check Last install for progress.');watch();
   }catch{msg('Unable to send. Please try again.');}
   finally{el('send').disabled=false;}
 };
