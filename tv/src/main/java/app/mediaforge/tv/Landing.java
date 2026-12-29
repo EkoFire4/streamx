@@ -21,12 +21,14 @@ final class Landing {
     private ImageView art;
     private TextView title,meta,plot,play,info,save;
     private Trailer preview;
-    private final Map<ImageView,String> resumeImages=new HashMap<>();
+    private final Map<ImageView,Entry> personalImages=new HashMap<>();
     private int generation;
     private View current;
     private String source;
     private List<JSONObject> catalogues;
     private int nextIndex;
+    private int listRow=-1;
+    private static final String SAVED="saved";
     private final List<Shelf> loaded=new ArrayList<>();
     private static final class Shelf {
         final String heading,type;
@@ -44,7 +46,7 @@ final class Landing {
         next.begin();
         for(Shelf shelf:loaded)next.row(shelf.heading,shelf.type,shelf.items,false);
         if(active!=null){
-            int index=active.resume?0:loaded.indexOf(active.shelf)+next.rows.size()-loaded.size();
+            int index=active.resume?0:active.savedTitle?next.listRow:loaded.indexOf(active.shelf)+next.rows.size()-loaded.size();
             if(index>=0&&index<next.rows.size()){
                 for(View tile:next.rows.get(index)){
                     if(active.id.equals(tile.getTag())){tile.requestFocus();break;}
@@ -56,14 +58,14 @@ final class Landing {
     private final class Entry {
         final String id,type,name;
         final JSONObject data;
-        final boolean resume;
+        final boolean resume,savedTitle;
         Shelf shelf;
         Entry(JSONObject m,String kind,boolean watching){
-            data=m;resume=watching;
-            id=watching?m.optString("key"):m.optString("imdb_id",m.optString("id"));
-            type=kind;name=m.optString(watching?"title":"name",id);
+            data=m;resume=watching;savedTitle=SAVED.equals(kind);
+            id=(watching||savedTitle)?m.optString("key"):m.optString("imdb_id",m.optString("id"));
+            type=savedTitle?m.optString("type","movie"):kind;name=m.optString((watching||savedTitle)?"title":"name",id);
         }
-        JSONObject details(){JSONObject item=resume?known.get(id.split(":")[0]):null;return item==null?data:item;}
+        JSONObject details(){JSONObject item=(resume||savedTitle)?known.get(id.split(":")[0]):null;return item==null?data:item;}
     }
     private Entry active;
     Landing(Home home){h=home;}
@@ -72,10 +74,13 @@ final class Landing {
         v.setEllipsize(TextUtils.TruncateAt.END);v.setIncludeFontPadding(false);
         v.setPadding(0,0,0,h.dp(5));return v;
     }
-    private void begin(){
+    void begin(){
         h.screen("Home","Loading your collections…");generation=h.revision;
         draw();
-        try{row("Continue Watching","",Library.rows(h,Library.WATCH),true);}
+        try{
+            row("Continue Watching","",Library.rows(h,Library.WATCH),true);
+            row("My List",SAVED,Library.rows(h,Library.LIST),false);
+        }
         catch(Exception e){h.problem(e);}
     }
     void start(){
@@ -204,7 +209,8 @@ final class Landing {
         try{
             boolean add=Library.find(h,Library.LIST,active.id)==null;
             Library.update(h,Library.LIST,active.id,add?new JSONObject().put("type",active.type).put("title",active.name):null);
-            saved(add);
+            Toast.makeText(h,add?"Added to My List":"Removed from My List",Toast.LENGTH_SHORT).show();
+            restore();
         }catch(Exception e){Toast.makeText(h,"Unable to update My List",Toast.LENGTH_SHORT).show();}
     }
     private void saved(boolean added){
@@ -239,7 +245,7 @@ final class Landing {
             JSONObject m=entries.optJSONObject(i);if(m==null)continue;
             Entry a=new Entry(m,type,resume);a.shelf=shelf;
             if(!resume&&!a.id.matches("tt[0-9]{7,12}"))continue;
-            if(!resume)known.put(a.id,m);
+            if(!resume&&!a.savedTitle)known.put(a.id,m);
             int x=cards.size();
             FrameLayout card=new FrameLayout(h);card.setFocusableInTouchMode(true);card.setClickable(true);
             card.setTag(a.id);card.setContentDescription(a.name);card.setClipToOutline(true);card.setBackground(h.bg(PANEL));
@@ -249,16 +255,26 @@ final class Landing {
             TextView name=label(a.name,12,WHITE,2);name.setPadding(h.dp(8),h.dp(8),h.dp(8),h.dp(10));
             name.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xff090d15,0x00000000}));
             card.addView(name,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+            if(resume||a.savedTitle)personalImages.put(image,a);
             if(resume){
-                resumeImages.put(image,a.id.split(":")[0]);
                 ProgressBar bar=new ProgressBar(h,null,android.R.attr.progressBarStyleHorizontal);
                 bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
                 long duration=m.optLong("duration");if(duration>0)bar.setProgress((int)(100.0*m.optLong("position")/duration));
                 card.addView(bar,new FrameLayout.LayoutParams(-1,h.dp(10),Gravity.BOTTOM));
+            }else if(a.savedTitle){
+                image.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{a.type.equals("series")?0xff34525d:0xff564332,PANEL}));
+                TextView badge=label(a.type.equals("series")?"SERIES":"MOVIE",10,GOLD,1);
+                badge.setPadding(h.dp(8),h.dp(9),0,0);
+                card.addView(badge,new FrameLayout.LayoutParams(-1,-2));
             }else{
                 card.removeView(image);card.addView(image);
                 h.posters.fetch(image,m.optString("poster"));
             }
+            if(!resume)card.setOnLongClickListener(v->{
+                if(current!=v)return false;
+                toggle();return true;
+            });
             card.setOnClickListener(v->{if(resume)launch();else details();});
             card.setOnFocusChangeListener((v,f)->{
                 GradientDrawable ring=h.bg(Color.TRANSPARENT);if(f)ring.setStroke(h.dp(3),GOLD);
@@ -279,7 +295,8 @@ final class Landing {
             if(active==null)show(a,card);
         }
         if(cards.isEmpty())return;
-        if(!resume)loaded.add(shelf);
+        if(SAVED.equals(type))listRow=y;
+        else if(!resume)loaded.add(shelf);
         rows.add(cards);shelves.addView(section);
         if(y==0){
             h.visibleLanding=this;h.trailer=preview;h.scroll.setVisibility(View.GONE);h.stage.setVisibility(View.VISIBLE);
@@ -288,11 +305,12 @@ final class Landing {
         if(!resume)refreshArt();
     }
     private void refreshArt(){
-        for(ImageView image:resumeImages.keySet()){
-            String key=resumeImages.get(image);
-            JSONObject data=known.get(key);
-            if(data!=null)h.posters.fetch(image,data.optString("background",data.optString("poster")));
+        for(ImageView image:personalImages.keySet()){
+            Entry entry=personalImages.get(image);
+            JSONObject data=known.get(entry.id.split(":")[0]);
+            if(data!=null)h.posters.fetch(image,data.optString(
+                entry.resume?"background":"poster",data.optString("poster")));
         }
-        if(active.resume&&active.details()!=active.data)show(active,current);
+        if((active.resume||active.savedTitle)&&active.details()!=active.data)show(active,current);
     }
 }
