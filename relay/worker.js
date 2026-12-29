@@ -1,0 +1,82 @@
+const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
+const reply=(status,body='')=>new Response(body,{status,headers});
+export class Link {
+  constructor(ctx){this.ctx=ctx}
+  async alarm(){await this.ctx.storage.deleteAll()}
+  async fetch(request){
+    const {op,data}=await request.json();
+    const db=this.ctx.storage;
+    return this.ctx.blockConcurrencyWhile(async()=>{
+      const state=await db.get('session');
+      if(op==='open'&&!state){
+        const expires=Date.now()+180000;
+        await db.setAlarm(expires);
+        await db.put('session',{expires});
+        return reply(201);
+      }
+      if(!state||Date.now()>=state.expires||state.used)return reply(410);
+      if(op==='send'&&!state.data){
+        await db.put('session',{expires:state.expires,data});
+        return reply(201);
+      }
+      if(op!=='poll')return reply(409);
+      if(!state.data)return reply(202);
+      await db.put('session',{expires:state.expires,used:true});
+      return reply(200,state.data);
+    });
+  }
+}
+export default {
+  async fetch(req,env){
+    const url=new URL(req.url);
+    if(req.method==='GET'&&url.pathname==='/'){
+      const nonce=crypto.randomUUID().replaceAll('-','');
+      return new Response(page(nonce),{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
+        'Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+    }
+    if(req.method!=='POST'||url.pathname!=='/link')return reply(404);
+    if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin)return reply(403);
+    if(req.headers.get('Content-Type')!=='application/json'||!(Number(req.headers.get('Content-Length'))<=50000)||!req.headers.has('Content-Length'))return reply(400);
+    if(!(await env.LIMIT.limit({key:req.headers.get('CF-Connecting-IP')||'unknown'})).success)return reply(429);
+    const body=await req.json().catch(()=>null);
+    if(!body||typeof body.id!=='string'||!/^([a-f0-9]{64})$/.test(body.id)||!['open','send','poll'].includes(body.op))return reply(400);
+    if(body.op==='send'&&(typeof body.data!=='string'||!/^([A-Za-z0-9+/]{39,44000}={0,2})$/.test(body.data)))return reply(400);
+    return env.LINKS.get(env.LINKS.idFromName(body.id)).fetch('https://internal/',{
+      method:'POST',body:JSON.stringify({op:body.op,data:body.op==='send'?body.data:undefined})});
+  }
+};
+function page(nonce){return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link your TV · MediaForge</title>
+<style>body{background:#0a101a;color:#eef3fa;font:17px/1.55 system-ui;margin:12vh auto;padding:20px;max-width:440px}b{color:#f2c36d;letter-spacing:2px}input,button{font:inherit;width:100%;padding:14px;border-radius:10px;box-sizing:border-box;margin-top:12px}input{background:#162233;color:white;border:1px solid #607088}button{background:#f2c36d;color:#121821;font-weight:bold;border:none}button:disabled{opacity:.5}</style>
+<b>MEDIAFORGE</b><h1 id="title">Link your TV</h1>
+<p id="status" role="status">Scan the remote QR code in MediaForge TV settings to begin.</p>
+<input type="password" autocomplete="off" aria-label="Manifest URL" placeholder="Paste manifest URL" id="link" hidden>
+<button id="send" hidden>Send to MediaForge TV</button>
+<script nonce="${nonce}">
+const fragment=location.hash.slice(1);
+history.replaceState(null,'','/');
+const field=document.querySelector('#link'),send=document.querySelector('#send'),msg=document.querySelector('#status');
+if(/^[012][a-f0-9]{64}$/.test(fragment)){
+  const mode=fragment[0],raw=Uint8Array.from(fragment.slice(1).match(/../g),x=>parseInt(x,16));
+  document.querySelector('#title').textContent=['Connect MediaForge','Install catalogue','Install stream add-on'][mode];
+  msg.textContent='Paste your trusted manifest link. Never enter a provider API key. Confirm on the TV within three minutes.';
+  field.hidden=send.hidden=false;
+  send.onclick=async()=>{
+    const text=field.value.trim(),bytes=new TextEncoder().encode(text);
+    if(bytes.length>32000||!(/^(https|stremio):\\/\\/.+\\/manifest[.]json$/.test(text)||(mode==='0'&&/^[a-f0-9]{64}$/.test(text)))){
+      msg.textContent='Check the manifest link and try again.';return;
+    }
+    send.disabled=true;
+    try{
+      const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
+      const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt']);
+      const iv=crypto.getRandomValues(new Uint8Array(12));
+      const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(mode)},key,bytes);
+      const data=btoa(String.fromCharCode(...iv,...new Uint8Array(enc)));
+      const response=await fetch('/link',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'send',id,data})});
+      if(response.status!==201)throw Error();
+      field.value='';field.hidden=send.hidden=true;msg.textContent='Sent. Choose Verify and save on your TV to finish.';
+    }catch{msg.textContent='Could not send. Scan a fresh QR code on the TV.';send.disabled=false;}
+  };
+}
+</script>`}

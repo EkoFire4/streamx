@@ -30,3 +30,11 @@ With Java 17, Gradle 8.9 and Android SDK 35, run:
     gradle -p tv connectedDebugAndroidTest
 
 The CI artifact is unsigned. Sign a release locally using Android SDK apksigner. Never commit the signing key. Updates must use the same application ID and key.
+
+## Remote install in 1.6.0
+
+In Settings select **Connect MediaForge**, **Import HoneyForge or another catalogue**, or **Add Stremio stream add-on**. Choose **Remote install** and scan the QR with a trusted phone. The devices can use different internet connections. Paste the corresponding manifest link into the phone page and choose **Send to MediaForge TV**. Return to the TV and choose **Verify and save** only if you sent the link. If a session expires or fails, start a new one. Same-Wi-Fi QR and manual entry remain available.
+
+Each QR is private and lasts at most three minutes. The browser reads the random 256-bit key from the URL fragment and clears the fragment. It encrypts the link using AES-GCM with a random IV and authenticates the setup mode. The dedicated mediaforge-link Worker receives a SHA-256 session identifier and ciphertext. Its Durable Object allows one delivery and schedules deletion. Closing the TV dialog stops polling. The browser page itself must be trusted because it handles plaintext. Keep QR images and installation links private. No persistent device association is created.
+
+Run `node --test test/remote-link.test.js` for local coverage. Set `MF_LINK_SMOKE=1` to exercise the deployed relay with a synthetic manifest. Use the Deploy beta workflow's link_only option to deploy only this relay.
