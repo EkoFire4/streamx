@@ -14,6 +14,22 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PairingTest {
+    @Test public void receiptIdentifiesOnlyTheEncryptedMessage()throws Exception{
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",LinkedTV.receipt("abc"));
+        assertNotEquals(LinkedTV.receipt("abc"),LinkedTV.receipt("abcd"));
+    }
+    @Test public void invalidRemoteManifestPreservesCatalogue()throws Exception{
+        try(androidx.test.core.app.ActivityScenario<Home> screen=androidx.test.core.app.ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                try{
+                    String before=Vault.read(h,"catalog");
+                    try{h.verifyInstall(1,"http://example.org/manifest.json");fail("Insecure manifest accepted");}
+                    catch(Api.Failure expected){}
+                    assertEquals(before,Vault.read(h,"catalog"));
+                }catch(Exception e){throw new AssertionError(e);}
+            });
+        }
+    }
     @Test public void linkedBrowserAgreement()throws Exception{
         var tv=LinkedTV.generate();
         var browser=LinkedTV.generate();

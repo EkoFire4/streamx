@@ -34,7 +34,7 @@ public final class Home extends Activity {
     AlertDialog pairingDialog;
     final LinkedTV linkedTV=new LinkedTV(this);
     private void cancelPairing(){
-        if(pairingDialog!=null)pairingDialog.dismiss();
+        if(pairingDialog!=null&&pairingDialog.isShowing())pairingDialog.cancel();
         pairingDialog=null;
     }
     @Override protected void onPause(){
@@ -555,8 +555,27 @@ public final class Home extends Activity {
             }
         });
     }
-    void setup(int mode){setup(mode,null);}
-    void setup(int mode,String incoming){
+    void verifyInstall(int mode,String raw)throws Exception{
+        if(mode==0){
+            String account;
+            try{account=Rules.account(raw);}catch(Exception e){throw new Api.Failure("Use the private link from mediaforge.ekoile123.workers.dev");}
+            Api.get(Rules.BASE+"/u-"+account+"/manifest.json").getString("id");
+            Vault.save(this,"account",account);
+        }else{
+            String base=Addons.base(raw);
+            JSONObject m=Api.get(base+"manifest.json");
+            if(mode==1){
+                if(m.optJSONArray("catalogs")==null||m.getJSONArray("catalogs").length()==0)throw new Api.Failure("No catalogue rows in this manifest.");
+                Vault.save(this,"catalog",base);
+            }else{
+                if(!Addons.streams(m))throw new Api.Failure("No stream resource. Try importing as a catalogue.");
+                List<String> list=Addons.installed(this);
+                if(!list.contains(base))list.add(base);
+                Vault.save(this,"addons",new JSONArray(list).toString());
+            }
+        }
+    }
+    void setup(int mode){
         screen(new String[]{"Connect MediaForge","Catalogue","Stream add-on"}[mode],
             mode==0?"Paste your private MediaForge manifest URL or its 64-character installation token. Do not enter a debrid API key.":
             "Only install trusted HTTPS add-ons. They receive requests directly from this device.");
@@ -564,31 +583,13 @@ public final class Home extends Activity {
         TextView verify=button(content,"Verify and save",()->{
             String raw=field.getText().toString().trim();status.setText("Checking manifest…");
             work(()->{
-                if(mode==0){
-                    String account;
-                    try{account=Rules.account(raw);}catch(Exception e){throw new Api.Failure("Use the private link from mediaforge.ekoile123.workers.dev");}
-                    Api.get(Rules.BASE+"/u-"+account+"/manifest.json").getString("id");
-                    Vault.save(this,"account",account);
-                }else{
-                    String base=Addons.base(raw);
-                    JSONObject m=Api.get(base+"manifest.json");
-                    if(mode==1){
-                        if(m.optJSONArray("catalogs")==null||m.getJSONArray("catalogs").length()==0)throw new Api.Failure("No catalogue rows in this manifest.");
-                        Vault.save(this,"catalog",base);
-                    }else{
-                        if(!Addons.streams(m))throw new Api.Failure("No stream resource. Try importing as a catalogue.");
-                        List<String> list=Addons.installed(this);
-                        if(!list.contains(base))list.add(base);
-                        Vault.save(this,"addons",new JSONArray(list).toString());
-                    }
-                }
+                verifyInstall(mode,raw);
                 return true;
             },ok->{field.setText("");onBackPressed();status.setText("Saved securely on this device.");});
         });
         button(content,"Remote install   ·   Scan from any network",()->pair(field,verify,mode));
         button(content,"Paste by QR   ·   Same Wi-Fi",()->pair(field,verify,-1));
-        if(incoming!=null){field.setText(incoming);verify.requestFocus();}
-        else field.requestFocus();
+        field.requestFocus();
     }
     void enqueue(List<JSONObject> items){
         try{
