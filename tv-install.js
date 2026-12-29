@@ -12,7 +12,8 @@ export const installPanel = `
 <button type="button" id="mf-close">Close</button>
 </dialog>`;
 
-export function installTV(){
+// Serve literal client code so the Worker bundler cannot inject server-only helpers.
+export const installTV=String.raw`(function installTV(){
   const el=id=>document.getElementById('mf-'+id);
   const dialog=el('dialog'),field=el('key'),result=el('result'),video=el('camera');
   const prefix='https://mediaforge-link.ekoile123.workers.dev/#0';
@@ -88,7 +89,7 @@ export function installTV(){
       }
     }finally{if(run===generation)session='';el('send').disabled=false;}
   };
-}
+})();`;
 
 export async function forwardTV(request,env){
   const reply=status=>new Response(null,{status,headers:{'Cache-Control':'no-store'}});

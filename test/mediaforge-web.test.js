@@ -83,7 +83,7 @@ test('TV install sends only ciphertext to the relay and requires a private confi
     init.headers['Content-Length']=String(init.body.length);
     return forwardTV(new Request(origin+path,init),env);
   };
-  vm.runInNewContext('('+installTV.toString()+')()',{document:{getElementById},window:{addEventListener(){}},location:{origin},crypto,TextEncoder,btoa,fetch});
+  vm.runInNewContext(installTV,{document:{getElementById},window:{addEventListener(){}},location:{origin},crypto,TextEncoder,btoa,fetch});
   nodes['mf-tv'].onclick();
   assert.equal(nodes['mf-send'].hidden,true);
   const url=origin+'/u-'+'a'.repeat(64)+'/manifest.json';

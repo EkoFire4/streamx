@@ -23,7 +23,7 @@ export default {
           panel + '<section class="panel"><h2>02',
         );
       if (path === "/") text = text.replace('<div class="install-grid">', installPanel + '<div class="install-grid">');
-      if (path === "/configure.js") text = configure(text) + "\n;(" + installTV.toString() + ")();";
+      if (path === "/configure.js") text = configure(text) + "\n;" + installTV;
       if (path === "/" || path === "/configure.js") headers.set("cache-control","no-store");
       return reply(text);
     }
