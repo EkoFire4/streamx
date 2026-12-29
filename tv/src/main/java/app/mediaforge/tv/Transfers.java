@@ -33,6 +33,28 @@ public final class Transfers extends Service {
     static JSONObject load(Context c,String id)throws Exception{
         return new JSONObject(Vault.read(c,"job-"+id));
     }
+    static boolean complete(File file,long size){
+        return size>0&&file.isFile()&&file.canRead()&&file.length()==size;
+    }
+    // Return display fields only. Jobs may contain private source URLs.
+    static JSONArray offlineShelf(Context context){
+        List<JSONObject> entries=new ArrayList<>();
+        for(String key:context.getSharedPreferences("secure",0).getAll().keySet()){
+            if(!key.startsWith("job-"))continue;
+            try{
+                String id=key.substring(4);
+                JSONObject job=load(context,id);
+                if(!id.equals(job.getString("job")))continue;
+                File video=file(context,job,true);
+                long size=job.optLong("size");
+                if(!complete(video,size))continue;
+                entries.add(new JSONObject().put("id","offline-"+id).put("name",job.getString("title"))
+                    .put("size",size).put("modified",video.lastModified()));
+            }catch(Exception ignored){/* Unavailable storage or unreadable record. */}
+        }
+        Collections.sort(entries,(a,b)->Long.compare(b.optLong("modified"),a.optLong("modified")));
+        return new JSONArray(entries);
+    }
     static void remove(Context c,String id)throws Exception{
         if(id.equals(running))throw new IOException();
         JSONObject job=load(c,id);

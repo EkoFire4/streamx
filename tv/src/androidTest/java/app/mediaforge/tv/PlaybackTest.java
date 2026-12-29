@@ -14,6 +14,51 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlaybackTest {
+    @Test public void homeOfflinePlayback()throws Exception{
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Context c=inst.getTargetContext();
+        String id=UUID.randomUUID().toString();
+        JSONObject job=new JSONObject().put("dir",c.getFilesDir().getAbsolutePath()).put("job",id)
+            .put("title","Home clip").put("media","tt1234567").put("url","private-test-value");
+        File file=Transfers.file(c,job,true);
+        try(InputStream in=inst.getContext().getAssets().open("tracks.mp4");FileOutputStream out=new FileOutputStream(file)){
+            byte[] bytes=new byte[8192];int n;
+            while((n=in.read(bytes))!=-1)out.write(bytes,0,n);
+        }
+        android.app.Instrumentation.ActivityMonitor monitor=inst.addMonitor(Player.class.getName(),null,false);
+        try{
+            Vault.save(c,"job-"+id,job.put("size",file.length()+1).toString());
+            assertFalse(Transfers.offlineShelf(c).toString().contains(id));
+            Vault.save(c,"job-"+id,job.put("size",file.length()).toString());
+            JSONArray items=Transfers.offlineShelf(c);
+            assertTrue(items.toString().contains(id));
+            assertFalse(items.toString().contains("private-test-value"));
+            try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+                screen.onActivity(a->{
+                    a.screen("Home","");a.sidebar.focusActive();
+                    Landing landing=new Landing(a);landing.draw();landing.offlineRow(items);
+                    android.view.View tile=a.stage.findViewWithTag("offline-"+id);
+                    assertTrue(tile.requestFocus());tile.performClick();
+                });
+                Player player=(Player)inst.waitForMonitorWithTimeout(monitor,8000);
+                assertNotNull(player);
+                try{
+                    assertEquals(id,player.getIntent().getStringExtra("job"));
+                    assertFalse(player.getIntent().hasExtra("url"));
+                    boolean[] playing={false};
+                    for(int i=0;i<100&&!playing[0];i++){
+                        Thread.sleep(100);
+                        inst.runOnMainSync(()->playing[0]=player.menu!=null&&player.menu.player!=null
+                            &&player.menu.player.getCurrentPosition()>200&&player.menu.player.getVideoSize().width>0);
+                    }
+                    assertTrue("Local video did not advance",playing[0]);
+                }finally{inst.runOnMainSync(player::finish);inst.waitForIdleSync();}
+            }
+        }finally{
+            inst.removeMonitor(monitor);Transfers.remove(c,id);
+        }
+    }
+
     @Test public void orderedEpisodes()throws Exception{
         JSONArray rows=new JSONArray("[{season:2,episode:1},{season:1,episode:2},{season:1,episode:1}]");
         assertEquals("tt1234567:1:2",NextEpisode.select("tt1234567:1:1","Series",rows).id);

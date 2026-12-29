@@ -631,7 +631,7 @@ public final class Home extends Activity {
                 JSONObject job=Transfers.load(this,id);
                 File done=Transfers.file(this,job,true),part=Transfers.file(this,job,false);
                 long size=job.optLong("size",0);
-                boolean saved=size>0&&done.isFile()&&done.length()==size;
+                boolean saved=Transfers.complete(done,size);
                 boolean active=Transfers.running.equals(id),queued=queue.contains(id);
                 content.addView(text(job.getString("title"),18,WHITE));
                 TextView info=text(saved?"Offline  ·  "+android.text.format.Formatter.formatFileSize(this,size):"",14,MUTED);
