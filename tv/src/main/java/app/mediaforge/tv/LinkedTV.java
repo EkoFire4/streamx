@@ -109,6 +109,61 @@ final class LinkedTV {
             h.ui.postDelayed(this,12000);
         }
     };
+    static String receipt(String data)throws Exception{
+        return channel(data.getBytes(StandardCharsets.US_ASCII));
+    }
+    void report(String channel,String tag,String outcome){
+        h.pool.execute(()->{
+            for(int attempt=0;attempt<2;attempt++){
+                try{RemotePair.exchange(channel,outcome,tag);return;}
+                catch(Exception unavailable){if(Thread.currentThread().isInterrupted())return;}
+            }
+        });
+    }
+    void notifyUser(String message){
+        if(active)android.widget.Toast.makeText(h,message,android.widget.Toast.LENGTH_LONG).show();
+    }
+    void review(String saved,String channel,String tag,String clear){
+        try{
+            if(!active||!Profiles.unlocked||!h.hasWindowFocus()||!saved.equals(Vault.read(h,SLOT))){
+                report(channel,tag,"missed");return;
+            }
+            int mode=clear.charAt(0)-'0';
+            String link=clear.substring(1);
+            String host;
+            if(mode==0){Rules.account(link);host=android.net.Uri.parse(Rules.BASE).getHost();}
+            else if(mode==1||mode==2)host=new java.net.URI(Addons.base(link)).getHost();
+            else throw new java.io.IOException();
+            String name=new String[]{"MediaForge configuration","catalogue","stream add-on"}[mode];
+            String action=mode==2?"Add a stream source":"Replace the active "+name;
+            h.pairingDialog=new AlertDialog.Builder(h).setTitle("Incoming "+name)
+                .setMessage(action+" from "+host+"? Only approve requests you sent.")
+                .setOnCancelListener(d->report(channel,tag,"dismissed"))
+                .setNegativeButton("Dismiss",(d,i)->report(channel,tag,"dismissed"))
+                .setPositiveButton("Verify and save",(d,i)->{
+                    busy=true;
+                    notifyUser("Verifying "+name+"…");
+                    h.pool.execute(()->{
+                        boolean ok=false;
+                        try{
+                            if(saved.equals(Vault.read(h,SLOT))){
+                                h.verifyInstall(mode,link);
+                                ok=true;
+                            }
+                        }catch(Exception ignored){}
+                        boolean installed=ok;
+                        try{RemotePair.exchange(channel,installed?"saved":"failed",tag);}
+                        catch(Exception unavailable){if(!h.pool.isShutdown())report(channel,tag,installed?"saved":"failed");}
+                        h.ui.post(()->{
+                            busy=false;
+                            notifyUser(installed?"Saved "+name+".":"Could not verify or save. Check the link and send again.");
+                            if(installed&&active&&Profiles.unlocked&&h.visibleLanding!=null)h.landing();
+                        });
+                    });
+                }).show();
+            h.pairingDialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+        }catch(Exception e){report(channel,tag,"failed");notifyUser("Invalid installation request.");}
+    }
     void checkInbox(boolean manual){
         if(busy||!linked())return;
         busy=true;
@@ -117,27 +172,17 @@ final class LinkedTV {
             try{
                 String saved=Vault.read(h,SLOT);
                 byte[] key=Base64.decode(saved,2);
-                String data=RemotePair.exchange(channel(key),"take",null);
-                String clear=data==null?null:RemotePair.decrypt(data,key,(byte)'D');
-                h.ui.post(()->{
-                    try{
-                        if(!active||!Profiles.unlocked||!saved.equals(Vault.read(h,SLOT)))return;
-                        if(clear==null){if(manual&&version==h.revision)h.status.setText("No pending installs.");return;}
-                        int mode=clear.charAt(0)-'0';
-                        String link=clear.substring(1);
-                        if(mode==0)Rules.account(link);
-                        else if(mode==1||mode==2)Addons.base(link);
-                        else return;
-                        if(!h.hasWindowFocus())return;
-                        String name=new String[]{"MediaForge configuration","catalogue","stream add-on"}[mode];
-                        h.pairingDialog=new AlertDialog.Builder(h).setTitle("Incoming "+name)
-                            .setMessage("Review this request from your linked browser? Save only if you sent it.")
-                            .setNegativeButton("Dismiss",null).setPositiveButton("Review",(d,i)->{
-                                h.history.clear();h.go(h::settings,()->h.setup(mode,link));
-                            }).show();
-                        h.pairingDialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
-                    }catch(Exception e){h.status.setText("Invalid installation request.");}
-                });
+                String channel=channel(key);
+                String data=RemotePair.exchange(channel,"take",null);
+                if(data==null){
+                    if(manual)h.ui.post(()->{if(version==h.revision)h.status.setText("No pending installs.");});
+                    return;
+                }
+                String tag=receipt(data);
+                try{
+                    String clear=RemotePair.decrypt(data,key,(byte)'D');
+                    h.ui.post(()->review(saved,channel,tag,clear));
+                }catch(Exception e){if(!h.pool.isShutdown())report(channel,tag,"failed");}
             }catch(Exception e){if(manual)h.ui.post(()->{if(version==h.revision)h.problem(e);});}
             finally{h.ui.post(()->busy=false);}
         });
