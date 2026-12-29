@@ -42,7 +42,7 @@ public final class Transfers extends Service {
         }
         DownloadQueue.drop(c,id);
         Vault.save(c,"job-"+id,null);
-        Library.update(c,Library.WATCH,"offline-"+id,null);
+        Library.removeOffline(c,id);
     }
     static void launch(Context c){
         Intent intent=new Intent(c,Transfers.class);

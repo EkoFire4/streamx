@@ -7,7 +7,7 @@ import org.json.*;
 final class Library {
     static final String LIST="my-list", WATCH="watch-history";
     static synchronized JSONArray rows(Context c,String shelf)throws Exception{
-        String raw=Vault.read(c,shelf);
+        String raw=Vault.read(c,Profiles.shelf(Profiles.active,shelf));
         return raw==null?new JSONArray():new JSONArray(raw);
     }
     static JSONObject find(Context c,String shelf,String key)throws Exception{
@@ -22,7 +22,21 @@ final class Library {
             JSONObject row=old.getJSONObject(i);
             if(!key.equals(row.getString("key"))&&(!WATCH.equals(shelf)||next.length()<60))next.put(row);
         }
-        Vault.save(c,shelf,next.length()==0?null:next.toString());
+        Vault.save(c,Profiles.shelf(Profiles.active,shelf),next.length()==0?null:next.toString());
+    }
+    static synchronized void removeOffline(Context c,String job)throws Exception{
+        JSONArray people=Profiles.all(c);
+        for(int i=0;i<people.length();i++){
+            String name=Profiles.shelf(people.getJSONObject(i).getString("id"),WATCH);
+            String raw=Vault.read(c,name);
+            if(raw==null)continue;
+            JSONArray rows=new JSONArray(raw);
+            for(int j=0;j<rows.length();j++)if(("offline-"+job).equals(rows.getJSONObject(j).getString("key"))){
+                rows.remove(j);
+                Vault.save(c,name,rows.length()==0?null:rows.toString());
+                break;
+            }
+        }
     }
     static void progress(Context c,String key,String title,long ms,long duration,boolean ended)throws Exception{
         if(key==null)return;
