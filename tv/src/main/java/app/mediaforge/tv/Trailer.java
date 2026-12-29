@@ -1,6 +1,7 @@
 package app.mediaforge.tv;
 
 import android.graphics.Color;
+import android.graphics.drawable.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.FrameLayout;
@@ -91,6 +92,17 @@ final class Trailer {
             old.destroy();
         }
     }
+    // Match the black Home backing at the player boundary. Leave the centre
+    // clear and taper vertically before the usual caption and logo positions.
+    static Drawable homeEdges(){
+        GradientDrawable left=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{Color.BLACK,0xad000000,0x43000000,0x0d000000,0,0,0,0,0,0,0,0,0});
+        int[] vertical=new int[13];
+        vertical[0]=vertical[12]=Color.BLACK;
+        vertical[1]=vertical[11]=0x44000000;
+        return new LayerDrawable(new Drawable[]{left,
+            new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,vertical)});
+    }
     void schedule(JSONObject meta,View target){
         stop();
         String id=video(meta);
@@ -122,10 +134,15 @@ final class Trailer {
                 });
                 FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(fit.width,fit.height,Gravity.RIGHT|Gravity.CENTER_VERTICAL);
                 params.rightMargin=fit.inset;
+                if(nativeLayer!=null){
+                    web.setForeground(homeEdges());
+                    web.setVerticalScrollBarEnabled(false);
+                    web.setHorizontalScrollBarEnabled(false);
+                }
                 layout.update(fit);
                 frame.addView(web,params);
                 web.setAlpha(0f);
-                web.animate().alpha(1f).setDuration(350).start();
+                if(nativeLayer==null)web.animate().alpha(1f).setDuration(350).start();
                 boolean sound=home.getSharedPreferences("prefs",0).getBoolean("trailerSound",false);
                 web.loadDataWithBaseURL(BASE,html(id,sound),"text/html","UTF-8",null);
                 monitor(web,30);
@@ -139,7 +156,12 @@ final class Trailer {
             web.evaluateJavascript("window.previewState",state->{
                 if(web!=player)return;
                 if("-1".equals(state)||remaining<=0)stop();
-                else monitor(web,"1".equals(state)?30:remaining-1);
+                else {
+                    boolean playing="1".equals(state);
+                    if(playing&&nativeLayer!=null&&web.getAlpha()==0f)
+                        web.animate().alpha(1f).setDuration(350).start();
+                    monitor(web,playing?30:remaining-1);
+                }
             });
         };
         home.ui.postDelayed(pending,500);
