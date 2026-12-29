@@ -10,15 +10,15 @@ import static app.mediaforge.tv.Home.*;
 final class Sidebar extends LinearLayout {
     private final Home home;
     private final ArrayList<TextView> entries=new ArrayList<>();
-    private final String[] labels={"Movies","Series","Search","Downloads","Settings","Library"};
+    private final String[] labels={"Movies","Series","Search","Downloads","Settings","Library","Home"};
     private int active;
-    private final TextView account;
+    private final TextView account,brand;
 
     Sidebar(Home h){
         super(h);home=h;setOrientation(VERTICAL);
         setPadding(h.dp(14),h.dp(19),h.dp(12),h.dp(18));
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff141822,0xff0d1018,0xff111520}));
-        TextView brand=h.text("MediaForge",16,WHITE);
+        brand=h.text("MediaForge",16,WHITE);
         brand.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brand.setLetterSpacing(-.04f);
         brand.setGravity(Gravity.CENTER_VERTICAL);brand.setSingleLine();
         Drawable mark=h.getDrawable(R.drawable.mark);mark.setBounds(0,0,h.dp(28),h.dp(21));
@@ -38,12 +38,14 @@ final class Sidebar extends LinearLayout {
             v.setGravity(Gravity.CENTER_VERTICAL);v.setPadding(h.dp(11),0,h.dp(4),0);
             Icon icon=new Icon(i);icon.setBounds(0,0,h.dp(18),h.dp(18));
             v.setCompoundDrawables(icon,null,null,null);v.setCompoundDrawablePadding(h.dp(10));
-            LayoutParams lp=new LayoutParams(-1,h.dp(42));lp.setMargins(0,h.dp(3),0,h.dp(3));addView(v,lp);
-            v.setOnFocusChangeListener((view,focus)->paint(index));
+            LayoutParams lp=new LayoutParams(-1,h.dp(42));lp.setMargins(0,h.dp(3),0,h.dp(3));if(i==6)addView(v,2,lp);else addView(v,lp);
+            v.setContentDescription(labels[i]);
+            v.setOnFocusChangeListener((view,focus)->{paint(index);post(this::resize);});
             v.setOnClickListener(view->{
                 select(index);
                 h.history.clear();
                 switch(index){
+                    case 6:h.landing();break;
                     case 0:h.root("movie");break;
                     case 1:h.root("series");break;
                     case 2:h.search();break;
@@ -65,6 +67,17 @@ final class Sidebar extends LinearLayout {
         addView(new Space(h),new LayoutParams(-1,0,1f));
         account=h.text("",11,MUTED);account.setSingleLine();addView(account);
         select(0);
+    }
+    private void resize(){
+        boolean open=hasFocus();
+        ViewGroup.LayoutParams lp=getLayoutParams();
+        if(lp==null)return;
+        int width=home.dp(open?171:66);
+        if(lp.width==width)return;
+        lp.width=width;setLayoutParams(lp);
+        brand.setText(open?"MediaForge":"");
+        account.setVisibility(open?VISIBLE:INVISIBLE);
+        for(int i=0;i<entries.size();i++)entries.get(i).setText(open?labels[i]:"");
     }
     void select(int index){
         active=index;
@@ -90,6 +103,9 @@ final class Sidebar extends LinearLayout {
             Rect r=getBounds();c.save();c.translate(r.left,r.top);c.scale(r.width()/24f,r.height()/24f);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setColor(tint);
             switch(id){
+            case 6:
+                c.drawLine(2,11,12,2,p);c.drawLine(12,2,22,11,p);
+                c.drawLine(5,9,5,21,p);c.drawLine(5,21,19,21,p);c.drawLine(19,21,19,9,p);break;
             case 0:
                 c.drawRoundRect(2,4,22,20,3,3,p);c.drawLine(3,9,21,9,p);
                 for(int x=5;x<21;x+=6)c.drawLine(x,4,x-3,9,p);break;

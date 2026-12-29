@@ -137,7 +137,11 @@ public final class Home extends Activity {
                 }).start();
         }
     }
-    protected void onDestroy(){revision++;posters.close();pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
+    protected void onDestroy(){if(trailer!=null)trailer.stop();revision++;posters.close();pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
+    void landing(){
+        history.clear();returnIndex=-1;sidebar.select(6);
+        new Landing(this).start();
+    }
     void root(String type){
         history.clear();returnIndex=-1;sidebar.select(type.equals("movie")?0:1);
         catalogs(type,true);

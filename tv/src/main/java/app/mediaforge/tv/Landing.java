@@ -1,0 +1,253 @@
+package app.mediaforge.tv;
+
+import android.content.Intent;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.text.TextUtils;
+import android.view.*;
+import android.widget.*;
+import org.json.*;
+import java.util.*;
+import static app.mediaforge.tv.Home.*;
+
+/** Fixed feature area above vertically scrolling, remote-navigable shelves. */
+final class Landing {
+    private final Home h;
+    private final ArrayList<ArrayList<View>> rows=new ArrayList<>();
+    private final HashMap<String,JSONObject> known=new HashMap<>();
+    private LinearLayout shelves;
+    private ScrollView scroller;
+    private ImageView art;
+    private TextView title,meta,plot,play,info,save;
+    private Trailer preview;
+    private final Map<ImageView,String> resumeImages=new HashMap<>();
+    private int generation;
+    private View current;
+    private String source;
+    private final class Entry {
+        final String id,type,name;
+        final JSONObject data;
+        final boolean resume;
+        Entry(JSONObject m,String kind,boolean watching){
+            data=m;resume=watching;
+            id=watching?m.optString("key"):m.optString("imdb_id",m.optString("id"));
+            type=kind;name=m.optString(watching?"title":"name",id);
+        }
+        JSONObject details(){JSONObject item=resume?known.get(id.split(":")[0]):null;return item==null?data:item;}
+    }
+    private Entry active;
+    Landing(Home home){h=home;}
+    private TextView label(String text,int size,int color,int lines){
+        TextView v=h.text(text,size,color);v.setMaxLines(lines);
+        v.setEllipsize(TextUtils.TruncateAt.END);v.setIncludeFontPadding(false);
+        v.setPadding(0,0,0,h.dp(5));return v;
+    }
+    void start(){
+        h.screen("Home","Loading your collections…");generation=h.revision;
+        draw();
+        try{row("Continue Watching","",Library.rows(h,Library.WATCH),true);}
+        catch(Exception e){h.problem(e);}
+        h.work(()->{
+            String custom=Vault.read(h,"catalog");
+            if(custom==null&&h.builtin==null)h.builtin=Addons.defaults();
+            source=custom==null?h.builtin:custom;
+            return Api.get(source+"manifest.json").getJSONArray("catalogs");
+        },list->{
+            ArrayList<JSONObject> chosen=new ArrayList<>();
+            for(String type:new String[]{"movie","series"}){
+                int n=0;
+                for(int i=0;i<list.length()&&n<2;i++){
+                    JSONObject r=list.optJSONObject(i);
+                    if(r!=null&&type.equals(r.optString("type"))){
+                        chosen.add(r);n++;
+                    }
+                }
+            }
+            if(chosen.size()==4)Collections.swap(chosen,1,2);
+            load(chosen,0);
+        });
+    }
+    private void load(List<JSONObject> chosen,int index){
+        if(index>=chosen.size()){
+            if(active==null)h.status.setText("No featured titles. Choose Movies, Series or Search.");
+            return;
+        }
+        JSONObject r=chosen.get(index);
+        String type=r.optString("type"),name=r.optString("name","Popular");
+        h.pool.execute(()->{
+            if(generation!=h.revision)return;
+            JSONArray list=new JSONArray();
+            try{list=Api.get(source+"catalog/"+type+"/"+Uri.encode(r.getString("id"))+".json").getJSONArray("metas");}
+            catch(Exception ignored){}
+            JSONArray result=list;
+            h.ui.post(()->{
+                if(generation!=h.revision)return;
+                row(name+"   ·   "+(type.equals("movie")?"Movies":"Series"),type,result,false);
+                load(chosen,index+1);
+            });
+        });
+    }
+    void draw(){
+        FrameLayout frame=new FrameLayout(h);
+        int height=h.getResources().getConfiguration().screenHeightDp;
+        int hero=Math.max(210,Math.min(380,(int)(height*.48f)));
+        h.stage.addView(frame,new LinearLayout.LayoutParams(-1,h.dp(hero)));
+        frame.setBackgroundColor(Color.BLACK);
+        FrameLayout media=new FrameLayout(h);frame.addView(media);
+        art=new ImageView(h);art.setScaleType(ImageView.ScaleType.CENTER_CROP);media.addView(art);
+        View side=new View(h);side.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{0xff090d15,0xe0090d15,0x70090d15,0x08090d15}));frame.addView(side);
+        View fade=new View(h);fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+            new int[]{BG,0x33090d15,0x00000000,0x00000000}));frame.addView(fade);
+        View black=new View(h);black.setBackgroundColor(Color.BLACK);black.setAlpha(0f);frame.addView(black);
+        LinearLayout column=h.line(false);column.setGravity(Gravity.CENTER_VERTICAL);
+        column.setPadding(h.dp(23),0,0,0);
+        int wide=h.dp((int)(h.getResources().getConfiguration().screenWidthDp*.51f));
+        frame.addView(column,new FrameLayout.LayoutParams(wide,-1));
+        TextView brand=label("MediaForge",15,GOLD,1);brand.setTypeface(Typeface.DEFAULT_BOLD);column.addView(brand);
+        title=label("",31,WHITE,2);title.setTypeface(Typeface.create("sans-serif-black",0));column.addView(title);
+        meta=label("",13,GOLD,1);column.addView(meta);
+        plot=label("",14,0xffe0e5ee,2);plot.setPadding(0,h.dp(3),0,h.dp(7));column.addView(plot);
+        LinearLayout actions=h.line(true);actions.setTranslationX(-h.dp(4));column.addView(actions);
+        play=h.button(actions,"▶  Play",this::launch);
+        info=h.button(actions,"More info",this::details);
+        save=h.button(actions,"+",this::toggle);
+        preview=new Trailer(h,frame,fit->{
+            black.animate().alpha(fit==null?0f:1f).setDuration(280).start();
+            column.getLayoutParams().width=fit==null?wide:fit.details;
+            column.requestLayout();
+        });
+        preview.background(media);
+        for(TextView action:new TextView[]{play,info,save}){
+            action.setSingleLine();action.setPadding(h.dp(10),0,h.dp(10),0);action.setMinHeight(h.dp(36));
+            View.OnFocusChangeListener before=action.getOnFocusChangeListener();
+            action.setOnFocusChangeListener((v,f)->{
+                before.onFocusChange(v,f);
+                if(f&&active!=null)preview.schedule(active.details(),v);else preview.stop();
+            });
+            action.setOnKeyListener((v,key,e)->{
+                if(e.getAction()!=0)return false;
+                if(action==play&&key==KeyEvent.KEYCODE_DPAD_LEFT){h.sidebar.focusActive();return true;}
+                return key==KeyEvent.KEYCODE_DPAD_DOWN&&current!=null&&current.requestFocus();
+            });
+        }
+        shelves=h.line(false);scroller=new ScrollView(h);scroller.setFocusable(false);
+        scroller.addView(shelves);scroller.setVerticalScrollBarEnabled(false);
+        h.stage.addView(scroller,new LinearLayout.LayoutParams(-1,0,1));
+    }
+    private void launch(){
+        Entry a=active;
+        if(a.id.startsWith("offline-"))h.launchPlayer(new Intent(h,Player.class).putExtra("job",a.id.substring(8)));
+        else if(a.type.equals("series")&&!a.resume)open();
+        else h.go(h::landing,()->h.quick(a.id,a.name));
+    }
+    private void open(){
+        Entry a=active;
+        h.go(h::landing,()->h.openTitle(a.id,a.type,a.name));
+    }
+    private void details(){
+        Entry a=active;
+        JSONObject data=a.details();
+        h.go(h::landing,()->{
+            h.screen(a.name,data.optString("description",""));
+            Runnable back=()->{h.history.pop();details();};
+            h.button(h.content,a.type.equals("series")?"Episodes":"View sources",()->h.go(back,()->h.openTitle(a.id,a.type,a.name))).requestFocus();
+            h.saveButton(a.id,a.type,a.name);
+            h.content.addView(h.text(meta.getText().toString(),16,GOLD));
+        });
+    }
+    private void toggle(){
+        try{
+            boolean add=Library.find(h,Library.LIST,active.id)==null;
+            Library.update(h,Library.LIST,active.id,add?new JSONObject().put("type",active.type).put("title",active.name):null);
+            saved(add);
+        }catch(Exception e){Toast.makeText(h,"Unable to update My List",Toast.LENGTH_SHORT).show();}
+    }
+    private void saved(boolean added){
+        save.setText(added?"✓":"+");save.setContentDescription(added?"Remove from My List":"Add to My List");
+    }
+    private void show(Entry a,View tile){
+        current=tile;active=a;
+        JSONObject data=a.details();
+        title.setText(a.name);title.setTextSize(a.name.length()>25?23:31);
+        ArrayList<String> bits=new ArrayList<>();
+        if(data.optDouble("imdbRating",0)>0)bits.add("★ "+data.optString("imdbRating"));
+        if(a.resume)bits.add("Resume "+Library.clock(a.data.optLong("position")));
+        for(String key:new String[]{"year","runtime"})if(!data.optString(key).isEmpty())bits.add(data.optString(key));
+        JSONArray genres=data.optJSONArray("genres");if(genres!=null&&genres.length()>0)bits.add(genres.optString(0));
+        meta.setText(TextUtils.join("   ·   ",bits));
+        String desc=data.optString("description","");
+        plot.setText(desc.equalsIgnoreCase("Plot unknown.")?"":desc);
+        play.setText(a.resume?"▶  Resume":a.type.equals("series")?"Episodes":"▶  Play");
+        info.setVisibility(a.resume?View.GONE:View.VISIBLE);save.setVisibility(info.getVisibility());
+        try{if(!a.resume)saved(Library.find(h,Library.LIST,a.id)!=null);}catch(Exception ignored){}
+        h.posters.backdrop(art,data.optString("background",data.optString("poster")));
+    }
+    void row(String heading,String type,JSONArray entries,boolean resume){
+        LinearLayout section=h.line(false);section.setPadding(h.dp(18),h.dp(2),0,0);
+        TextView caption=label(heading,17,WHITE,1);caption.setTypeface(Typeface.DEFAULT_BOLD);
+        caption.setPadding(h.dp(5),0,0,h.dp(5));section.addView(caption);
+        HorizontalScrollView rail=new HorizontalScrollView(h);rail.setFocusable(false);rail.setHorizontalScrollBarEnabled(false);
+        LinearLayout strip=h.line(true);rail.addView(strip);section.addView(rail);
+        ArrayList<View> cards=new ArrayList<>();int y=rows.size();
+        for(int i=0;i<entries.length()&&cards.size()<(resume?20:16);i++){
+            JSONObject m=entries.optJSONObject(i);if(m==null)continue;
+            Entry a=new Entry(m,type,resume);
+            if(!resume&&!a.id.matches("tt[0-9]{7,12}"))continue;
+            if(!resume)known.put(a.id,m);
+            int x=cards.size();
+            FrameLayout card=new FrameLayout(h);card.setFocusableInTouchMode(true);card.setClickable(true);
+            card.setContentDescription(a.name);card.setClipToOutline(true);card.setBackground(h.bg(PANEL));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(h.dp(resume?168:99),h.dp(resume?95:148));
+            lp.setMargins(h.dp(5),h.dp(4),h.dp(5),h.dp(10));strip.addView(card,lp);cards.add(card);
+            ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(image);
+            TextView name=label(a.name,12,WHITE,2);name.setPadding(h.dp(8),h.dp(8),h.dp(8),h.dp(10));
+            name.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xff090d15,0x00000000}));
+            card.addView(name,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+            if(resume){
+                resumeImages.put(image,a.id.split(":")[0]);
+                ProgressBar bar=new ProgressBar(h,null,android.R.attr.progressBarStyleHorizontal);
+                bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+                long duration=m.optLong("duration");if(duration>0)bar.setProgress((int)(100.0*m.optLong("position")/duration));
+                card.addView(bar,new FrameLayout.LayoutParams(-1,h.dp(10),Gravity.BOTTOM));
+            }else{
+                card.removeView(image);card.addView(image);
+                h.posters.fetch(image,m.optString("poster"));
+            }
+            card.setOnClickListener(v->{if(resume)launch();else details();});
+            card.setOnFocusChangeListener((v,f)->{
+                GradientDrawable ring=h.bg(Color.TRANSPARENT);if(f)ring.setStroke(h.dp(3),GOLD);
+                card.setForeground(ring);
+                if(!f){preview.stop();return;}
+                show(a,v);preview.schedule(a.details(),v);
+                scroller.post(()->scroller.scrollTo(0,section.getTop()));
+            });
+            card.setOnKeyListener((v,k,event)->{
+                if(event.getAction()!=0)return false;
+                if(k==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||k==KeyEvent.KEYCODE_MEDIA_PLAY){launch();return true;}
+                if(k==KeyEvent.KEYCODE_DPAD_LEFT&&x==0){h.sidebar.focusActive();return true;}
+                if(k==KeyEvent.KEYCODE_DPAD_UP&&y==0)return play.requestFocus();
+                int target=y+(k==KeyEvent.KEYCODE_DPAD_DOWN?1:k==KeyEvent.KEYCODE_DPAD_UP?-1:0);
+                if(target==y||target<0||target>=rows.size())return false;
+                ArrayList<View> next=rows.get(target);return next.get(Math.min(x,next.size()-1)).requestFocus();
+            });
+            if(active==null)show(a,card);
+        }
+        if(cards.isEmpty())return;
+        rows.add(cards);shelves.addView(section);
+        if(y==0){
+            h.trailer=preview;h.scroll.setVisibility(View.GONE);h.stage.setVisibility(View.VISIBLE);
+            cards.get(0).requestFocus();
+        }
+        if(!resume)refreshArt();
+    }
+    private void refreshArt(){
+        for(ImageView image:resumeImages.keySet()){
+            String key=resumeImages.get(image);
+            JSONObject data=known.get(key);
+            if(data!=null)h.posters.fetch(image,data.optString("background",data.optString("poster")));
+        }
+        if(active.resume&&active.details()!=active.data)show(active,current);
+    }
+}

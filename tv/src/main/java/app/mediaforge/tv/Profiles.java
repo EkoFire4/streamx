@@ -77,7 +77,7 @@ final class Profiles {
     void enter(String id){
         active=id;unlocked=true;
         h.sidebar.setVisibility(View.VISIBLE);
-        h.root("movie");h.sidebar.focusActive();
+        h.landing();h.sidebar.focusActive();
         Updates.automatic(h);
     }
     EditText number(String hint){

@@ -11,6 +11,51 @@ final class Trailer {
     private final Home home;
     private final FrameLayout frame;
     private WebView player;
+    private FrameLayout nativeLayer;
+    private androidx.media3.exoplayer.ExoPlayer nativePlayer;
+    private TextureView texture;
+    private Runnable deadline;
+    void background(FrameLayout layer){nativeLayer=layer;}
+    static String direct(JSONObject meta){
+        JSONArray streams=meta.optJSONArray("trailerStreams");
+        if(streams!=null)for(int i=0;i<streams.length();i++){
+            JSONObject item=streams.optJSONObject(i);
+            if(item==null||item.has("behaviorHints")&&item.optJSONObject("behaviorHints")!=null&&item.optJSONObject("behaviorHints").has("proxyHeaders"))continue;
+            String url=item.optString("url");
+            if(Addons.https(url)&&android.net.Uri.parse(url).getPath().toLowerCase(java.util.Locale.ROOT).matches(".*[.](mp4|webm|m4v)"))return url;
+        }
+        return null;
+    }
+    void nativePreview(androidx.media3.common.MediaItem item){
+        try{
+            texture=new TextureView(home);texture.setAlpha(0f);
+            nativeLayer.addView(texture,new FrameLayout.LayoutParams(-1,-1));
+            androidx.media3.exoplayer.ExoPlayer engine=new androidx.media3.exoplayer.ExoPlayer.Builder(home).build();
+            nativePlayer=engine;
+            engine.setVideoTextureView(texture);
+            engine.setVolume(home.getSharedPreferences("prefs",0).getBoolean("trailerSound",false)?1f:0f);
+            deadline=()->{if(engine==nativePlayer)stop();};
+            home.ui.postDelayed(deadline,15000);
+            engine.addListener(new androidx.media3.common.Player.Listener(){
+                public void onVideoSizeChanged(androidx.media3.common.VideoSize size){
+                    if(engine!=nativePlayer||size.height<=0||size.width<=0)return;
+                    float aspect=size.width*size.pixelWidthHeightRatio/size.height;
+                    float ratio=aspect*nativeLayer.getHeight()/Math.max(1,nativeLayer.getWidth());
+                    texture.setScaleX(Math.max(1f,ratio));texture.setScaleY(Math.max(1f,1f/ratio));
+                }
+                public void onRenderedFirstFrame(){
+                    if(engine!=nativePlayer)return;
+                    home.ui.removeCallbacks(deadline);
+                    texture.animate().alpha(1f).setDuration(420).start();
+                }
+                public void onPlayerError(androidx.media3.common.PlaybackException error){if(engine==nativePlayer)stop();}
+                public void onPlaybackStateChanged(int state){
+                    if(engine==nativePlayer&&state==androidx.media3.common.Player.STATE_ENDED)stop();
+                }
+            });
+            engine.setMediaItem(item);engine.prepare();engine.play();
+        }catch(RuntimeException unavailable){stop();}
+    }
     private Runnable pending;
     private static final String BASE="https://app.mediaforge.tv/";
     interface Layout { void update(PreviewFit fit); }
@@ -33,6 +78,11 @@ final class Trailer {
     void stop(){
         if(pending!=null)home.ui.removeCallbacks(pending);
         pending=null;
+        if(deadline!=null)home.ui.removeCallbacks(deadline);
+        if(nativePlayer!=null){
+            androidx.media3.exoplayer.ExoPlayer oldEngine=nativePlayer;nativePlayer=null;oldEngine.release();
+        }
+        if(texture!=null){nativeLayer.removeView(texture);texture=null;}
         WebView old=player;
         player=null;
         if(old!=null){
@@ -44,10 +94,12 @@ final class Trailer {
     void schedule(JSONObject meta,View target){
         stop();
         String id=video(meta);
-        if(id==null||!home.getSharedPreferences("prefs",0).getBoolean("trailers",true))return;
+        String direct=nativeLayer==null?null:direct(meta);
+        if((id==null&&direct==null)||!home.getSharedPreferences("prefs",0).getBoolean("trailers",true))return;
         pending=()->{
             if(!target.hasFocus()||!target.isShown()||!home.hasWindowFocus())return;
-            PreviewFit fit=new PreviewFit(frame.getWidth(),frame.getHeight(),home.getResources().getDisplayMetrics().density);
+            if(direct!=null){nativePreview(androidx.media3.common.MediaItem.fromUri(direct));return;}
+            PreviewFit fit=new PreviewFit(frame.getWidth(),frame.getHeight(),home.getResources().getDisplayMetrics().density,nativeLayer!=null);
             if(fit.width==0)return;
             try{
                 WebView web=new WebView(home);
