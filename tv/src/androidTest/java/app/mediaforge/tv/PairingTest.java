@@ -14,6 +14,16 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PairingTest {
+    @Test public void linkedBrowserAgreement()throws Exception{
+        var tv=LinkedTV.generate();
+        var browser=LinkedTV.generate();
+        byte[] a=LinkedTV.derive(tv.getPrivate(),browser.getPublic().getEncoded());
+        byte[] b=LinkedTV.derive(browser.getPrivate(),tv.getPublic().getEncoded());
+        assertArrayEquals(a,b);
+        assertEquals(LinkedTV.check(a),LinkedTV.check(b));
+        assertEquals(8,LinkedTV.check(a).length());
+        assertNotEquals(LinkedTV.channel(a),LinkedTV.channel(LinkedTV.derive(LinkedTV.generate().getPrivate(),tv.getPublic().getEncoded())));
+    }
     @Test public void remoteLinkAuthenticated()throws Exception{
         RemotePair session=new RemotePair(1);
         String fragment=new URL(session.url()).getRef();

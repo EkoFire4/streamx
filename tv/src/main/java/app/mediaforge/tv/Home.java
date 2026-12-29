@@ -31,12 +31,14 @@ public final class Home extends Activity {
         super.onStop();
     }
     Trailer trailer;
-    private AlertDialog pairingDialog;
+    AlertDialog pairingDialog;
+    final LinkedTV linkedTV=new LinkedTV(this);
     private void cancelPairing(){
         if(pairingDialog!=null)pairingDialog.dismiss();
         pairingDialog=null;
     }
     @Override protected void onPause(){
+        linkedTV.stop();
         cancelPairing();
         if(trailer!=null)trailer.stop();
         super.onPause();
@@ -236,7 +238,7 @@ public final class Home extends Activity {
     }
     private boolean showingLibrary;
     @Override protected void onResume(){
-        super.onResume();
+        super.onResume();linkedTV.start();
         if(showingLibrary)library();
     }
     void library(){
@@ -469,6 +471,7 @@ public final class Home extends Activity {
         try{
             button(content,"Profiles   ·   "+Profiles.current(this).getString("name"),()->go(this::settings,profiles::manage));
         }catch(Exception e){problem(e);}
+        button(content,"Linked browser   ·   Remote installs",()->go(this::settings,linkedTV::manage));
         if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
         button(content,"Import HoneyForge or another catalogue",()->go(this::settings,()->setup(1)));
         if(getSharedPreferences("secure",0).contains("catalog"))button(content,"Restore default HoneyForge rows",()->forget("catalog"));
@@ -552,7 +555,8 @@ public final class Home extends Activity {
             }
         });
     }
-    void setup(int mode){
+    void setup(int mode){setup(mode,null);}
+    void setup(int mode,String incoming){
         screen(new String[]{"Connect MediaForge","Catalogue","Stream add-on"}[mode],
             mode==0?"Paste your private MediaForge manifest URL or its 64-character installation token. Do not enter a debrid API key.":
             "Only install trusted HTTPS add-ons. They receive requests directly from this device.");
@@ -583,7 +587,8 @@ public final class Home extends Activity {
         });
         button(content,"Remote install   ·   Scan from any network",()->pair(field,verify,mode));
         button(content,"Paste by QR   ·   Same Wi-Fi",()->pair(field,verify,-1));
-        field.requestFocus();
+        if(incoming!=null){field.setText(incoming);verify.requestFocus();}
+        else field.requestFocus();
     }
     void enqueue(List<JSONObject> items){
         try{

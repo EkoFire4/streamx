@@ -30,7 +30,7 @@ final class RemotePair implements LinkSession {
         new SecureRandom().nextBytes(key);
         id=hex(MessageDigest.getInstance("SHA-256").digest(key));
     }
-    private static String hex(byte[] bytes){
+    static String hex(byte[] bytes){
         StringBuilder s=new StringBuilder();
         for(byte b:bytes)s.append(String.format(Locale.ROOT,"%02x",b&255));
         return s.toString();
@@ -42,17 +42,21 @@ final class RemotePair implements LinkSession {
     }
     public void close(){closed=true;}
     private String request(String op)throws Exception{
+        return exchange(id,op,null);
+    }
+    static String exchange(String id,String op,String payload)throws Exception{
         HttpURLConnection h=Api.open(BASE+"/link");
         try{
             h.setReadTimeout(8000);
             h.setRequestMethod("POST");h.setDoOutput(true);
             h.setRequestProperty("Content-Type","application/json");
-            byte[] body=new JSONObject().put("id",id).put("op",op).toString().getBytes(StandardCharsets.UTF_8);
+            byte[] body=new JSONObject().put("id",id).put("op",op).put("data",payload).toString().getBytes(StandardCharsets.UTF_8);
             h.setFixedLengthStreamingMode(body.length);
             try(OutputStream out=h.getOutputStream()){out.write(body);}
             int status=h.getResponseCode();
-            if(status==(op.equals("open")?201:202))return null;
-            if(status!=200||!op.equals("poll"))throw new IOException();
+            if(status==201||status==202)return null;
+            if(status==410)throw new Api.Failure("Link expired or revoked. Link again in Settings.");
+            if(status!=200||!(op.equals("poll")||op.equals("take")))throw new IOException();
             try(InputStream in=h.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] b=new byte[2048];int n;
                 while((n=in.read(b))!=-1){
@@ -64,11 +68,14 @@ final class RemotePair implements LinkSession {
         }finally{h.disconnect();}
     }
     String decrypt(String data)throws Exception{
+        return decrypt(data,key,(byte)('0'+mode));
+    }
+    static String decrypt(String data,byte[] key,byte modeByte)throws Exception{
         byte[] bytes=Base64.decode(data,Base64.NO_WRAP);
-        if(bytes.length<29||bytes.length>32028)throw new IOException();
+        if(bytes.length<29||bytes.length>32029)throw new IOException();
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,bytes,0,12));
-        cipher.updateAAD(new byte[]{(byte)('0'+mode)});
+        cipher.updateAAD(new byte[]{modeByte});
         return new String(cipher.doFinal(bytes,12,bytes.length-12),StandardCharsets.UTF_8);
     }
     public String receive()throws Exception{
