@@ -1,13 +1,50 @@
+import {devices} from './devices.js';
 const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
 const reply=(status,body='')=>new Response(body,{status,headers});
 export class Link {
   constructor(ctx){this.ctx=ctx}
-  async alarm(){await this.ctx.storage.deleteAll()}
+  async alarm(){
+    const db=this.ctx.storage;
+    const s=await db.get('session');
+    if(s?.device&&s.expires>Date.now()){
+      if(s.data&&s.until<=Date.now())await db.put('session',{device:true,expires:s.expires});
+      await db.setAlarm(s.until>Date.now()?Math.min(s.until,s.expires):s.expires);
+    }else await db.deleteAll();
+  }
   async fetch(request){
     const {op,data}=await request.json();
     const db=this.ctx.storage;
     return this.ctx.blockConcurrencyWhile(async()=>{
       const state=await db.get('session');
+      const now=Date.now();
+      if(op==='enable'&&!state){
+        const expires=now+90*86400000;
+        await db.setAlarm(expires);
+        await db.put('session',{device:true,expires});
+        return reply(201);
+      }
+      if(state?.device){
+        if(op==='revoke'){await db.deleteAll();return reply(201);}
+        if(now>=state.expires)return reply(410);
+        if(op==='linked')return reply(200);
+        if(op==='push'){
+          if(state.data&&state.until>now)return reply(409);
+          await db.put('session',{...state,data,until:now+86400000});
+          await db.setAlarm(Math.min(state.expires,now+86400000));
+          return reply(201);
+        }
+        if(op!=='take')return reply(409);
+        if(!state.data)return reply(202);
+        await db.put('session',{device:true,expires:state.expires});
+        await db.setAlarm(state.expires);
+        return state.until>now?reply(200,state.data):reply(202);
+      }
+      if(op==='offer'&&!state){
+        const expires=now+180000;
+        await db.setAlarm(expires);
+        await db.put('session',{expires,pub:data});
+        return reply(201);
+      }
       if(op==='open'&&!state){
         const expires=Date.now()+180000;
         await db.setAlarm(expires);
@@ -15,7 +52,11 @@ export class Link {
         return reply(201);
       }
       if(!state||Date.now()>=state.expires||state.used)return reply(410);
-      if(op==='send'&&!state.data){
+      if(op==='join'&&state.pub&&!state.data){
+        await db.put('session',{expires:state.expires,data});
+        return reply(200,state.pub);
+      }
+      if(op==='send'&&!state.pub&&!state.data){
         await db.put('session',{expires:state.expires,data});
         return reply(201);
       }
@@ -29,9 +70,9 @@ export class Link {
 export default {
   async fetch(req,env){
     const url=new URL(req.url);
-    if(req.method==='GET'&&url.pathname==='/'){
+    if(req.method==='GET'&&['/','/devices'].includes(url.pathname)){
       const nonce=crypto.randomUUID().replaceAll('-','');
-      return new Response(page(nonce),{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
+      return new Response(url.pathname==='/devices'?devices(nonce):page(nonce),{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
         'Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
     }
     if(req.method!=='POST'||url.pathname!=='/link')return reply(404);
@@ -39,10 +80,12 @@ export default {
     if(req.headers.get('Content-Type')!=='application/json'||!(Number(req.headers.get('Content-Length'))<=50000)||!req.headers.has('Content-Length'))return reply(400);
     if(!(await env.LIMIT.limit({key:req.headers.get('CF-Connecting-IP')||'unknown'})).success)return reply(429);
     const body=await req.json().catch(()=>null);
-    if(!body||typeof body.id!=='string'||!/^([a-f0-9]{64})$/.test(body.id)||!['open','send','poll'].includes(body.op))return reply(400);
-    if(body.op==='send'&&(typeof body.data!=='string'||!/^([A-Za-z0-9+/]{39,44000}={0,2})$/.test(body.data)))return reply(400);
-    return env.LINKS.get(env.LINKS.idFromName(body.id)).fetch('https://internal/',{
-      method:'POST',body:JSON.stringify({op:body.op,data:body.op==='send'?body.data:undefined})});
+    if(!body||typeof body.id!=='string'||!/^([a-f0-9]{64})$/.test(body.id)||!['open','send','poll','offer','join','enable','push','take','linked','revoke'].includes(body.op))return reply(400);
+    const payload=['send','push','offer','join'].includes(body.op);
+    if(['offer','join'].includes(body.op)&&body.data?.length!==124)return reply(400);
+    if(payload&&(typeof body.data!=='string'||!/^([A-Za-z0-9+/]{39,44000}={0,2})$/.test(body.data)))return reply(400);
+    return env.LINKS.get(env.LINKS.idFromName((['enable','push','take','linked','revoke'].includes(body.op)?'device:':'')+body.id)).fetch('https://internal/',{
+      method:'POST',body:JSON.stringify({op:body.op,data:payload?body.data:undefined})});
   }
 };
 function page(nonce){return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
