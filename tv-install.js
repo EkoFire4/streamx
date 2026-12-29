@@ -16,7 +16,9 @@ export const installPanel = `
 export const installTV=String.raw`(function installTV(){
   const el=id=>document.getElementById('mf-'+id);
   const dialog=el('dialog'),field=el('key'),result=el('result'),video=el('camera');
-  const prefix='https://mediaforge-link.ekoile123.workers.dev/#0';
+  const catalogue=dialog.dataset?.mode==='catalogue';
+  const mode=catalogue?'1':'0';
+  const prefix='https://mediaforge-link.ekoile123.workers.dev/#'+mode;
   const canScan=!!(window.BarcodeDetector&&navigator.mediaDevices?.getUserMedia);
   let generation=0,session='';
   function stop(){
@@ -31,16 +33,23 @@ export const installTV=String.raw`(function installTV(){
     result.textContent='TV pairing link ready. Send only to your own TV.';
     return true;
   }
-  const manifest=()=>document.getElementById('url').value;
-  const valid=url=>url.startsWith(location.origin+'/u-')&&/^\/u-[a-f0-9]{64}\/manifest\.json$/.test(url.slice(location.origin.length));
-  el('tv').onclick=()=>{
+  const manifest=()=>catalogue?(document.getElementById('lnk')?.textContent||''):document.getElementById('url').value;
+  const invalid=()=>catalogue?(manifest().length>32000?'Catalogue too large for TV. Remove some rows and try again.':'Choose at least one catalogue row first.'):'Create a private MediaForge configuration first.';
+  const valid=url=>catalogue?
+    url.length<=32000&&url.startsWith(location.origin+'/a/')&&/^\/a\/[A-Za-z0-9_-]+\/manifest\.json$/.test(url.slice(location.origin.length))&&document.getElementById('mf-tv')?.dataset.ready==='yes':
+    url.startsWith(location.origin+'/u-')&&/^\/u-[a-f0-9]{64}\/manifest\.json$/.test(url.slice(location.origin.length));
+  const open=()=>{
     const ready=valid(manifest());
     el('send').hidden=!ready;
     el('label').hidden=!ready||!!session;
     el('scan').hidden=!ready||!!session||!canScan;
-    result.textContent=!ready?'Create a private MediaForge configuration first.':session?'Pairing link ready. Confirm this is your TV.':'You can also scan with your phone camera and choose Copy pairing link on the pairing page.';
+    result.textContent=!ready?invalid():session?'Pairing link ready. Confirm this is your TV.':'You can also scan with your phone camera and choose Copy pairing link on the pairing page.';
     dialog.showModal();
   };
+  if(catalogue)document.addEventListener('click',event=>{
+    if(event.target.closest('#mf-tv'))open();
+  });
+  else el('tv').onclick=open;
   el('close').onclick=()=>dialog.close();
   window.addEventListener('pagehide',()=>{stop();session='';field.value='';});
   dialog.onclose=()=>{stop();field.value='';session='';};
@@ -64,8 +73,8 @@ export const installTV=String.raw`(function installTV(){
   };
   el('send').onclick=async()=>{
     const url=manifest();
-    if(!valid(url)){result.textContent='Create a private configuration first.';return;}
-    if(!session&&!accept(field.value.trim())){result.textContent='Use the pairing link from Connect MediaForge on your TV.';return;}
+    if(!valid(url)){result.textContent=invalid();return;}
+    if(!session&&!accept(field.value.trim())){result.textContent=catalogue?'Use the pairing link from Import HoneyForge on your TV.':'Use the pairing link from Connect MediaForge on your TV.';return;}
     const run=generation;
     el('send').disabled=true;
     try{
@@ -73,7 +82,7 @@ export const installTV=String.raw`(function installTV(){
       const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
       const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt']);
       const iv=crypto.getRandomValues(new Uint8Array(12));
-      const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new Uint8Array([48])},key,new TextEncoder().encode(url));
+      const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(mode)},key,new TextEncoder().encode(url));
       const data=btoa(String.fromCharCode(...iv,...new Uint8Array(enc)));
       if(run!==generation||manifest()!==url||!dialog.open)return;
       const response=await fetch('/api/tv-send',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,data})});
