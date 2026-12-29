@@ -63,12 +63,12 @@ if(/^[012][a-f0-9]{64}$/.test(fragment)){
   msg.textContent='Paste your trusted manifest link. Never enter a provider API key. Confirm on the TV within three minutes.';
   field.hidden=send.hidden=false;
   const copy=document.querySelector('#copy-pair');
-  if(mode==='0'&&copy){
+  if((mode==='0'||mode==='1')&&copy){
     copy.hidden=false;
     copy.onclick=async()=>{
       try{
         await navigator.clipboard.writeText(location.origin+'/#'+fragment);
-        msg.textContent='Private pairing link copied. Paste it under Install in MediaForge on the MediaForge website. Keep it private.';
+        msg.textContent='Private pairing link copied. Paste it under Install in MediaForge on '+(mode==='1'?'HoneyForge':'the MediaForge website')+'. Keep it private.';
       }catch{msg.textContent='Clipboard unavailable. Paste your manifest here instead.';}
     };
   }
