@@ -65,7 +65,7 @@ jobs:
         with:
           node-version: '22'
       - if: inputs.web_only
-        run: node --test test/mediaforge-web.test.js test/remote-link.test.js test/nuvio-install.test.js
+        run: node --test test/mediaforge-web.test.js test/remote-link.test.js test/nuvio-install.test.js test/device.test.js test/honeyforge-install.test.js
       - if: ${{ !inputs.web_only }}
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - if: ${{ !inputs.web_only }}

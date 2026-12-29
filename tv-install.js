@@ -2,6 +2,10 @@ export const installPanel = `
 <button type="button" id="mf-tv" style="background:#ffcd70;color:#151922;margin:12px 0">Install in MediaForge</button>
 <dialog id="mf-dialog" style="max-width:min(90vw,440px);background:#101e2c;color:#eef5ff;border:1px solid #40556c;border-radius:18px" aria-labelledby="mf-heading">
 <h2 id="mf-heading">Install in MediaForge TV</h2>
+<p>Use the current configuration or paste a different manifest below. Link once with a TV code, then select your saved TV.</p>
+<label>Optional manifest URL<input type="password" autocomplete="off" placeholder="Use current configuration" id="mf-manual"></label>
+<button type="button" id="mf-direct">Choose a saved TV</button>
+<details style="margin:10px 0"><summary>One-time QR install · TV 1.6+</summary>
 <p id="mf-guide">On your TV, open Settings → Connect MediaForge → Remote install. Use the QR code on your own TV only.</p>
 <video id="mf-camera" muted playsinline hidden style="width:100%"></video>
 <button type="button" id="mf-scan" hidden>Scan TV QR code</button>
@@ -9,6 +13,7 @@ export const installPanel = `
 <input type="password" autocomplete="off" id="mf-key" placeholder="TV pairing link"></label>
 <p id="mf-result" role="status"></p>
 <button type="button" id="mf-send">Send to TV</button>
+</details>
 <button type="button" id="mf-close">Close</button>
 </dialog>`;
 
@@ -38,6 +43,23 @@ export const installTV=String.raw`(function installTV(){
   const valid=url=>catalogue?
     url.length<=32000&&url.startsWith(location.origin+'/a/')&&/^\/a\/[A-Za-z0-9_-]+\/manifest\.json$/.test(url.slice(location.origin.length))&&document.getElementById('mf-tv')?.dataset.ready==='yes':
     url.startsWith(location.origin+'/u-')&&/^\/u-[a-f0-9]{64}\/manifest\.json$/.test(url.slice(location.origin.length));
+  const manual=el('manual');
+  el('direct').onclick=()=>{
+    const origin='https://mediaforge-link.ekoile123.workers.dev';
+    const link=manual.value.trim()||(valid(manifest())?manifest():'');
+    const child=window.open(origin+'/devices#install','_blank');
+    if(!child){el('guide').parentElement.open=true;result.textContent='Allow pop-ups to open your TV list.';return;}
+    const cleanup=()=>window.removeEventListener('message',ready);
+    const ready=event=>{
+      if(event.source!==child||event.origin!==origin||event.data!=='mf-ready')return;
+      cleanup();
+      if(!dialog.open)return;
+      child.postMessage({type:'mf-install',manifest:link},origin);
+      manual.value='';dialog.close();
+    };
+    window.addEventListener('message',ready);
+    setTimeout(cleanup,20000);
+  };
   const open=()=>{
     const ready=valid(manifest());
     el('send').hidden=!ready;
@@ -52,7 +74,7 @@ export const installTV=String.raw`(function installTV(){
   else el('tv').onclick=open;
   el('close').onclick=()=>dialog.close();
   window.addEventListener('pagehide',()=>{stop();session='';field.value='';});
-  dialog.onclose=()=>{stop();field.value='';session='';};
+  dialog.onclose=()=>{manual.value='';stop();field.value='';session='';};
   el('scan').onclick=async()=>{
     stop();
     const run=generation;
