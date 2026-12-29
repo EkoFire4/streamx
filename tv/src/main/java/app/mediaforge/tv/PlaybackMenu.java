@@ -17,11 +17,33 @@ final class PlaybackMenu {
     void close(){if(dialog!=null)dialog.dismiss();}
     void show(){
         dialog=new AlertDialog.Builder(host).setTitle("Playback")
-            .setItems(new String[]{"Audio track","Subtitles","Playback speed","Start over"},(d,i)->{
+            .setItems(new String[]{"Audio track","Subtitles","Playback speed","Start over","Picture size","Subtitle size","Subtitle style"},(d,i)->{
                 if(i==0)tracks(C.TRACK_TYPE_AUDIO);
                 if(i==1)tracks(C.TRACK_TYPE_TEXT);
                 if(i==2)speed();
+                if(i==5||i==6)captions(i==5);
+                if(i==4)picture();
                 if(i==3){player.seekTo(0);player.play();}
+            }).show();
+    }
+    void captions(boolean size){
+        String option=size?"captionSize":"captionStyle";
+        String[] choices=size?new String[]{"Default","Small","Large","Extra large"}:
+            new String[]{"Default","White with outline","Yellow with outline","White on black"};
+        dialog=new AlertDialog.Builder(host).setTitle(size?"Subtitle size":"Subtitle style")
+            .setSingleChoiceItems(choices,host.preference(option,choices.length),(d,i)->{
+                host.remember(option,i);
+                host.applyCaptions();
+                d.dismiss();
+            }).show();
+    }
+    void picture(){
+        String[] options={"Fit   ·   Original proportions","Zoom   ·   Crop edges","Stretch   ·   Fill screen"};
+        dialog=new AlertDialog.Builder(host).setTitle("Picture size")
+            .setSingleChoiceItems(options,host.preference("picture",options.length),(d,i)->{
+                host.remember("picture",i);
+                host.applyPicture();
+                d.dismiss();
             }).show();
     }
     void speed(){

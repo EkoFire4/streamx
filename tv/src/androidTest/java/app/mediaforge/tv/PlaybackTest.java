@@ -102,7 +102,15 @@ public class PlaybackTest {
                 });
             });
             assertTrue(ready.await(15,java.util.concurrent.TimeUnit.SECONDS));
-            screen.onActivity(a->a.menu.player.pause());
+            screen.onActivity(a->{a.menu.player.pause();a.menu.picture();});
+            inst.waitForIdleSync();
+            screen.onActivity(a->{
+                choose(a,1);
+                assertEquals(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM,a.view.getResizeMode());
+                assertEquals(1,a.preference("picture",3));
+                a.remember("picture",0);a.applyPicture();
+                assertEquals(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,a.view.getResizeMode());
+            });
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);inst.waitForIdleSync();
             screen.onActivity(a->{assertTrue(a.menu.dialog.isShowing());choose(a,0);});
             inst.waitForIdleSync();
@@ -115,6 +123,21 @@ public class PlaybackTest {
             screen.onActivity(a->{
                 assertTrue("French audio",selected(a,C.TRACK_TYPE_AUDIO,"fr"));
                 assertTrue("English subtitles",selected(a,C.TRACK_TYPE_TEXT,"en"));
+                a.menu.captions(true);
+            });
+            inst.waitForIdleSync();
+            screen.onActivity(a->{
+                choose(a,3);
+                assertEquals(3,a.preference("captionSize",4));
+                a.menu.captions(false);
+            });
+            inst.waitForIdleSync();
+            screen.onActivity(a->{
+                choose(a,2);
+                assertEquals(2,a.preference("captionStyle",4));
+                assertEquals(3,a.preference("captionSize",4));
+                assertTrue(selected(a,C.TRACK_TYPE_TEXT,"en"));
+                a.remember("captionSize",0);a.remember("captionStyle",0);a.applyCaptions();
                 a.menu.speed();
             });
             inst.waitForIdleSync();

@@ -8,13 +8,44 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
+import androidx.media3.ui.CaptionStyleCompat;
+import androidx.media3.ui.SubtitleView;
 import android.net.Uri;
 import org.json.JSONObject;
 
 public final class Player extends Activity {
     private ExoPlayer engine;
     private Recovery recovery;
-    private PlayerView view;
+    PlayerView view;
+    private static final int[] MODES={
+        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
+        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+    };
+    int preference(String option,int count){
+        int value=getSharedPreferences("prefs",0).getInt(Profiles.shelf(Profiles.active,option),0);
+        return value>=0&&value<count?value:0;
+    }
+    void remember(String option,int value){
+        getSharedPreferences("prefs",0).edit().putInt(Profiles.shelf(Profiles.active,option),value).apply();
+    }
+    void applyCaptions(){
+        SubtitleView subtitles=view.getSubtitleView();
+        if(subtitles==null)return;
+        int size=preference("captionSize",4),style=preference("captionStyle",4);
+        subtitles.setApplyEmbeddedStyles(style==0);
+        subtitles.setApplyEmbeddedFontSizes(size==0&&style==0);
+        if(size==0)subtitles.setUserDefaultTextSize();
+        else subtitles.setFractionalTextSize(new float[]{0f,.042f,.065f,.08f}[size]);
+        if(style==0)subtitles.setUserDefaultStyle();
+        else subtitles.setStyle(new CaptionStyleCompat(
+            style==2?0xffffdf56:0xffffffff,style==3?0xe6000000:0,0,
+            style==3?CaptionStyleCompat.EDGE_TYPE_NONE:CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+            0xff000000,null));
+    }
+    void applyPicture(){
+        view.setResizeMode(MODES[preference("picture",MODES.length)]);
+    }
     private long position;
     private String key,title;
     private boolean rendered,ended;
@@ -105,6 +136,8 @@ public final class Player extends Activity {
         if(b!=null)position=b.getLong("position");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         view=new PlayerView(this);
+        applyPicture();
+        applyCaptions();
         setContentView(view);
         int unit=Math.round(24*getResources().getDisplayMetrics().density);
         android.widget.ImageView logo=new android.widget.ImageView(this);
@@ -115,7 +148,7 @@ public final class Player extends Activity {
         view.addView(logo,badge);
         logo.setVisibility(View.INVISIBLE);
         android.widget.TextView hint=new android.widget.TextView(this);
-        hint.setText("☰   Menu    ·    Audio, subtitles & speed");
+        hint.setText("☰   Menu    ·    Playback settings");
         hint.setTextColor(Home.GOLD);hint.setTextSize(15);
         hint.setPadding(unit/2,unit/3,unit/2,unit/3);
         hint.setBackgroundColor(0xcc090d15);
