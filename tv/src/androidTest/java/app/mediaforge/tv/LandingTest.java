@@ -1,0 +1,48 @@
+package app.mediaforge.tv;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.platform.app.InstrumentationRegistry;
+import android.view.*;
+import org.json.*;
+import org.junit.Test;
+import static org.junit.Assert.*;
+import java.io.*;
+
+public class LandingTest {
+    @Test public void previewAndRemote() throws Exception {
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        File clip=File.createTempFile("preview",".mp4",inst.getTargetContext().getCacheDir());
+        try(InputStream in=inst.getContext().getAssets().open("probe.mp4");OutputStream out=new FileOutputStream(clip)){
+            byte[] buffer=new byte[8192];int n;
+            while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+        }
+        JSONArray first=new JSONArray("[{id:'tt1234567',name:'First'}]");
+        JSONArray second=new JSONArray("[{id:'tt1234568',name:'Second'}]");
+        ViewGroup[] media=new ViewGroup[1];
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                a.screen("Home","");a.sidebar.focusActive();
+                Landing l=new Landing(a);l.draw();
+                l.row("Movies","movie",first,false);
+                l.row("Shows","series",second,false);
+                media[0]=(ViewGroup)((ViewGroup)a.stage.getChildAt(0)).getChildAt(0);
+            });
+            inst.waitForIdleSync();
+            screen.onActivity(a->{
+                assertEquals("First",a.getCurrentFocus().getContentDescription());
+                a.trailer.nativePreview(androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(clip)));
+            });
+            boolean[] rendered={false};
+            for(int i=0;i<100&&!rendered[0];i++){
+                Thread.sleep(100);
+                screen.onActivity(a->rendered[0]=media[0].getChildCount()==2&&media[0].getChildAt(1).getAlpha()>.5f);
+            }
+            assertTrue("Decoded preview did not fade in",rendered[0]);
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            screen.onActivity(a->{
+                assertEquals("Second",a.getCurrentFocus().getContentDescription());
+                assertEquals(1,media[0].getChildCount());
+            });
+        }finally{clip.delete();}
+    }
+}
