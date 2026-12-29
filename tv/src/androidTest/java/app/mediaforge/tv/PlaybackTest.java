@@ -123,6 +123,21 @@ public class PlaybackTest {
             screen.onActivity(a->{
                 assertTrue("French audio",selected(a,C.TRACK_TYPE_AUDIO,"fr"));
                 assertTrue("English subtitles",selected(a,C.TRACK_TYPE_TEXT,"en"));
+                a.menu.captions(true);
+            });
+            inst.waitForIdleSync();
+            screen.onActivity(a->{
+                choose(a,3);
+                assertEquals(3,a.preference("captionSize",4));
+                a.menu.captions(false);
+            });
+            inst.waitForIdleSync();
+            screen.onActivity(a->{
+                choose(a,2);
+                assertEquals(2,a.preference("captionStyle",4));
+                assertEquals(3,a.preference("captionSize",4));
+                assertTrue(selected(a,C.TRACK_TYPE_TEXT,"en"));
+                a.remember("captionSize",0);a.remember("captionStyle",0);a.applyCaptions();
                 a.menu.speed();
             });
             inst.waitForIdleSync();

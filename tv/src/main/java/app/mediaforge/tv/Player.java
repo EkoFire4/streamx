@@ -8,6 +8,8 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
+import androidx.media3.ui.CaptionStyleCompat;
+import androidx.media3.ui.SubtitleView;
 import android.net.Uri;
 import org.json.JSONObject;
 
@@ -26,6 +28,20 @@ public final class Player extends Activity {
     }
     void remember(String option,int value){
         getSharedPreferences("prefs",0).edit().putInt(Profiles.shelf(Profiles.active,option),value).apply();
+    }
+    void applyCaptions(){
+        SubtitleView subtitles=view.getSubtitleView();
+        if(subtitles==null)return;
+        int size=preference("captionSize",4),style=preference("captionStyle",4);
+        subtitles.setApplyEmbeddedStyles(style==0);
+        subtitles.setApplyEmbeddedFontSizes(size==0&&style==0);
+        if(size==0)subtitles.setUserDefaultTextSize();
+        else subtitles.setFractionalTextSize(new float[]{0f,.042f,.065f,.08f}[size]);
+        if(style==0)subtitles.setUserDefaultStyle();
+        else subtitles.setStyle(new CaptionStyleCompat(
+            style==2?0xffffdf56:0xffffffff,style==3?0xe6000000:0,0,
+            style==3?CaptionStyleCompat.EDGE_TYPE_NONE:CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+            0xff000000,null));
     }
     void applyPicture(){
         view.setResizeMode(MODES[preference("picture",MODES.length)]);
@@ -121,6 +137,7 @@ public final class Player extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         view=new PlayerView(this);
         applyPicture();
+        applyCaptions();
         setContentView(view);
         int unit=Math.round(24*getResources().getDisplayMetrics().density);
         android.widget.ImageView logo=new android.widget.ImageView(this);
