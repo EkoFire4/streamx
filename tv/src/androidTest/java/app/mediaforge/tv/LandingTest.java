@@ -3,12 +3,27 @@ package app.mediaforge.tv;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 import android.view.*;
+import android.graphics.*;
 import org.json.*;
 import org.junit.Test;
 import static org.junit.Assert.*;
 import java.io.*;
 
 public class LandingTest {
+    @Test public void trailerFadesIntoHomeWithoutDimmingCentre(){
+        android.graphics.drawable.Drawable edges=Trailer.homeEdges();
+        Bitmap image=Bitmap.createBitmap(640,360,Bitmap.Config.ARGB_8888);
+        image.eraseColor(Color.WHITE);
+        edges.setBounds(0,0,640,360);
+        edges.draw(new Canvas(image));
+        assertTrue(Color.red(image.getPixel(0,180))<8);
+        assertTrue(Color.red(image.getPixel(80,180))>30);
+        assertTrue(Color.red(image.getPixel(80,180))<220);
+        assertTrue(Color.red(image.getPixel(320,0))<8);
+        assertTrue(Color.red(image.getPixel(320,359))<8);
+        assertEquals(Color.WHITE,image.getPixel(320,180));
+        assertEquals(Color.WHITE,image.getPixel(639,180));
+    }
     @Test public void savedSeriesOnHome() throws Exception {
         JSONArray titles=new JSONArray("[{id:'tt9988776',name:'Test Series'}]");
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
