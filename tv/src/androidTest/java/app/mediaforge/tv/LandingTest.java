@@ -9,6 +9,32 @@ import static org.junit.Assert.*;
 import java.io.*;
 
 public class LandingTest {
+    @Test public void savedSeriesOnHome() throws Exception {
+        JSONArray titles=new JSONArray("[{id:'tt9988776',name:'Test Series'}]");
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                try{
+                    Library.update(a,Library.LIST,"tt9988776",null);
+                    a.screen("Home","");a.sidebar.focusActive();
+                    Landing l=new Landing(a);l.draw();l.row("Series","series",titles,false);
+                    assertTrue(a.getCurrentFocus().performLongClick());
+                    assertEquals("series",Library.find(a,Library.LIST,"tt9988776").getString("type"));
+                    assertEquals("Test Series",a.getCurrentFocus().getContentDescription());
+                    View saved=a.stage.findViewWithTag("tt9988776");
+                    assertNotSame(saved,a.getCurrentFocus());
+                    assertTrue(saved.requestFocus());
+                    assertTrue(saved.performLongClick());
+                    assertNull(Library.find(a,Library.LIST,"tt9988776"));
+                    assertNotNull(a.stage.findViewWithTag("tt9988776"));
+                }catch(Exception e){throw new AssertionError(e);}
+                finally{
+                    try{Library.update(a,Library.LIST,"tt9988776",null);}
+                    catch(Exception e){throw new AssertionError(e);}
+                }
+            });
+        }
+    }
+
     @Test public void previewAndRemote() throws Exception {
         android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
         File clip=File.createTempFile("preview",".mp4",inst.getTargetContext().getCacheDir());
