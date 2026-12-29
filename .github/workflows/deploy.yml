@@ -64,8 +64,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: npm test
+      - if: inputs.web_only
+        run: node --test test/mediaforge-web.test.js test/remote-link.test.js test/nuvio-install.test.js
+      - if: ${{ !inputs.web_only }}
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - if: ${{ !inputs.web_only }}
+        run: npm test
       - name: Deploy pairing relay
         if: inputs.link_only || inputs.web_only
         env:
