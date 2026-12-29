@@ -111,15 +111,28 @@ public class PlaybackTest {
                 a.remember("picture",0);a.applyPicture();
                 assertEquals(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,a.view.getResizeMode());
             });
+            // The picture dialog dismisses asynchronously. Sending MENU while
+            // its window still owns focus can swallow the remote key.
+            boolean[] focused={false};
+            for(int i=0;i<100&&!focused[0];i++){
+                inst.waitForIdleSync();
+                screen.onActivity(a->focused[0]=a.hasWindowFocus()&&!a.menu.dialog.isShowing());
+                if(!focused[0])Thread.sleep(50);
+            }
+            assertTrue("Player did not regain focus",focused[0]);
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);inst.waitForIdleSync();
-            screen.onActivity(a->{assertTrue(a.menu.dialog.isShowing());choose(a,0);});
+            screen.onActivity(a->{assertTrue("Playback menu did not open",a.menu.dialog.isShowing());choose(a,0);});
             inst.waitForIdleSync();
             screen.onActivity(a->{assertEquals(3,a.menu.dialog.getListView().getCount());choose(a,2);});
             inst.waitForIdleSync();
             screen.onActivity(a->a.menu.tracks(C.TRACK_TYPE_TEXT));
             inst.waitForIdleSync();
             screen.onActivity(a->choose(a,1));
-            Thread.sleep(800);
+            boolean[] tracksReady={false};
+            for(int i=0;i<100&&!tracksReady[0];i++){
+                screen.onActivity(a->tracksReady[0]=selected(a,C.TRACK_TYPE_AUDIO,"fr")&&selected(a,C.TRACK_TYPE_TEXT,"en"));
+                if(!tracksReady[0])Thread.sleep(50);
+            }
             screen.onActivity(a->{
                 assertTrue("French audio",selected(a,C.TRACK_TYPE_AUDIO,"fr"));
                 assertTrue("English subtitles",selected(a,C.TRACK_TYPE_TEXT,"en"));
@@ -136,7 +149,7 @@ public class PlaybackTest {
                 choose(a,2);
                 assertEquals(2,a.preference("captionStyle",4));
                 assertEquals(3,a.preference("captionSize",4));
-                assertTrue(selected(a,C.TRACK_TYPE_TEXT,"en"));
+                assertTrue("Subtitle selection lost",selected(a,C.TRACK_TYPE_TEXT,"en"));
                 a.remember("captionSize",0);a.remember("captionStyle",0);a.applyCaptions();
                 a.menu.speed();
             });
