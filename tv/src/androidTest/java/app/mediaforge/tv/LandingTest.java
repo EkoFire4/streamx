@@ -42,6 +42,15 @@ public class LandingTest {
             screen.onActivity(a->{
                 assertEquals("Second",a.getCurrentFocus().getContentDescription());
                 assertEquals(1,media[0].getChildCount());
+                a.getCurrentFocus().performClick();
+                assertNull(a.visibleLanding);
+                a.onBackPressed();
+                assertEquals("Second",a.getCurrentFocus().getContentDescription());
+                a.sidebar.focusActive();
+            });
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+            screen.onActivity(a->{
+                assertEquals("Second",a.getCurrentFocus().getContentDescription());
             });
         }finally{clip.delete();}
     }

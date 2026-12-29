@@ -57,6 +57,7 @@ final class Sidebar extends LinearLayout {
             v.setOnKeyListener((view,key,e)->{
                 if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
                 if(key==KeyEvent.KEYCODE_DPAD_RIGHT){
+                    if(h.visibleLanding!=null&&h.visibleLanding.focusTile())return true;
                     View target=h.stage.getVisibility()==VISIBLE?h.stage:h.content;
                     ArrayList<View> candidates=target.getFocusables(FOCUS_FORWARD);
                     for(View child:candidates)if(child!=target&&child.isShown()&&child.isClickable()&&child.requestFocus())return true;

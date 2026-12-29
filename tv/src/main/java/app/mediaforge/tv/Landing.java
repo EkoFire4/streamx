@@ -25,10 +25,39 @@ final class Landing {
     private int generation;
     private View current;
     private String source;
+    private List<JSONObject> catalogues;
+    private int nextIndex;
+    private final List<Shelf> loaded=new ArrayList<>();
+    private static final class Shelf {
+        final String heading,type;
+        final JSONArray items;
+        Shelf(String heading,String type,JSONArray items){
+            this.heading=heading;this.type=type;this.items=items;
+        }
+    }
+    boolean focusTile(){return current!=null&&current.requestFocus();}
+    // Keep only catalogue data across navigation. Re-read progress after playback.
+    void restore(){
+        if(loaded.isEmpty()&&catalogues==null){h.landing();return;}
+        Landing next=new Landing(h);
+        next.source=source;next.catalogues=catalogues;next.nextIndex=nextIndex;
+        next.begin();
+        for(Shelf shelf:loaded)next.row(shelf.heading,shelf.type,shelf.items,false);
+        if(active!=null){
+            int index=active.resume?0:loaded.indexOf(active.shelf)+next.rows.size()-loaded.size();
+            if(index>=0&&index<next.rows.size()){
+                for(View tile:next.rows.get(index)){
+                    if(active.id.equals(tile.getTag())){tile.requestFocus();break;}
+                }
+            }
+        }
+        if(catalogues!=null)next.load(catalogues,nextIndex);
+    }
     private final class Entry {
         final String id,type,name;
         final JSONObject data;
         final boolean resume;
+        Shelf shelf;
         Entry(JSONObject m,String kind,boolean watching){
             data=m;resume=watching;
             id=watching?m.optString("key"):m.optString("imdb_id",m.optString("id"));
@@ -43,11 +72,14 @@ final class Landing {
         v.setEllipsize(TextUtils.TruncateAt.END);v.setIncludeFontPadding(false);
         v.setPadding(0,0,0,h.dp(5));return v;
     }
-    void start(){
+    private void begin(){
         h.screen("Home","Loading your collections…");generation=h.revision;
         draw();
         try{row("Continue Watching","",Library.rows(h,Library.WATCH),true);}
         catch(Exception e){h.problem(e);}
+    }
+    void start(){
+        begin();
         h.work(()->{
             String custom=Vault.read(h,"catalog");
             if(custom==null&&h.builtin==null)h.builtin=Addons.defaults();
@@ -65,10 +97,11 @@ final class Landing {
                 }
             }
             if(chosen.size()==4)Collections.swap(chosen,1,2);
-            load(chosen,0);
+            catalogues=chosen;load(chosen,0);
         });
     }
     private void load(List<JSONObject> chosen,int index){
+        nextIndex=index;
         if(index>=chosen.size()){
             if(active==null)h.status.setText("No featured titles. Choose Movies, Series or Search.");
             return;
@@ -111,7 +144,7 @@ final class Landing {
         plot=label("",14,0xffe0e5ee,2);plot.setPadding(0,h.dp(3),0,h.dp(7));column.addView(plot);
         LinearLayout actions=h.line(true);actions.setTranslationX(-h.dp(4));column.addView(actions);
         play=h.button(actions,"▶  Play",this::launch);
-        info=h.button(actions,"More info",this::details);
+        info=h.button(actions,"More info",()->{if(active.resume)removeProgress();else details();});
         save=h.button(actions,"+",this::toggle);
         preview=new Trailer(h,frame,fit->{
             black.animate().alpha(fit==null?0f:1f).setDuration(280).start();
@@ -140,22 +173,32 @@ final class Landing {
         Entry a=active;
         if(a.id.startsWith("offline-"))h.launchPlayer(new Intent(h,Player.class).putExtra("job",a.id.substring(8)));
         else if(a.type.equals("series")&&!a.resume)open();
-        else h.go(h::landing,()->h.quick(a.id,a.name));
+        else h.go(this::restore,()->h.quick(a.id,a.name));
     }
     private void open(){
         Entry a=active;
-        h.go(h::landing,()->h.openTitle(a.id,a.type,a.name));
+        h.go(this::restore,()->h.openTitle(a.id,a.type,a.name));
     }
     private void details(){
         Entry a=active;
         JSONObject data=a.details();
-        h.go(h::landing,()->{
+        h.go(this::restore,()->{
             h.screen(a.name,data.optString("description",""));
             Runnable back=()->{h.history.pop();details();};
             h.button(h.content,a.type.equals("series")?"Episodes":"View sources",()->h.go(back,()->h.openTitle(a.id,a.type,a.name))).requestFocus();
             h.saveButton(a.id,a.type,a.name);
             h.content.addView(h.text(meta.getText().toString(),16,GOLD));
         });
+    }
+    private void removeProgress(){
+        Entry item=active;
+        new android.app.AlertDialog.Builder(h).setTitle("Remove from Continue Watching?")
+            .setMessage("This clears the saved position for "+item.name+". Downloaded files are kept.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Remove",(dialog,which)->{
+                if(h.visibleLanding!=this)return;
+                try{Library.update(h,Library.WATCH,item.id,null);restore();}
+                catch(Exception e){Toast.makeText(h,"Could not remove title",Toast.LENGTH_SHORT).show();}
+            }).show();
     }
     private void toggle(){
         try{
@@ -180,11 +223,12 @@ final class Landing {
         String desc=data.optString("description","");
         plot.setText(desc.equalsIgnoreCase("Plot unknown.")?"":desc);
         play.setText(a.resume?"▶  Resume":a.type.equals("series")?"Episodes":"▶  Play");
-        info.setVisibility(a.resume?View.GONE:View.VISIBLE);save.setVisibility(info.getVisibility());
+        info.setText(a.resume?"Remove":"More info");save.setVisibility(a.resume?View.GONE:View.VISIBLE);
         try{if(!a.resume)saved(Library.find(h,Library.LIST,a.id)!=null);}catch(Exception ignored){}
         h.posters.backdrop(art,data.optString("background",data.optString("poster")));
     }
     void row(String heading,String type,JSONArray entries,boolean resume){
+        Shelf shelf=new Shelf(heading,type,entries);
         LinearLayout section=h.line(false);section.setPadding(h.dp(18),h.dp(2),0,0);
         TextView caption=label(heading,17,WHITE,1);caption.setTypeface(Typeface.DEFAULT_BOLD);
         caption.setPadding(h.dp(5),0,0,h.dp(5));section.addView(caption);
@@ -193,12 +237,12 @@ final class Landing {
         ArrayList<View> cards=new ArrayList<>();int y=rows.size();
         for(int i=0;i<entries.length()&&cards.size()<(resume?20:16);i++){
             JSONObject m=entries.optJSONObject(i);if(m==null)continue;
-            Entry a=new Entry(m,type,resume);
+            Entry a=new Entry(m,type,resume);a.shelf=shelf;
             if(!resume&&!a.id.matches("tt[0-9]{7,12}"))continue;
             if(!resume)known.put(a.id,m);
             int x=cards.size();
             FrameLayout card=new FrameLayout(h);card.setFocusableInTouchMode(true);card.setClickable(true);
-            card.setContentDescription(a.name);card.setClipToOutline(true);card.setBackground(h.bg(PANEL));
+            card.setTag(a.id);card.setContentDescription(a.name);card.setClipToOutline(true);card.setBackground(h.bg(PANEL));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(h.dp(resume?168:99),h.dp(resume?95:148));
             lp.setMargins(h.dp(5),h.dp(4),h.dp(5),h.dp(10));strip.addView(card,lp);cards.add(card);
             ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(image);
@@ -235,9 +279,10 @@ final class Landing {
             if(active==null)show(a,card);
         }
         if(cards.isEmpty())return;
+        if(!resume)loaded.add(shelf);
         rows.add(cards);shelves.addView(section);
         if(y==0){
-            h.trailer=preview;h.scroll.setVisibility(View.GONE);h.stage.setVisibility(View.VISIBLE);
+            h.visibleLanding=this;h.trailer=preview;h.scroll.setVisibility(View.GONE);h.stage.setVisibility(View.VISIBLE);
             cards.get(0).requestFocus();
         }
         if(!resume)refreshArt();
