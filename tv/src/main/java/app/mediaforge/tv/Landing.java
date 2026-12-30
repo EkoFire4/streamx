@@ -28,7 +28,8 @@ final class Landing {
     private List<JSONObject> catalogues;
     private int nextIndex;
     private static final String OFFLINE="offline";
-    private int listRow=-1;
+    private JSONArray offlineItems=new JSONArray();
+    private final Map<String,Integer> personalIndex=new HashMap<>();
     private static final String SAVED="saved";
     private final List<Shelf> loaded=new ArrayList<>();
     private static final class Shelf {
@@ -38,16 +39,17 @@ final class Landing {
             this.heading=heading;this.type=type;this.items=items;
         }
     }
+    private int personalRow(String type){Integer index=personalIndex.get(type);return index==null?-1:index;}
     boolean focusTile(){return current!=null&&current.requestFocus();}
     // Keep only catalogue data across navigation. Re-read progress after playback.
     void restore(){
         if(catalogues==null&&(loaded.isEmpty()||OFFLINE.equals(loaded.get(0).type))){h.landing();return;}
         Landing next=new Landing(h);
         next.source=source;next.catalogues=catalogues;next.nextIndex=nextIndex;
-        next.begin();
+        next.offlineItems=offlineItems;next.begin();
         for(Shelf shelf:loaded)next.row(shelf.heading,shelf.type,shelf.items,false);
         if(active!=null){
-            int index=active.resume?0:active.savedTitle?next.listRow:loaded.indexOf(active.shelf)+next.rows.size()-loaded.size();
+            int index=active.resume||active.savedTitle||active.offline?next.personalRow(active.shelf.type):loaded.indexOf(active.shelf)+next.rows.size()-loaded.size();
             if(index>=0&&index<next.rows.size()){
                 for(View tile:next.rows.get(index)){
                     if(active.id.equals(tile.getTag())){tile.requestFocus();break;}
@@ -62,7 +64,7 @@ final class Landing {
         final boolean resume,savedTitle,offline;
         Shelf shelf;
         Entry(JSONObject m,String kind,boolean watching){
-            data=m;offline=OFFLINE.equals(kind);resume=watching;savedTitle=SAVED.equals(kind);
+            data=m;offline=OFFLINE.equals(kind);resume=watching;savedTitle=SAVED.equals(kind)||Library.FAV.equals(kind);
             id=(watching||savedTitle)?m.optString("key"):m.optString("imdb_id",m.optString("id"));
             type=savedTitle?m.optString("type","movie"):kind;name=m.optString((watching||savedTitle)?"title":"name",id);
         }
@@ -79,15 +81,21 @@ final class Landing {
         h.screen("Home","Loading your collections…");generation=h.revision;
         draw();
         try{
-            row("Continue Watching","",Library.rows(h,Library.WATCH),true);
-            row("My List",SAVED,Library.rows(h,Library.LIST),false);
+            HomeRows layout=new HomeRows(h,HomeRows.PERSONAL,HomeRows.LOCAL);
+            for(String id:layout.order){
+                if(layout.hidden.contains(id))continue;
+                if("offline".equals(id)){offlineRow(offlineItems);continue;}
+                boolean watch=Library.WATCH.equals(id);
+                String kind=watch?"":Library.LIST.equals(id)?SAVED:id;
+                row(HomeRows.LABELS.get(HomeRows.LOCAL.indexOf(id)),kind,Library.rows(h,id),watch);
+            }
         }
         catch(Exception e){h.problem(e);}
     }
     void start(){
-        begin();
+        h.screen("Home","Loading your collections…");
         h.work(()->Transfers.offlineShelf(h),items->{
-            offlineRow(items);
+            offlineItems=items;begin();
             loadManifest();
         });
     }
@@ -101,24 +109,17 @@ final class Landing {
             source=custom==null?h.builtin:custom;
             return Api.get(source+"manifest.json").getJSONArray("catalogs");
         },list->{
-            ArrayList<JSONObject> chosen=new ArrayList<>();
-            for(String type:new String[]{"movie","series"}){
-                int n=0;
-                for(int i=0;i<list.length()&&n<2;i++){
-                    JSONObject r=list.optJSONObject(i);
-                    if(r!=null&&type.equals(r.optString("type"))){
-                        chosen.add(r);n++;
-                    }
-                }
-            }
-            if(chosen.size()==4)Collections.swap(chosen,1,2);
-            catalogues=chosen;load(chosen,0);
+            catalogues=HomeRows.featured(h,list);
+            load(catalogues,0);
         });
     }
     private void load(List<JSONObject> chosen,int index){
         nextIndex=index;
         if(index>=chosen.size()){
-            if(active==null)h.status.setText("No featured titles. Choose Movies, Series or Search.");
+            if(active==null){
+                h.status.setText("No featured titles. Choose Movies, Series or Search.");
+                h.button(h.content,"Customise Home",h::settings).requestFocus();
+            }
             return;
         }
         JSONObject r=chosen.get(index);
@@ -318,8 +319,8 @@ final class Landing {
             if(active==null)show(a,card);
         }
         if(cards.isEmpty())return;
-        if(SAVED.equals(type))listRow=y;
-        else if(!resume)loaded.add(shelf);
+        if(resume||SAVED.equals(type)||Library.FAV.equals(type)||OFFLINE.equals(type))personalIndex.put(type,y);
+        else loaded.add(shelf);
         rows.add(cards);shelves.addView(section);
         if(y==0){
             h.visibleLanding=this;h.trailer=preview;h.scroll.setVisibility(View.GONE);h.stage.setVisibility(View.VISIBLE);

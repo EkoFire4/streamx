@@ -5,7 +5,7 @@ import org.json.*;
 
 /** Local encrypted shelves. Never retain stream tickets or add-on URLs. */
 final class Library {
-    static final String LIST="my-list", WATCH="watch-history";
+    static final String LIST="my-list", WATCH="watch-history", FAV="favourites", DONE="finished";
     static synchronized JSONArray rows(Context c,String shelf)throws Exception{
         String raw=Vault.read(c,Profiles.shelf(Profiles.active,shelf));
         return raw==null?new JSONArray():new JSONArray(raw);
@@ -20,14 +20,14 @@ final class Library {
         if(item!=null)next.put(item.put("key",key));
         for(int i=0;i<old.length();i++){
             JSONObject row=old.getJSONObject(i);
-            if(!key.equals(row.getString("key"))&&(!WATCH.equals(shelf)||next.length()<60))next.put(row);
+            if(!key.equals(row.getString("key"))&&(!(WATCH.equals(shelf)||DONE.equals(shelf))||next.length()<60))next.put(row);
         }
         Vault.save(c,Profiles.shelf(Profiles.active,shelf),next.length()==0?null:next.toString());
     }
     static synchronized void removeOffline(Context c,String job)throws Exception{
         JSONArray people=Profiles.all(c);
-        for(int i=0;i<people.length();i++){
-            String name=Profiles.shelf(people.getJSONObject(i).getString("id"),WATCH);
+        for(int i=0;i<people.length();i++)for(String shelf:new String[]{WATCH,DONE}){
+            String name=Profiles.shelf(people.getJSONObject(i).getString("id"),shelf);
             String raw=Vault.read(c,name);
             if(raw==null)continue;
             JSONArray rows=new JSONArray(raw);
@@ -40,6 +40,7 @@ final class Library {
     }
     static void progress(Context c,String key,String title,long ms,long duration,boolean ended)throws Exception{
         if(key==null)return;
+        if(ended)update(c,DONE,key,new JSONObject().put("title",title).put("finished",System.currentTimeMillis()));
         if(ended||ms<5000||(duration>0&&ms>=duration*.97)){
             if(find(c,WATCH,key)!=null)update(c,WATCH,key,null);
         }else update(c,WATCH,key,new JSONObject().put("title",title).put("position",ms).put("duration",duration));

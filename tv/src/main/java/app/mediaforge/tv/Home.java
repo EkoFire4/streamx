@@ -249,11 +249,22 @@ public final class Home extends Activity {
         showingLibrary=true;
         try{
             boolean first=true;
-            for(String shelf:new String[]{Library.WATCH,Library.LIST}){
+            for(String shelf:new String[]{Library.WATCH,Library.FAV,Library.LIST,Library.DONE}){
                 boolean watch=shelf.equals(Library.WATCH);
-                content.addView(text(watch?"Continue Watching":"My List",19,GOLD));
+                boolean done=shelf.equals(Library.DONE),fav=shelf.equals(Library.FAV);
+                content.addView(text(watch?"Continue Watching":done?"Recently finished":fav?"★  Favourites":"My List",19,GOLD));
                 JSONArray items=Library.rows(this,shelf);
-                if(items.length()==0)content.addView(text(watch?"Play a movie or episode to save your place.":"Save titles from a movie or series page.",14,MUTED));
+                if(items.length()==0)content.addView(text(watch?"Play a movie or episode to save your place.":done?"Completed movies and episodes appear here.":"Save titles from a movie or series page.",14,MUTED));
+                if((watch||done)&&items.length()>0){
+                    String label=watch?"Clear Continue Watching":"Clear finished history";
+                    button(content,label,()->new AlertDialog.Builder(this).setTitle(label+"?")
+                        .setMessage(watch?"Remove all resume positions for this profile? Downloads are kept.":
+                            "Remove finished titles for this profile? Resume positions and downloads are kept.")
+                        .setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,index)->{
+                            try{Vault.save(this,Profiles.shelf(Profiles.active,shelf),null);library();}
+                            catch(Exception e){problem(e);}
+                        }).show());
+                }
                 for(int i=0;i<items.length();i++){
                     JSONObject item=items.getJSONObject(i);
                     String key=item.getString("key"),title=item.getString("title");
@@ -263,7 +274,7 @@ public final class Home extends Activity {
                     LinearLayout row=line(true);content.addView(row);
                     TextView entry=button(row,prefix+title,()->{
                         if(offline)launchPlayer(new Intent(this,Player.class).putExtra("job",key.substring(8)));
-                        else if(watch)go(this::library,()->quick(key,title));
+                        else if(watch||done)go(this::library,()->quick(key,title));
                         else go(this::library,()->openTitle(key,item.optString("type","movie"),title));
                     });
                     entry.setMaxLines(2);entry.setEllipsize(TextUtils.TruncateAt.END);
@@ -283,14 +294,17 @@ public final class Home extends Activity {
         }catch(Exception e){problem(e);}
     }
     void saveButton(String id,String type,String title){
+        shelfButton(id,type,title,Library.LIST,"+   Add to My List","✓   Remove from My List");
+        shelfButton(id,type,title,Library.FAV,"☆   Add to favourites","★   Remove from favourites");
+    }
+    private void shelfButton(String id,String type,String title,String shelf,String addText,String removeText){
         try{
-            boolean saved=Library.find(this,Library.LIST,id)!=null;
-            TextView v=button(content,saved?"✓   Remove from My List":"+   Add to My List",()->{});
+            TextView v=button(content,Library.find(this,shelf,id)==null?addText:removeText,()->{});
             v.setOnClickListener(view->{
                 try{
-                    boolean add=Library.find(this,Library.LIST,id)==null;
-                    Library.update(this,Library.LIST,id,add?new JSONObject().put("title",title).put("type",type):null);
-                    v.setText(add?"✓   Remove from My List":"+   Add to My List");
+                    boolean add=Library.find(this,shelf,id)==null;
+                    Library.update(this,shelf,id,add?new JSONObject().put("title",title).put("type",type):null);
+                    v.setText(add?removeText:addText);
                 }catch(Exception e){problem(e);}
             });
         }catch(Exception e){problem(e);}
@@ -466,11 +480,11 @@ public final class Home extends Activity {
     }
     private int openSection=-1;
     private final String[] groups={"Account, profiles & linked browser","Catalogues & stream add-ons",
-        "Playback & source quality","Home trailers","Downloads & storage","App updates"};
+        "Playback & source quality","Home rows & trailers","Downloads & storage","App updates"};
     void settings(){settings(-1,0);}
     private void settings(int expanded,int focus){
         sidebar.select(4);
-        screen("Settings","Select a section to expand it. Back closes the section. Preferences apply to all profiles.");
+        screen("Settings","Select a section to expand it. Back closes the section. Home rows are personal. Other settings are shared.");
         openSection=expanded;
         for(int n=0;n<groups.length;n++){
             final int index=n;
@@ -520,6 +534,8 @@ public final class Home extends Activity {
             Timing.REWIND.show(this);
             break;
         case 3:
+            button(content,"Arrange personal rows",()->go(restore,()->HomeRows.edit(this,true)));
+            button(content,"Arrange catalogue rows",()->go(restore,()->HomeRows.edit(this,false)));
             toggle("trailers","Autoplay trailers",true);
             Timing.TRAILER.show(this);
             toggle("trailerSound","Trailer sound",false);
