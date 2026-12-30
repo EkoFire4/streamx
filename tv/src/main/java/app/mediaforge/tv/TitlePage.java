@@ -34,16 +34,52 @@ final class TitlePage {
         }
         return TextUtils.join(", ",out);
     }
+    final Map<String,String> downloads=new HashMap<>();
+    void indexDownloads(JSONArray files){
+        downloads.clear();
+        for(int i=0;i<files.length();i++){
+            JSONObject file=files.optJSONObject(i);
+            if(file==null)continue;
+            String media=file.optString("media"),job=file.optString("id");
+            if((media.equals(id)||media.startsWith(id+":"))&&Rules.id(media)
+                &&job.matches("offline-[a-f0-9-]{36}")&&!downloads.containsKey(media))
+                downloads.put(media,job.substring(8));
+        }
+    }
+    JSONArray history(String shelf)throws Exception{
+        JSONArray rows=Library.rows(h,shelf);
+        if(downloads.isEmpty())return rows;
+        Map<String,String> ids=new HashMap<>();
+        for(Map.Entry<String,String> entry:downloads.entrySet())ids.put("offline-"+entry.getValue(),entry.getKey());
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.getJSONObject(i);
+            String media=ids.get(row.optString("key"));
+            if(media!=null)row.put("key",media).put("localCopy",true);
+        }
+        return rows;
+    }
+    void local(String key){
+        String job=downloads.get(key);
+        try{
+            JSONObject record=Transfers.load(h,job);
+            if(!key.equals(record.optString("media"))||!job.equals(record.optString("job"))
+                ||!Transfers.complete(Transfers.file(h,record,true),record.optLong("size")))throw new java.io.IOException();
+            h.launchPlayer(new android.content.Intent(h,Player.class).putExtra("job",job));
+        }catch(Exception e){h.status.setText("Saved copy unavailable. Reconnect storage or choose a source.");}
+    }
     void show(JSONObject seed){
         if(!id.matches("tt[0-9]{7,12}")||!("series".equals(type)||"movie".equals(type))){
             h.screen(title,"Invalid title identifier");return;
         }
         meta=seed;
         render(true);
+        JSONArray[] saved=new JSONArray[1];
         h.work(()->{
+            saved[0]=Transfers.offlineShelf(h);
             try{return Api.get(Api.META+"/meta/"+type+"/"+id+".json").getJSONObject("meta");}
             catch(Exception unavailable){return null;}
         },data->{
+            indexDownloads(saved[0]);
             if(data==null){
                 render(false);
                 h.status.setText("Details unavailable. Check your connection.");
@@ -129,6 +165,7 @@ final class TitlePage {
         Runnable back=()->{if(loading)show(meta);else render(false);};
         if(movie){
             h.button(h.content,"▶   Quick Play",()->h.go(back,()->h.quick(id,title))).requestFocus();
+            if(!loading&&downloads.containsKey(id))h.button(h.content,"↓   Play saved copy",()->local(id));
             h.button(h.content,"View sources & downloads",()->h.go(back,()->h.sources(id,title)));
         }else if(!seasons.isEmpty()){
             h.button(h.content,"Episodes   ·   "+seasonName(selected)+"   ·   "+seasons.size()+" seasons",
@@ -211,12 +248,17 @@ final class TitlePage {
         try{
             java.text.SimpleDateFormat day=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US);
             day.setTimeZone(TimeZone.getTimeZone("UTC"));
-            Suggestion pick=suggest(Library.rows(h,Library.WATCH),Library.rows(h,Library.DONE),day.format(new Date()));
+            JSONArray watching=history(Library.WATCH);
+            Suggestion pick=suggest(watching,history(Library.DONE),day.format(new Date()));
             if(pick==null)return;
             String key=id+":"+pick.season+":"+pick.number;
             String label="S"+pick.season+" E"+pick.number+"   "+Api.episodeName(seasons.get(pick.season).get(pick.number));
             String action=pick.position>0?"Resume at "+Library.clock(pick.position):"Up next";
-            h.button(h.content,"▶   "+action+"   ·   "+label,()->h.go(back,()->h.quick(key,title+" · "+label)));
+            JSONObject progress=byKey(watching).get(key);
+            boolean localFirst=downloads.containsKey(key)&&(progress==null||progress.optBoolean("localCopy"));
+            if(localFirst)h.button(h.content,"↓   "+action+"   ·   "+label,()->local(key));
+            h.button(h.content,"▶   "+(localFirst?"Stream":action)+"   ·   "+label,()->h.go(back,()->h.quick(key,title+" · "+label)));
+            if(!localFirst&&downloads.containsKey(key))h.button(h.content,"↓   Play saved episode",()->local(key));
             h.button(h.content,"Show in season",()->{selected=pick.season;h.go(back,()->episodes(pick.number));});
         }catch(Exception e){h.problem(e);}
     }
@@ -225,7 +267,7 @@ final class TitlePage {
         Map<String,JSONObject> result=new HashMap<>();
         for(int i=0;i<items.length();i++){
             JSONObject item=items.optJSONObject(i);
-            if(item!=null)result.put(item.optString("key"),item);
+            if(item!=null&&!result.containsKey(item.optString("key")))result.put(item.optString("key"),item);
         }
         return result;
     }
@@ -237,8 +279,8 @@ final class TitlePage {
         h.screen(title,seasonName(selected)+"   /   "+(start+1)+"–"+end+" of "+rows.size());
         Map<String,JSONObject> progress=new HashMap<>(),done=new HashMap<>();
         try{
-            progress=byKey(Library.rows(h,Library.WATCH));
-            done=byKey(Library.rows(h,Library.DONE));
+            progress=byKey(history(Library.WATCH));
+            done=byKey(history(Library.DONE));
         }catch(Exception e){h.problem(e);}
         LinearLayout tools=h.line(true);h.content.addView(tools);
         h.button(tools,"▼   "+seasonName(selected),()->{
@@ -265,7 +307,7 @@ final class TitlePage {
             String key=id+":"+selected+":"+n;
             JSONObject e=rows.get(n),resume=progress.get(key);
             String name=Api.episodeName(e);
-            String label="S"+selected+" E"+n;
+            String label=(downloads.containsKey(key)?"↓ Saved   ·   ":"")+"S"+selected+" E"+n;
             String date=value(e,"released");
             if(date.length()>=10)label+="   ·   "+date.substring(0,10);
             if(resume!=null)label+="   ·   Resume "+Library.clock(resume.optLong("position"));
@@ -302,7 +344,14 @@ final class TitlePage {
                 GradientDrawable ring=h.bg(0);if(on)ring.setStroke(h.dp(3),GOLD);
                 card.setForeground(ring);card.setBackground(h.bg(on?0xff30394a:PANEL));
             });
-            card.setOnClickListener(v->h.go(()->episodes(n),()->h.sources(key,episodeTitle)));
+            card.setOnClickListener(v->{
+                Runnable sources=()->h.go(()->episodes(n),()->h.sources(key,episodeTitle));
+                if(!downloads.containsKey(key)){sources.run();return;}
+                new AlertDialog.Builder(h).setTitle(episodeTitle)
+                    .setItems(new String[]{"Play saved copy","View sources & downloads"},(d,choice)->{
+                        if(choice==0)local(key);else sources.run();
+                    }).show();
+            });
             if(n==focus)card.requestFocus();
         }
         if(end<numbers.size())h.button(h.content,"Next episodes   →",()->episodes(numbers.get(end)));

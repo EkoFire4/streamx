@@ -15,6 +15,19 @@ public class TitlePageTest {
         }
         return false;
     }
+    @Test public void savedCopiesMatchExactEpisode()throws Exception{
+        TitlePage page=new TitlePage(null,"tt1234567","series","Example");
+        String job=java.util.UUID.randomUUID().toString();
+        JSONArray files=new JSONArray();
+        for(String key:new String[]{"tt1234567:1:2","tt12345678:1:2","tt7654321:1:2"})
+            files.put(new JSONObject().put("id","offline-"+job).put("media",key));
+        files.put(new JSONObject().put("id","offline-invalid").put("media","tt1234567:1:3"));
+        page.indexDownloads(files);
+        assertEquals(1,page.downloads.size());
+        assertEquals(job,page.downloads.get("tt1234567:1:2"));
+        page.indexDownloads(new JSONArray());
+        assertTrue(page.downloads.isEmpty());
+    }
     @Test public void seriesProgressAndSeasonBoundary()throws Exception{
         TitlePage page=new TitlePage(null,"tt1234567","series","Example");
         page.index(new JSONArray("[{season:0,episode:1},{season:1,episode:1},{season:1,episode:2},"

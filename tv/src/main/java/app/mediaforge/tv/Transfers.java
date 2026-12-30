@@ -48,8 +48,9 @@ public final class Transfers extends Service {
                 File video=file(context,job,true);
                 long size=job.optLong("size");
                 if(!complete(video,size))continue;
+                String media=job.optString("media","");
                 entries.add(new JSONObject().put("id","offline-"+id).put("name",job.getString("title"))
-                    .put("size",size).put("modified",video.lastModified()));
+                    .put("media",Rules.id(media)?media:"").put("size",size).put("modified",video.lastModified()));
             }catch(Exception ignored){/* Unavailable storage or unreadable record. */}
         }
         Collections.sort(entries,(a,b)->Long.compare(b.optLong("modified"),a.optLong("modified")));
