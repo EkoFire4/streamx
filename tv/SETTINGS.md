@@ -106,3 +106,7 @@ Subtitle height offers 20 bottom margins from 4% to 80% per profile. Explicitly 
 ## TV 3.6.0
 
 Focus the timeline and use Left or Right to see a time preview. Offline files use the nearest available keyframe on Android 8.1 and later. Streaming previews use up to 48 in-memory snapshots sampled every five seconds during playback on Android 7 and later. Missing or unsupported frames show time only. No extra stream requests are made. Changing source or leaving the player clears the snapshots.
+
+## TV 3.7.0
+
+Press Menu → Scene bookmarks during playback. Save the time shown when the list opened, or select a saved time to jump or remove it. Teal marks indicate saved scenes. Each profile can keep 50 positions per title or episode, rounded down to seconds. Streamed and downloaded copies with the same IMDb and episode ID share positions. Different edits of a film may have different timings.
