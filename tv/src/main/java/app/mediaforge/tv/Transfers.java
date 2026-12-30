@@ -88,6 +88,7 @@ public final class Transfers extends Service {
         pump();
         return START_NOT_STICKY;
     }
+    private static volatile String retryLabel="";
     static volatile int changes;
     private void pump(){
         running="";
@@ -111,8 +112,11 @@ public final class Transfers extends Service {
             try{task.run();return;}
             catch(IOException e){
                 if(attempt>=3||(e instanceof Api.Failure&&!((Api.Failure)e).retry))throw e;
-                message="Interrupted. Retry "+(attempt+1)+" of 3";
-                delay.waitFor(2000<<attempt);
+                if(stop.get())return;
+                int wait=Math.max(2000<<attempt,e instanceof Api.Failure?((Api.Failure)e).retryMs:0);
+                retryLabel="Retry "+(attempt+1)+" of 3";
+                message=retryLabel+" in "+((wait+999)/1000)+" s";
+                delay.waitFor(wait);
             }
         }
     }
@@ -131,7 +135,11 @@ public final class Transfers extends Service {
                     DownloadQueue.resolve(this,current);
                     if(!stop.get())transfer(current);
                 },ms->{
-                    for(int n=0;n<ms&&!stop.get();n+=100)Thread.sleep(100);
+                    String label=retryLabel;
+                    for(int n=0;n<ms&&!stop.get();n+=100){
+                        if(n%1000==0)message=label+" in "+((ms-n+999)/1000)+" s";
+                        Thread.sleep(100);
+                    }
                 });
             }
         }catch(Api.Failure e){error=e.getMessage();blocked=e.pauseQueue;}
@@ -175,7 +183,7 @@ public final class Transfers extends Service {
                     if(start>0)throw new Api.Failure("Link expired. Remove the partial file and select the source again.");
                     throw new Api.Failure("Link expired. Select the source again.");
                 }
-                if(code>=400)throw Api.Failure.http(code);
+                if(code>=400)throw Api.Failure.http(code,h.getHeaderField("Retry-After"),System.currentTimeMillis());
                 Rules.validate(code,start,size,h.getHeaderField("Content-Range"),h.getHeaderField("Content-Length"));
                 String disposition=h.getHeaderField("Content-Disposition");
                 if(disposition==null||!disposition.startsWith("attachment;"))throw new IOException();

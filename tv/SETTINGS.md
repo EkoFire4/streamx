@@ -48,3 +48,9 @@ Library → For You uses a title you choose from Favourites, My List or Recently
 The optional Trakt integration requires your own registered Trakt OAuth application with redirect URI `urn:ietf:wg:oauth:2.0:oob`. Under Settings → Account, profiles & linked browser → Trakt enter its client ID and client secret directly on your trusted TV. Never share them or the activation code. Approve at https://trakt.tv/activate then select I approved access. Credentials and tokens use the profile's encrypted vault. Disconnect removes the local copy. Revoke access from your Trakt account separately.
 
 Library → Trakt reads your online watchlist, recommendations and history on demand. Use a title's Trakt watchlist action to add or remove it across linked devices. My List stays local. Send a finished title explicitly to publish its IMDb ID, episode number when applicable and completion time. Sending twice may create duplicate plays. There is no background upload, resume-position sync or automatic merging of local and cloud lists. Trakt items without IMDb IDs are skipped.
+
+## Downloads in 2.7
+
+Downloads shows internal and connected USB capacity, the selected destination, complete file sizes and partial bytes. Filter by Queue, Paused or failed, or Offline. Download next puts a waiting title directly behind the active transfer. Hold removes it from the queue and keeps its bytes. Resume adds it to the queue and starts processing if idle. Pause queue stops the active transfer. Cancel download and Delete require confirmation and remove the file.
+
+Speed and remaining time are estimates based on recent byte progress. Transient interruptions get up to three retries with minimum waits of 2, 4 and 8 seconds. HTTP 429 and 503 responses with a valid Retry-After up to two minutes respect that delay. Longer requests pause the queue for manual resumption. HTTP 429 without a valid delay also pauses it. A partial file is never appended to a different ticket.

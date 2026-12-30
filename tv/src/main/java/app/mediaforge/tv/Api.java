@@ -10,9 +10,30 @@ final class Api {
     static final String META="https://v3-cinemeta.strem.io";
     static class Failure extends IOException {
         final boolean pauseQueue,retry;
+        final int retryMs;
         Failure(String msg){this(msg,false,false);}
         Failure(String msg,boolean pauseQueue,boolean retry){
-            super(msg);this.pauseQueue=pauseQueue;this.retry=retry;
+            this(msg,pauseQueue,retry,0);
+        }
+        private Failure(String msg,boolean pauseQueue,boolean retry,int retryMs){
+            super(msg);this.pauseQueue=pauseQueue;this.retry=retry;this.retryMs=retryMs;
+        }
+        static Failure http(int status,String header,long now){
+            if(header==null||(status!=429&&status!=503))return http(status);
+            String value=header.trim();
+            long ms;
+            try{
+                if(value.matches("[0-9]+")){
+                    ms=value.length()>9?Long.MAX_VALUE:Long.parseLong(value)*1000L;
+                }else{
+                    java.text.SimpleDateFormat date=new java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss 'GMT'",java.util.Locale.US);
+                    date.setTimeZone(java.util.TimeZone.getTimeZone("GMT"));
+                    date.setLenient(false);
+                    ms=Math.max(0,date.parse(value).getTime()-now);
+                }
+            }catch(java.text.ParseException invalid){return http(status);}
+            if(ms>120000)return new Failure("Provider requested a long wait. Queue paused. Resume later.",true,false);
+            return new Failure("Provider busy (HTTP "+status+"). Resume the queue later.",true,true,(int)ms);
         }
         static Failure http(int status){
             return new Failure(status==429?"Provider busy. Resume later.":"Request failed (HTTP "+status+"). Check connection and account.",
@@ -32,7 +53,7 @@ final class Api {
         HttpURLConnection h=open(url);
         try{
             int status=h.getResponseCode();
-            if(status!=200)throw Failure.http(status);
+            if(status!=200)throw Failure.http(status,h.getHeaderField("Retry-After"),System.currentTimeMillis());
             try(InputStream in=h.getInputStream()){
                 ByteArrayOutputStream out=new ByteArrayOutputStream();
                 byte[] b=new byte[16384];int n;

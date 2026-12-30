@@ -10,6 +10,46 @@ import java.io.*;
 import java.util.*;
 
 public class QueueTest {
+    @Test public void providerWaitsAndRateReset()throws Exception{
+        Transfers.stop.set(false);
+        List<Integer> waits=new ArrayList<>();
+        Transfers.retry(()->{
+            if(waits.isEmpty())throw Api.Failure.http(429,"11",0);
+            if(waits.size()==1)throw Api.Failure.http(503,"Thu, 01 Jan 1970 00:00:09 GMT",1000);
+        },waits::add);
+        assertEquals(Arrays.asList(11000,8000),waits);
+        assertFalse(Api.Failure.http(429,"invalid",0).retry);
+        assertTrue(Api.Failure.http(503,"121",0).pauseQueue);
+        assertFalse(Api.Failure.http(503,"121",0).retry);
+        assertFalse(Api.Failure.http(403,"10",0).retry);
+        DownloadMeter meter=new DownloadMeter();
+        assertEquals(0,meter.sample(0,9000));
+        assertEquals(4000,meter.sample(1000,13000));
+        assertEquals(0,meter.sample(2000,1000));
+        assertEquals(0,meter.sample(9000,9000));
+    }
+    @Test public void arrangeAndHold()throws Exception{
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(DownloadQueue.ids(c).isEmpty());
+        assertTrue(Transfers.running.isEmpty());
+        List<JSONObject> entries=DownloadQueue.season("tt9876512","Series",new JSONArray("[{season:2,episode:1},{season:2,episode:2},{season:2,episode:3}]"),2);
+        DownloadQueue.add(c,entries,c.getFilesDir());
+        List<String> ids=DownloadQueue.ids(c);
+        try{
+            Transfers.running=ids.get(0);
+            DownloadQueue.arrange(c,ids.get(2),false);
+            assertEquals(Arrays.asList(ids.get(0),ids.get(2),ids.get(1)),DownloadQueue.ids(c));
+            try{DownloadQueue.arrange(c,ids.get(0),true);fail("Held active item");}catch(Api.Failure expected){}
+            File part=Transfers.file(c,Transfers.load(c,ids.get(2)),false);
+            try(FileOutputStream out=new FileOutputStream(part)){out.write(5);}
+            DownloadQueue.arrange(c,ids.get(2),true);
+            assertEquals(1,part.length());
+            assertEquals(ids.subList(0,2),DownloadQueue.ids(c));
+            Transfers.running="";
+            DownloadQueue.arrange(c,ids.get(1),false);
+            assertEquals(ids.get(1),DownloadQueue.ids(c).get(0));
+        }finally{Transfers.running="";for(String id:ids)Transfers.remove(c,id);}
+    }
     @Test public void retryPolicy()throws Exception{
         Transfers.stop.set(false);
         List<Integer> waits=new ArrayList<>();
