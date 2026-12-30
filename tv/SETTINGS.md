@@ -122,3 +122,7 @@ Select All shelves to filter the Library by viewing progress, favourites, My Lis
 Open Library → Collections, then select a collection. Pin to Home shows it after the personal rows. Up to four collections can be pinned per profile. Empty rows stay hidden. Cover selects a title for the card and the first position on Home. The remaining items appear alphabetically up to 16 total. The complete list stays in Library.
 
 Artwork requests send the displayed IMDb IDs to images.metahub.space. Collection names and profile names stay on the device.
+
+## TV 4.0.0
+
+Episode cards show available stills, air dates, descriptions and profile progress. Browse 12 episodes at a time and use Previous or Next for longer seasons. Download season still covers the whole season. Devices reporting low RAM use a smaller artwork cache and fewer concurrent image requests.
