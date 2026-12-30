@@ -47,6 +47,13 @@ final class Api {
     static JSONArray search(String type,String q)throws Exception{
         return get(META+"/catalog/"+type+"/top"+(q.isEmpty()?"":"/search="+Uri.encode(q))+".json").getJSONArray("metas");
     }
+    static int episodeNumber(JSONObject row){
+        return row.optInt("episode",row.optInt("number",-1));
+    }
+    static String episodeName(JSONObject row){
+        String title=row.isNull("title")?"":row.optString("title").trim();
+        return title.isEmpty()&&!row.isNull("name")?row.optString("name"):title;
+    }
     static JSONArray episodes(String id)throws Exception{
         return get(META+"/meta/series/"+id+".json").getJSONObject("meta").getJSONArray("videos");
     }
