@@ -17,6 +17,7 @@ public final class Player extends Activity {
     private ExoPlayer engine;
     Recovery recovery;
     SubtitleTiming timing;
+    ExternalCaptions external;
     PlayerView view;
     private static final int[] MODES={
         androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -31,16 +32,20 @@ public final class Player extends Activity {
         getSharedPreferences("prefs",0).edit().putInt(Profiles.shelf(Profiles.active,option),value).apply();
     }
     void applyCaptions(){
-        SubtitleView subtitles=view.getSubtitleView();
+        style(view.getSubtitleView());
+        if(external!=null)style(external.overlay);
+    }
+    private void style(SubtitleView subtitles){
         if(subtitles==null)return;
-        int size=preference("captionSize",4),style=preference("captionStyle",4);
+        subtitles.setBottomPaddingFraction(new float[]{.08f,.16f,.25f,.35f}[preference("captionHeight",4)]);
+        int size=preference("captionSize",4),style=preference("captionStyle",5);
         subtitles.setApplyEmbeddedStyles(style==0);
         subtitles.setApplyEmbeddedFontSizes(size==0&&style==0);
         if(size==0)subtitles.setUserDefaultTextSize();
         else subtitles.setFractionalTextSize(new float[]{0f,.042f,.065f,.08f}[size]);
         if(style==0)subtitles.setUserDefaultStyle();
         else subtitles.setStyle(new CaptionStyleCompat(
-            style==2?0xffffdf56:0xffffffff,style==3?0xe6000000:0,0,
+            style==2||style==4?0xffffdf56:0xffffffff,style==4?0xff000000:style==3?0xe6000000:0,0,
             style==3?CaptionStyleCompat.EDGE_TYPE_NONE:CaptionStyleCompat.EDGE_TYPE_OUTLINE,
             0xff000000,null));
     }
@@ -119,6 +124,7 @@ public final class Player extends Activity {
     }
     @Override protected void onPause(){
         cancelNext();
+        if(external!=null)external.pause();
         if(menu!=null)menu.close();
         super.onPause();
     }
@@ -154,6 +160,7 @@ public final class Player extends Activity {
         if(b!=null)position=b.getLong("position");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         view=new PlayerView(this);
+        external=new ExternalCaptions(this,media);
         applyPicture();
         applyCaptions();
         setContentView(view);
@@ -205,6 +212,7 @@ public final class Player extends Activity {
             engine=new ExoPlayer.Builder(this,timing).setSeekBackIncrementMs(skip).setSeekForwardIncrementMs(skip).build();
             menu=new PlaybackMenu(this,engine);
             menu.applyAudioPreference();
+            menu.applySubtitlePreference();
             view.setPlayer(engine);view.requestFocus();
             java.util.ArrayList<String> urls=getIntent().getStringArrayListExtra("backups");
             if(id==null&&urls!=null&&!urls.isEmpty()){
@@ -240,6 +248,7 @@ public final class Player extends Activity {
             });
             rendered=false;view.postDelayed(tick,15000);
             engine.setMediaItem(MediaItem.fromUri(uri));engine.seekTo(position);engine.prepare();engine.play();
+            external.start();
         }catch(Exception e){finish();}
     }
     private void playbackFailed(){
@@ -248,7 +257,17 @@ public final class Player extends Activity {
         finish();
     }
     protected void onSaveInstanceState(Bundle b){b.putLong("position",engine==null?position:engine.getCurrentPosition());super.onSaveInstanceState(b);}
+    @Override protected void onActivityResult(int code,int result,android.content.Intent data){
+        super.onActivityResult(code,result,data);
+        if(code==ExternalCaptions.PICK&&result==RESULT_OK&&data!=null&&data.getData()!=null&&external!=null)
+            external.load(data.getData(),null,"Local file");
+    }
+    @Override protected void onDestroy(){
+        if(external!=null)external.close();
+        super.onDestroy();
+    }
     protected void onStop(){
+        if(external!=null)external.stop();
         if(recovery!=null){recovery.close();recovery=null;}
         if(view==null){super.onStop();return;}
         sleepAfter(0);menu=null;view.removeCallbacks(tick);checkpoint();
