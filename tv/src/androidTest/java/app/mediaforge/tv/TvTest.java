@@ -10,6 +10,25 @@ public class TvTest {
         assertEquals("abc-123_XYZ",Trailer.video(new org.json.JSONObject("{trailerStreams:[{ytId:'abc-123_XYZ'}]}")));
         assertEquals("cdx31ak4KbQ",Trailer.video(new org.json.JSONObject("{trailers:[{source:'cdx31ak4KbQ',type:'Trailer'}]}")));
     }
+    @Test public void posterPreviewUpdatesInPlace(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                String old=prefs.getString("posterSize",null);
+                try{
+                    prefs.edit().putString("posterSize","Small").apply();
+                    Home.PosterPreview preview=a.new PosterPreview();
+                    int width=preview.getChildAt(0).getLayoutParams().width;
+                    prefs.edit().putString("posterSize","Large").apply();
+                    preview.render();
+                    assertEquals(3,preview.getChildCount());
+                    assertFalse(preview.hasFocusable());
+                    assertTrue(preview.getChildAt(0).getLayoutParams().width>width);
+                    assertEquals(a.dp(a.posterSize(148)),preview.getChildAt(1).getLayoutParams().height);
+                }finally{prefs.edit().putString("posterSize",old).apply();}
+            });
+        }
+    }
     @Test public void appearancePreferences(){
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(a->{

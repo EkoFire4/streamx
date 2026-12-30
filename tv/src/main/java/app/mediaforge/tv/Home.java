@@ -110,7 +110,7 @@ public final class Home extends Activity {
             int step=key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1;
             int index=parent.indexOfChild(view);
             View next=parent.getChildAt(index+=step);
-            while(next instanceof TextView&&!next.isFocusable())next=parent.getChildAt(index+=step);
+            while((next instanceof TextView&&!next.isFocusable())||next instanceof PosterPreview)next=parent.getChildAt(index+=step);
             if(!(next instanceof TextView)||!next.isFocusable())return false;
             if(!next.requestFocus())return false;
             next.requestRectangleOnScreen(new Rect(0,0,next.getWidth(),next.getHeight()));
@@ -514,13 +514,43 @@ public final class Home extends Activity {
             refresh.run();
         });
     }
+    final class PosterPreview extends LinearLayout {
+        PosterPreview(){
+            super(Home.this);
+            setGravity(Gravity.CENTER);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            render();
+        }
+        void render(){
+            removeAllViews();
+            int[] colors={0xff285965,0xff884533,0xff414378};
+            String[] titles={"TIDE","EMBER","ORBIT"};
+            for(int i=0;i<titles.length;i++){
+                TextView card=text(titles[i],12,WHITE);
+                card.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+                card.setPadding(0,0,0,dp(14));
+                card.setLetterSpacing(.12f);
+                GradientDrawable shape=posterBg(colors[i]);
+                shape.setColors(new int[]{colors[i],0xff101522});
+                shape.setOrientation(GradientDrawable.Orientation.TL_BR);
+                if(i==1)shape.setStroke(dp(3),GOLD);
+                card.setBackground(shape);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(posterSize(99)),dp(posterSize(148)));
+                lp.setMargins(posterGap(5),dp(4),posterGap(5),dp(4));
+                addView(card,lp);
+            }
+        }
+    }
     void choice(String key,String label,String[] values){
+        choice(key,label,values,()->{});
+    }
+    void choice(String key,String label,String[] values,Runnable changed){
         SharedPreferences prefs=getSharedPreferences("prefs",0);
         TextView option=button(content,label+"   ·   "+prefs.getString(key,values[0]),()->{});
         option.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(label)
             .setSingleChoiceItems(values,Arrays.asList(values).indexOf(prefs.getString(key,values[0])),(d,index)->{
                 prefs.edit().putString(key,values[index]).apply();
-                option.setText(label+"   ·   "+values[index]);d.dismiss();
+                option.setText(label+"   ·   "+values[index]);d.dismiss();changed.run();
             }).show());
     }
     private int openSection=-1;
@@ -633,10 +663,21 @@ public final class Home extends Activity {
             }
             break;
         case 6:
-            choice("posterSize","Poster size",new String[]{"Standard","Small","Large"});
-            choice("posterEdge","Poster corners",new String[]{"Rounded","Square","Soft"});
-            choice("posterGap","Poster spacing",new String[]{"Standard","Compact","Wide"});
+            PosterPreview preview=new PosterPreview();
+            choice("posterSize","Poster size",new String[]{"Standard","Small","Large"},preview::render);
+            choice("posterEdge","Poster corners",new String[]{"Rounded","Square","Soft"},preview::render);
+            content.addView(preview,new LinearLayout.LayoutParams(-1,dp(182)));
+            choice("posterGap","Poster spacing",new String[]{"Standard","Compact","Wide"},preview::render);
             toggle("amoled","AMOLED black background",false);
+            button(content,"Restore appearance defaults",()->new AlertDialog.Builder(this)
+                .setTitle("Restore appearance defaults?")
+                .setMessage("Reset poster size, corners and spacing, and turn off AMOLED black for all profiles.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Restore",(dialog,which)->{
+                    getSharedPreferences("prefs",0).edit().remove("posterSize").remove("posterEdge")
+                        .remove("posterGap").remove("amoled").apply();
+                    applyAppearance();
+                    restore.run();
+                }).show());
             break;
         case 5:
             try{button(content,"Check for updates   ·   v"+Updates.installed(this).versionName,()->Updates.check(this,true));}
