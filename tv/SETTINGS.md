@@ -84,3 +84,9 @@ Title pages and For You use the active profile to exclude favourites, My List, i
 Under Playback & source quality, choose a next-episode delay of 5, 10 (default), 15 or 30 seconds. Still watching? defaults to Never. Choose 1–4 episodes to require confirmation after that many consecutive episodes. Play now starts a fresh count. Cancel or Back dismisses the prompt. The count follows automatic transitions through Quick Play and offline playback.
 
 In the player, Sleep timer → Stop after this title ends playback without starting another episode. This does not change your autoplay preference.
+
+## TV 3.3.0
+
+In Downloads & storage, enable Smart Downloads per profile to queue the following episode after the first frame. Requires a connected MediaForge account. The lookup sends the series ID to Cinemeta. The queue respects existing size and storage settings. Unmetered by default, checked at lookup and transfer start. A network change during transfer does not stop it.
+
+Cleanup is separately opt-in. Finish a Smart offline episode and exit the player to remove that copy. Manual downloads and other profiles’ Smart copies are retained. Downloads are shared across profiles.

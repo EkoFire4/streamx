@@ -432,11 +432,7 @@ public final class Home extends Activity {
             content.addView(text("Play or save adds the cached file to TorBox if needed. Storage is set in Settings.",14,MUTED));
         }
     }
-    File storage()throws Exception{
-        String saved=getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath());
-        for(File f:Transfers.locations(this))if(f.getAbsolutePath().equals(saved))return f;
-        throw new Api.Failure("Reconnect storage or select Internal in Settings.");
-    }
+    File storage()throws Exception{return SmartDownloads.storage(this);}
     void toggle(String key,String label,boolean initial){
         android.content.SharedPreferences prefs=getSharedPreferences("prefs",0);
         TextView row=button(content,"",()->{});
@@ -553,6 +549,11 @@ public final class Home extends Activity {
             toggle("trailerSound","Trailer sound",false);
             break;
         case 4:
+            content.addView(text("Smart Downloads   ·   Current profile",16,GOLD));
+            toggle(SmartDownloads.pref("enabled"),"Download next episode when playback starts",false);
+            toggle(SmartDownloads.pref("unmetered"),"Start only on unmetered networks",true);
+            toggle(SmartDownloads.pref("cleanup"),"Remove finished Smart Downloads on exit",false);
+            content.addView(text("Requires MediaForge. Checks Cinemeta for the next episode, including during offline playback when connected. Downloads are shared. Manual saves are kept.",14,MUTED));
             content.addView(text("Download location   /   App files are removed on uninstall",15,MUTED));
             for(File dir:Transfers.locations(this)){
                 boolean active=dir.getAbsolutePath().equals(getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath()));
@@ -756,6 +757,7 @@ public final class Home extends Activity {
                 if(filter!=0&&filter!=group)continue;
                 shown++;
                 String prefix=queued?"#"+(queue.indexOf(id)+1)+"   ":"";
+                if(job.has("smartOwner"))prefix+="Smart   ·   ";
                 content.addView(text(prefix+job.getString("title"),18,WHITE));
                 String location=done.getParentFile().equals(getFilesDir())?"Internal":"USB";
                 TextView info=text(saved?"Offline  ·  "+amount(size)+"  ·  "+location:"",14,MUTED);

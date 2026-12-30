@@ -54,7 +54,7 @@ public final class Player extends Activity {
     }
     private long position;
     private String key,title;
-    private boolean rendered,ended;
+    private boolean rendered,ended,smartChecked;
     private String media;
     PlaybackMenu menu;
     android.app.AlertDialog countdown;
@@ -254,7 +254,13 @@ public final class Player extends Activity {
                 },20000);
             }
             engine.addListener(new androidx.media3.common.Player.Listener(){
-                public void onRenderedFirstFrame(){rendered=true;Providers.playback(getIntent().getStringExtra("provider"),true);}
+                public void onRenderedFirstFrame(){
+                    rendered=true;
+                    if(!smartChecked){
+                        smartChecked=true;
+                        SmartDownloads.start(Player.this,media,title);
+                    }
+                    Providers.playback(getIntent().getStringExtra("provider"),true);}
                 public void onPlaybackStateChanged(int state){
                     ended=state==androidx.media3.common.Player.STATE_ENDED;
                     if(ended){checkpoint();checkNext();}else cancelNext();
@@ -288,7 +294,12 @@ public final class Player extends Activity {
         if(recovery!=null){recovery.close();recovery=null;}
         if(view==null){super.onStop();return;}
         sleepAfter(0);menu=null;view.removeCallbacks(tick);checkpoint();
+        boolean finishedOffline=engine!=null&&rendered&&ended&&isFinishing();
         if(engine!=null){position=engine.getCurrentPosition();view.setPlayer(null);engine.release();engine=null;}
+        if(finishedOffline){
+            try{SmartDownloads.cleanup(this,getIntent().getStringExtra("job"));}
+            catch(Exception e){Transfers.message="Smart cleanup failed. Check Downloads.";}
+        }
         if(!isFinishing()&&getIntent().hasExtra("profile")){
             try{if(Profiles.current(this).has("pin")){Profiles.unlocked=false;finish();}}
             catch(Exception e){Profiles.unlocked=false;finish();}
