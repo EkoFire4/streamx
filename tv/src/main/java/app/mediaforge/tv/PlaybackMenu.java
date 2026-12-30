@@ -21,7 +21,10 @@ final class PlaybackMenu {
             .setItems(new String[]{"Audio track","Subtitles","Playback speed","Start over","Picture size","Subtitle size","Subtitle style",
                 "Sleep timer   ·   "+(host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off"),
                 "Subtitle timing   ·   "+offset(),"Preferred audio language","Playback statistics",
-                "Next source   ·   "+backups+" available"},(d,i)->{
+                "Next source   ·   "+backups+" available","External subtitles","Preferred subtitle language","Subtitle height"},(d,i)->{
+                if(i==12)host.external.menu();
+                if(i==13)subtitlePreference();
+                if(i==14)captionHeight();
                 if(i==8)sync();
                 if(i==9)audioPreference();
                 if(i==10)statistics();
@@ -39,6 +42,27 @@ final class PlaybackMenu {
             }).show();
     }
     private static final String[] AUDIO={"","en","fr","es","de","it","pt","nl","ar","hi","ja","ko","zh","tr","pl","sv","ru","ta","te","yo","ha","ig"};
+    String subtitleLanguage(){return AUDIO[host.preference("subtitleLanguage",AUDIO.length)];}
+    void applySubtitlePreference(){
+        String tag=subtitleLanguage();
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT,false)
+            .setPreferredTextLanguage(tag.isEmpty()?null:tag).build());
+    }
+    void subtitlePreference(){
+        String[] labels=new String[AUDIO.length];labels[0]="Automatic";
+        for(int i=1;i<labels.length;i++)labels[i]=Locale.forLanguageTag(AUDIO[i]).getDisplayLanguage();
+        dialog=new AlertDialog.Builder(host).setTitle("Subtitle language for this profile")
+            .setSingleChoiceItems(labels,host.preference("subtitleLanguage",labels.length),(d,i)->{
+                host.remember("subtitleLanguage",i);applySubtitlePreference();d.dismiss();
+            }).show();
+    }
+    void captionHeight(){
+        dialog=new AlertDialog.Builder(host).setTitle("Subtitle height")
+            .setSingleChoiceItems(new String[]{"Default","Raised","High","Extra high"},host.preference("captionHeight",4),(d,i)->{
+                host.remember("captionHeight",i);host.applyCaptions();d.dismiss();
+            }).show();
+    }
     void applyAudioPreference(){
         int index=host.preference("audioLanguage",AUDIO.length);
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
@@ -122,7 +146,7 @@ final class PlaybackMenu {
     void captions(boolean size){
         String option=size?"captionSize":"captionStyle";
         String[] choices=size?new String[]{"Default","Small","Large","Extra large"}:
-            new String[]{"Default","White with outline","Yellow with outline","White on black"};
+            new String[]{"Default","White with outline","Yellow with outline","White on black","High contrast · Yellow on black"};
         dialog=new AlertDialog.Builder(host).setTitle(size?"Subtitle size":"Subtitle style")
             .setSingleChoiceItems(choices,host.preference(option,choices.length),(d,i)->{
                 host.remember(option,i);
@@ -177,6 +201,7 @@ final class PlaybackMenu {
         }
         dialog=new AlertDialog.Builder(host).setTitle(text?"Subtitles":"Audio track")
             .setSingleChoiceItems(names.toArray(new String[0]),selected,(d,i)->{
+                if(text)host.external.off();
                 var builder=player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(type)
                     .setTrackTypeDisabled(type,text&&i==0);
                 if(i>0)builder.setOverrideForType(options.get(i-1));

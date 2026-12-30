@@ -62,3 +62,11 @@ Under Settings → Playback & source quality, choose a preferred debrid service 
 Quick Play normally checks MediaForge first and then installed stream add-ons until one returns eligible sources. Enable **Search installed add-ons together** to send the title ID to all installed stream providers. The TV waits up to 40 seconds overall and allows up to 1.5 seconds for more results after the first eligible response. With fallback enabled, Quick Play picks up to three alternatives, favouring different providers. The size cap always applies, including to unknown sizes when capped.
 
 Provider health shows observations from this app session. A source count confirms discovery only. A rendered first frame confirms playback started. Automatic playback failure or a stall lowers that provider's ranking for two minutes within the available results. A manual switch has no penalty. Clear observations to reset rankings.
+
+## Subtitles in 2.9
+
+Press Menu during playback. Preferred subtitle language applies to embedded tracks when available and moves the preferred language to the top of online results. Subtitle height and the yellow-on-black contrast style are saved per profile. Positioned cues may override height.
+
+Choose External subtitles → OpenSubtitles to send the movie or episode ID to the Stremio OpenSubtitles service. Select a language and release. Automatic lookup is off by default. Enabling it sends the title ID when starting playback, including for downloaded titles. It preloads choices and leaves selection to you.
+
+Open local SRT or WebVTT uses the device document picker. It requires a picker app and a profile without a PIN because switching apps locks protected profiles. Use UTF-8 files up to 2 MiB. External subtitles last for the current player session. Adjust Subtitle timing to compensate for different releases. Remove external subtitles to restore embedded captions.
