@@ -148,7 +148,7 @@ final class Trailer {
                 monitor(web,30);
             }catch(RuntimeException unavailable){stop();}
         };
-        home.ui.postDelayed(pending,3000);
+        home.ui.postDelayed(pending,Timing.TRAILER.millis(home));
     }
     private void monitor(WebView web,int remaining){
         pending=()->{

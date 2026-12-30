@@ -161,7 +161,34 @@ public class TvTest {
             screen.onActivity(a->assertTrue("D-pad must return to Connect",a.content.getChildAt(2).hasFocus()));
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
             inst.waitForIdleSync();
+            screen.onActivity(a->{
+                assertTrue(a.content.getChildAt(2).getContentDescription().toString().endsWith("expanded"));
+                assertTrue(a.content.getChildCount()>8);
+            });
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+            inst.waitForIdleSync();
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+            inst.waitForIdleSync();
             screen.onActivity(a->assertTrue("Select opens account entry",a.getCurrentFocus() instanceof android.widget.EditText));
+            screen.onActivity(a->a.onBackPressed());
+            inst.waitForIdleSync();
+            screen.onActivity(a->{
+                assertTrue(a.content.getChildCount()>8);
+                a.onBackPressed();
+                assertEquals(8,a.content.getChildCount());
+                for(int n=2;n<8;n++){
+                    a.content.getChildAt(n).performClick();
+                    assertTrue(a.content.getChildCount()>8);
+                    a.onBackPressed();
+                    assertEquals(8,a.content.getChildCount());
+                }
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                prefs.edit().putString("REWIND","10 s").putString("SKIP","invalid").apply();
+                try{
+                    assertEquals(10000L,Timing.REWIND.millis(a));
+                    assertEquals(10000L,Timing.SKIP.millis(a));
+                }finally{prefs.edit().remove("REWIND").remove("SKIP").apply();}
+            });
         }
     }
     @Test public void manifestsAndSecrets() throws Exception{

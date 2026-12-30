@@ -79,7 +79,8 @@ public final class Home extends Activity {
                 (key!=KeyEvent.KEYCODE_DPAD_DOWN&&key!=KeyEvent.KEYCODE_DPAD_UP))return false;
             int step=key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1;
             int index=parent.indexOfChild(view);
-            View next=parent.getChildAt(index+step);
+            View next=parent.getChildAt(index+=step);
+            while(next instanceof TextView&&!next.isFocusable())next=parent.getChildAt(index+=step);
             if(!(next instanceof TextView)||!next.isFocusable())return false;
             if(!next.requestFocus())return false;
             next.requestRectangleOnScreen(new Rect(0,0,next.getWidth(),next.getHeight()));
@@ -92,7 +93,7 @@ public final class Home extends Activity {
     }
     Landing visibleLanding;
     void screen(String title,String subtitle){
-        visibleLanding=null;showingLibrary=false;
+        visibleLanding=null;showingLibrary=false;openSection=-1;
         cancelPairing();
         if(trailer!=null){trailer.stop();trailer=null;}
         revision++;posters.reset();stage.setVisibility(View.GONE);stage.removeAllViews();
@@ -101,7 +102,7 @@ public final class Home extends Activity {
         status=text(subtitle,14,MUTED);content.addView(status);
     }
     void go(Runnable parent,Runnable next){history.push(parent);next.run();}
-    public void onBackPressed(){if(!history.isEmpty())history.pop().run();else if(Profiles.unlocked&&!sidebar.hasFocus())sidebar.focusActive();else finish();}
+    public void onBackPressed(){if(openSection>=0){settings(-1,openSection);return;}if(!history.isEmpty())history.pop().run();else if(Profiles.unlocked&&!sidebar.hasFocus())sidebar.focusActive();else finish();}
     void problem(Exception e){status.setText(e instanceof Api.Failure?e.getMessage():"Could not complete this request. Check connection or add-on settings.");}
     <T> void work(Work<T> job,Result<T> result){
         int version=revision;
@@ -463,39 +464,83 @@ public final class Home extends Activity {
                 option.setText(label+"   ·   "+values[index]);d.dismiss();
             }).show());
     }
-    void settings(){
+    private int openSection=-1;
+    private final String[] groups={"Account, profiles & linked browser","Catalogues & stream add-ons",
+        "Playback & source quality","Home trailers","Downloads & storage","App updates"};
+    void settings(){settings(-1,0);}
+    private void settings(int expanded,int focus){
         sidebar.select(4);
-        screen("Settings","Choose a connection, then select Paste by QR to enter a private link from your phone.");
-        boolean connected=getSharedPreferences("secure",0).contains("account");
-        button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(this::settings,()->setup(0))).requestFocus();
-        try{
-            button(content,"Profiles   ·   "+Profiles.current(this).getString("name"),()->go(this::settings,profiles::manage));
-        }catch(Exception e){problem(e);}
-        button(content,"Linked browser   ·   Remote installs",()->go(this::settings,linkedTV::manage));
-        if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
-        button(content,"Import HoneyForge or another catalogue",()->go(this::settings,()->setup(1)));
-        if(getSharedPreferences("secure",0).contains("catalog"))button(content,"Restore default HoneyForge rows",()->forget("catalog"));
-        button(content,"Add Stremio stream add-on",()->go(this::settings,()->setup(2)));
-        button(content,"Manage installed stream add-ons",()->go(this::settings,this::manage));
-        try{button(content,"Check for updates   ·   v"+Updates.installed(this).versionName,()->Updates.check(this,true));}
-        catch(Exception e){problem(e);}
-        toggle("updates","Check for updates daily",true);
-        choice("resolution","Preferred resolution",SourcePolicy.RES);
-        choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
-        content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));
-        toggle("fallback","Quick Play   ·   Try up to 3 alternatives",true);
-        toggle("trailers","Autoplay YouTube trailers after 3 seconds",true);
-        toggle("autoNext","Play next episode after 10 seconds",true);
-        toggle("trailerSound","Trailer sound",false);
-        content.addView(text("Download location   /   App files are removed on uninstall",15,MUTED));
-        for(File dir:Transfers.locations(this)){
-            boolean active=dir.getAbsolutePath().equals(getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath()));
-            String label=(dir.equals(getFilesDir())?"Internal":"USB / removable")+"   ·   "+android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace())+" free";
-            button(content,(active?"✓   ":"")+label,()->{getSharedPreferences("prefs",0).edit().putString("storage",dir.getAbsolutePath()).apply();settings();});
+        screen("Settings","Select a section to expand it. Back closes the section. Preferences apply to all profiles.");
+        openSection=expanded;
+        for(int n=0;n<groups.length;n++){
+            final int index=n;
+            boolean open=n==expanded;
+            TextView header=button(content,(open?"▼   ":"▶   ")+groups[n],
+                ()->settings(open?-1:index,index));
+            header.setContentDescription(groups[n]+(open?", expanded":", collapsed"));
+            if(n==focus){
+                header.requestFocus();
+                header.post(()->{if(header.hasFocus())header.requestRectangleOnScreen(
+                    new Rect(0,0,header.getWidth(),header.getHeight()),true);});
+            }
+            if(!open)continue;
+            int first=content.getChildCount();
+            settingsRows(index);
+            for(int row=first;row<content.getChildCount();row++){
+                View child=content.getChildAt(row);
+                ((LinearLayout.LayoutParams)child.getLayoutParams()).leftMargin=dp(28);
+            }
+        }
+    }
+    private void settingsRows(int group){
+        Runnable restore=()->settings(group,group);
+        switch(group){
+        case 0:
+            boolean connected=getSharedPreferences("secure",0).contains("account");
+            button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(restore,()->setup(0)));
+            try{
+                button(content,"Profiles   ·   "+Profiles.current(this).getString("name"),()->go(restore,profiles::manage));
+            }catch(Exception e){problem(e);}
+            button(content,"Linked browser   ·   Remote installs",()->go(restore,linkedTV::manage));
+            if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
+            break;
+        case 1:
+            button(content,"Import HoneyForge or another catalogue",()->go(restore,()->setup(1)));
+            if(getSharedPreferences("secure",0).contains("catalog"))button(content,"Restore default HoneyForge rows",()->forget("catalog"));
+            button(content,"Add Stremio stream add-on",()->go(restore,()->setup(2)));
+            button(content,"Manage installed stream add-ons",()->go(restore,this::manage));
+            break;
+        case 2:
+            choice("resolution","Preferred resolution",SourcePolicy.RES);
+            choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
+            content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));
+            toggle("fallback","Quick Play   ·   Try up to 3 alternatives",true);
+            toggle("autoNext","Play next episode after 10 seconds",true);
+            Timing.SKIP.show(this);
+            Timing.REWIND.show(this);
+            break;
+        case 3:
+            toggle("trailers","Autoplay trailers",true);
+            Timing.TRAILER.show(this);
+            toggle("trailerSound","Trailer sound",false);
+            break;
+        case 4:
+            content.addView(text("Download location   /   App files are removed on uninstall",15,MUTED));
+            for(File dir:Transfers.locations(this)){
+                boolean active=dir.getAbsolutePath().equals(getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath()));
+                String label=(dir.equals(getFilesDir())?"Internal":"USB / removable")+"   ·   "+android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace())+" free";
+                button(content,(active?"✓   ":"")+label,()->{getSharedPreferences("prefs",0).edit().putString("storage",dir.getAbsolutePath()).apply();restore.run();});
+            }
+            break;
+        case 5:
+            try{button(content,"Check for updates   ·   v"+Updates.installed(this).versionName,()->Updates.check(this,true));}
+            catch(Exception e){problem(e);}
+            toggle("updates","Check for updates daily",true);
+            break;
         }
     }
     void forget(String key){
-        try{Vault.save(this,key,null);settings();}catch(Exception e){problem(e);}
+        try{Vault.save(this,key,null);settings(openSection,openSection);}catch(Exception e){problem(e);}
     }
     void manage(){
         screen("Stream add-ons","Select an add-on to remove it.");

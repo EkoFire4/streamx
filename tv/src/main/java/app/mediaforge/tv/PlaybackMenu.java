@@ -17,13 +17,26 @@ final class PlaybackMenu {
     void close(){if(dialog!=null)dialog.dismiss();}
     void show(){
         dialog=new AlertDialog.Builder(host).setTitle("Playback")
-            .setItems(new String[]{"Audio track","Subtitles","Playback speed","Start over","Picture size","Subtitle size","Subtitle style"},(d,i)->{
+            .setItems(new String[]{"Audio track","Subtitles","Playback speed","Start over","Picture size","Subtitle size","Subtitle style",
+                "Sleep timer   ·   "+(host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off")},(d,i)->{
                 if(i==0)tracks(C.TRACK_TYPE_AUDIO);
                 if(i==1)tracks(C.TRACK_TYPE_TEXT);
                 if(i==2)speed();
+                if(i==7)sleepTimer();
                 if(i==5||i==6)captions(i==5);
                 if(i==4)picture();
                 if(i==3){player.seekTo(0);player.play();}
+            }).show();
+    }
+    void sleepTimer(){
+        int[] minutes={0,15,30,45,60,90};
+        String[] labels=new String[minutes.length];
+        labels[0]="Off";
+        for(int i=1;i<labels.length;i++)labels[i]=minutes[i]+" minutes";
+        dialog=new AlertDialog.Builder(host).setTitle("Sleep timer · Current title only")
+            .setItems(labels,(d,i)->{
+                host.sleepAfter(minutes[i]*60000L);
+                Toast.makeText(host,i==0?"Sleep timer off":"Stops in "+labels[i]+" or at the end of this title. Auto-next off.",Toast.LENGTH_LONG).show();
             }).show();
     }
     void captions(boolean size){

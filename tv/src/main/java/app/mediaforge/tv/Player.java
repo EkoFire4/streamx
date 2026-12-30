@@ -67,7 +67,24 @@ public final class Player extends Activity {
         if(timer!=null)timer.cancel();
         if(countdown!=null)countdown.dismiss();
     }
+    private long sleepUntil;
+    private final Runnable sleep=()->{
+        if(engine!=null)engine.pause();
+        finish();
+    };
+    void sleepAfter(long ms){
+        view.removeCallbacks(sleep);
+        sleepUntil=ms>0?android.os.SystemClock.uptimeMillis()+ms:0;
+        if(ms>0){
+            cancelNext();
+            view.postDelayed(sleep,ms);
+        }
+    }
+    long sleepMinutes(){
+        return Math.max(0,(sleepUntil-android.os.SystemClock.uptimeMillis()+59999)/60000);
+    }
     private void checkNext(){
+        if(sleepUntil!=0){finish();return;}
         if(media==null||!Rules.id(media)||!media.contains(":")||!hasWindowFocus()
             ||!getSharedPreferences("prefs",0).getBoolean("autoNext",true))return;
         int request=++generation;
@@ -131,7 +148,7 @@ public final class Player extends Activity {
                 media=record.optString("media","");
             }
             JSONObject row=key==null?null:Library.find(this,Library.WATCH,key);
-            if(row!=null)position=row.optLong("position");
+            if(row!=null)position=Math.max(0,row.optLong("position")-Timing.REWIND.millis(this));
         }catch(Exception ignored){}
         if(b!=null)position=b.getLong("position");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -182,7 +199,8 @@ public final class Player extends Activity {
                 if(!Addons.https(url))throw new IllegalArgumentException();
                 uri=Uri.parse(url);
             }
-            engine=new ExoPlayer.Builder(this).setSeekBackIncrementMs(10000).setSeekForwardIncrementMs(10000).build();
+            long skip=Timing.SKIP.millis(this);
+            engine=new ExoPlayer.Builder(this).setSeekBackIncrementMs(skip).setSeekForwardIncrementMs(skip).build();
             menu=new PlaybackMenu(this,engine);
             view.setPlayer(engine);view.requestFocus();
             java.util.ArrayList<String> urls=getIntent().getStringArrayListExtra("backups");
@@ -224,7 +242,7 @@ public final class Player extends Activity {
     protected void onStop(){
         if(recovery!=null){recovery.close();recovery=null;}
         if(view==null){super.onStop();return;}
-        menu=null;view.removeCallbacks(tick);checkpoint();
+        sleepAfter(0);menu=null;view.removeCallbacks(tick);checkpoint();
         if(engine!=null){position=engine.getCurrentPosition();view.setPlayer(null);engine.release();engine=null;}
         if(!isFinishing()&&getIntent().hasExtra("profile")){
             try{if(Profiles.current(this).has("pin")){Profiles.unlocked=false;finish();}}
