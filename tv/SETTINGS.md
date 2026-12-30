@@ -126,3 +126,7 @@ Artwork requests send the displayed IMDb IDs to images.metahub.space. Collection
 ## TV 4.0.0
 
 Episode cards show available stills, air dates, descriptions and profile progress. Browse 12 episodes at a time and use Previous or Next for longer seasons. Download season still covers the whole season. Devices reporting low RAM use a smaller artwork cache and fewer concurrent image requests.
+
+## TV 4.1.0
+
+Series pages offer Resume for the most recent in-progress regular streaming episode or Up next after the last completed one. Show in season focuses that episode without starting Quick Play. This uses the current profile’s IMDb episode history. Offline job IDs are separate. Specials are excluded and future calendar dates are checked against UTC. On seasons longer than 12 episodes, Jump to opens the episode picker.

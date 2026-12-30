@@ -133,6 +133,7 @@ final class TitlePage {
         }else if(!seasons.isEmpty()){
             h.button(h.content,"Episodes   ·   "+seasonName(selected)+"   ·   "+seasons.size()+" seasons",
                 ()->h.go(back,()->episodes(-1))).requestFocus();
+            if(!loading)continueSeries(back);
         }else{
             h.button(h.content,loading?"Loading episodes…":"Retry episode lookup",()->{if(!loading)show(meta);}).requestFocus();
             if(!loading)h.status.setText("No episode information available.");
@@ -168,6 +169,57 @@ final class TitlePage {
             h.posterRow(Api.META+"/catalog/"+type+"/top/genre="+Uri.encode(genre)+".json",type,seed,back);
         }
     }
+    static final class Suggestion {
+        final int season,number;
+        final long position;
+        Suggestion(int s,int n,long ms){season=s;number=n;position=ms;}
+    }
+    // History is newest first and bounded. Start after the latest completion
+    // so a long series does not jump back to episodes that aged out.
+    Suggestion suggest(JSONArray watching,JSONArray finished,String today){
+        Map<String,JSONObject> done=byKey(finished);
+        String anchor=null;
+        for(JSONArray shelf:new JSONArray[]{watching,finished}){
+            for(int i=0;i<shelf.length();i++){
+                JSONObject row=shelf.optJSONObject(i);
+                if(row==null)continue;
+                String key=row.optString("key");
+                if(!key.startsWith(id+":")||!Rules.id(key))continue;
+                String[] parts=key.split(":");
+                int s=Integer.parseInt(parts[1]),n=Integer.parseInt(parts[2]);
+                if(s==0||n==0||!seasons.containsKey(s)||!seasons.get(s).containsKey(n))continue;
+                if(shelf==watching){
+                    if(row.optLong("position")>0)return new Suggestion(s,n,row.optLong("position"));
+                    continue;
+                }
+                anchor=key;break;
+            }
+        }
+        if(anchor==null)return null;
+        boolean after=false;
+        for(int s:seasons.keySet())for(int n:seasons.get(s).keySet()){
+            String key=id+":"+s+":"+n;
+            if(key.equals(anchor))after=true;
+            if(!after||s==0||n==0||done.containsKey(key))continue;
+            String date=value(seasons.get(s).get(n),"released");
+            if(date.length()>=10&&date.substring(0,10).compareTo(today)>0)return null;
+            return new Suggestion(s,n,0);
+        }
+        return null;
+    }
+    void continueSeries(Runnable back){
+        try{
+            java.text.SimpleDateFormat day=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US);
+            day.setTimeZone(TimeZone.getTimeZone("UTC"));
+            Suggestion pick=suggest(Library.rows(h,Library.WATCH),Library.rows(h,Library.DONE),day.format(new Date()));
+            if(pick==null)return;
+            String key=id+":"+pick.season+":"+pick.number;
+            String label="S"+pick.season+" E"+pick.number+"   "+Api.episodeName(seasons.get(pick.season).get(pick.number));
+            String action=pick.position>0?"Resume at "+Library.clock(pick.position):"Up next";
+            h.button(h.content,"▶   "+action+"   ·   "+label,()->h.go(back,()->h.quick(key,title+" · "+label)));
+            h.button(h.content,"Show in season",()->{selected=pick.season;h.go(back,()->episodes(pick.number));});
+        }catch(Exception e){h.problem(e);}
+    }
     static final int PAGE=12;
     static Map<String,JSONObject> byKey(JSONArray items){
         Map<String,JSONObject> result=new HashMap<>();
@@ -197,6 +249,15 @@ final class TitlePage {
                 (d,i)->{d.dismiss();selected=keys.get(i);episodes(-1);}).show();
         }).requestFocus();
         h.button(tools,"↓   Download season",()->h.seasonDownload(id,title,meta.optJSONArray("videos"),selected));
+        if(numbers.size()>PAGE)h.button(tools,"Jump to",()->{
+            String[] labels=new String[numbers.size()];
+            for(int i=0;i<numbers.size();i++){
+                int n=numbers.get(i);
+                labels[i]="E"+n+"   "+Api.episodeName(rows.get(n));
+            }
+            new AlertDialog.Builder(h).setTitle(seasonName(selected)).setSingleChoiceItems(labels,
+                Math.max(0,numbers.indexOf(focus)),(d,i)->{d.dismiss();episodes(numbers.get(i));}).show();
+        });
         if(start>0)h.button(tools,"← Previous",()->episodes(numbers.get(start-1)));
         if(end<numbers.size())h.button(tools,"Next →",()->episodes(numbers.get(end)));
         for(int i=start;i<end;i++){
