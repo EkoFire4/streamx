@@ -132,6 +132,8 @@ public final class Transfers extends Service {
             if(!done.isFile()||done.length()!=job.optLong("size",-1)){
                 JSONObject current=job;
                 retry(()->{
+                    if(current.has("smartOwner")&&!SmartDownloads.networkAllowed(this,current.getString("smartOwner")))
+                        throw new Api.Failure("Smart Download needs an allowed network. Resume when connected.");
                     DownloadQueue.resolve(this,current);
                     if(!stop.get())transfer(current);
                 },ms->{
