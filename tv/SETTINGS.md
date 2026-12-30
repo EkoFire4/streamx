@@ -142,3 +142,7 @@ Choose Filter above the season controls to show all, unwatched, in-progress or s
 ### Filtered downloads (4.4.0)
 
 Choose Unwatched or In progress in a season. The filtered download button includes matching episodes across all pages and excludes saved copies. Review the count and free space before confirming. Existing jobs are skipped when queued. Download season still requests the full season.
+
+### Appearance (4.5.0)
+
+Open Settings → Appearance to choose poster size, square, rounded or soft corners, and shelf spacing. AMOLED uses black for the sidebar and main background. Controls keep their contrast. Preferences are shared across profiles. Movies and Series use the Home trailer blend. Embedded black bars within a trailer remain to preserve captions.
