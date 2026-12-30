@@ -34,3 +34,9 @@ Press Menu during playback. Preferred audio language is saved per profile and ap
 Subtitle timing shifts embedded captions earlier or later in 100 or 500 millisecond steps, up to five seconds. Changes apply to upcoming cues. Reset restores the original timing. Changing sources or reopening playback resets the adjustment.
 
 Playback statistics refresh once a second. Video bitrate is the format's reported bitrate when available. Buffered time is measured ahead of playback. Next source consumes a remaining Quick Play backup at the current timestamp and keeps paused playback paused. Different cuts may have different timelines.
+
+## Discover and Search in 2.5
+
+Choose Discover from the sidebar for Cinemeta browsing by type, genre, premiere year and minimum IMDb rating. Sorting and combined filters apply within each catalogue page. Use Next page even if a filtered page has no matches.
+
+Search accepts titles and direct IMDb IDs, including episode IDs. Direct IDs open immediately. Search results support release year and sorting. Title queries go to Cinemeta. The ten most recent searches are encrypted on this TV per profile. Use Remove or Clear searches to delete them. Only paste private installation links in Settings.

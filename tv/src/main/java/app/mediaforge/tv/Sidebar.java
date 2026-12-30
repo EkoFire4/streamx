@@ -10,7 +10,7 @@ import static app.mediaforge.tv.Home.*;
 final class Sidebar extends LinearLayout {
     private final Home home;
     private final ArrayList<TextView> entries=new ArrayList<>();
-    private final String[] labels={"Movies","Series","Search","Downloads","Settings","Library","Home"};
+    private final String[] labels={"Movies","Series","Search","Downloads","Settings","Library","Home","Discover"};
     private int active;
     private final TextView account,brand;
 
@@ -38,13 +38,18 @@ final class Sidebar extends LinearLayout {
             v.setGravity(Gravity.CENTER_VERTICAL);v.setPadding(h.dp(11),0,h.dp(4),0);
             Icon icon=new Icon(i);icon.setBounds(0,0,h.dp(18),h.dp(18));
             v.setCompoundDrawables(icon,null,null,null);v.setCompoundDrawablePadding(h.dp(10));
-            LayoutParams lp=new LayoutParams(-1,h.dp(42));lp.setMargins(0,h.dp(3),0,h.dp(3));if(i==6)addView(v,2,lp);else addView(v,lp);
+            int height=Math.min(42,Math.max(30,(getResources().getConfiguration().screenHeightDp-150)/8-4));
+            LayoutParams lp=new LayoutParams(-1,h.dp(height));lp.setMargins(0,h.dp(2),0,h.dp(2));
+            if(i==6)addView(v,2,lp);
+            else if(i==7)addView(v,3,lp);
+            else addView(v,lp);
             v.setContentDescription(labels[i]);
             v.setOnFocusChangeListener((view,focus)->{paint(index);post(this::resize);});
             v.setOnClickListener(view->{
                 select(index);
                 h.history.clear();
                 switch(index){
+                    case 7:new Discover(h,true).show();break;
                     case 6:h.landing();break;
                     case 0:h.root("movie");break;
                     case 1:h.root("series");break;
@@ -104,6 +109,10 @@ final class Sidebar extends LinearLayout {
             Rect r=getBounds();c.save();c.translate(r.left,r.top);c.scale(r.width()/24f,r.height()/24f);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setColor(tint);
             switch(id){
+            case 7:
+                c.drawCircle(12,12,10,p);
+                Path needle=new Path();needle.moveTo(17,7);needle.lineTo(14,14);
+                needle.lineTo(7,17);needle.lineTo(10,10);needle.close();c.drawPath(needle,p);break;
             case 6:
                 c.drawLine(2,11,12,2,p);c.drawLine(12,2,22,11,p);
                 c.drawLine(5,9,5,21,p);c.drawLine(5,21,19,21,p);c.drawLine(19,21,19,9,p);break;

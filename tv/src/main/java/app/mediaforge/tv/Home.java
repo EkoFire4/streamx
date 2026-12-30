@@ -188,24 +188,10 @@ public final class Home extends Activity {
         if(Build.VERSION.SDK_INT>=26)e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         content.addView(e,new LinearLayout.LayoutParams(-1,dp(55)));return e;
     }
-    void search(){
-        screen("Search","Cinemeta   /   Pick Movies or Series. You can also enter a direct episode ID.");
-        EditText q=input("Title, tt2285752 or tt1234567:1:2",false);
-        LinearLayout row=line(true);content.addView(row);
-        for(String type:new String[]{"movie","series"})button(row,type.equals("movie")?"Movies":"Series",()->{
-            String value=q.getText().toString().trim();
-            if(value.isEmpty())return;
-            if(Rules.id(value))go(this::search,()->openTitle(value,type,value));
-            else go(this::search,()->results(type,value));
-        });
-        q.requestFocus();
-    }
-    void results(String type,String value){
-        screen(value,"Searching Cinemeta…");
-        work(()->Api.search(type,value),list->titles(list,type,()->results(type,value),null));
-    }
+    void search(){new Discover(this,false).show();}
     String clean(String s){return s.replaceAll("(?i)(?:https?|stremio)://\\S+","[link]").replaceAll("[\\p{Cntrl}]"," ");}
-    void titles(JSONArray list,String type,Runnable parent,Runnable more)throws Exception{
+    interface ReturnToGrid {void restore(String id);}
+    void titles(JSONArray list,String type,ReturnToGrid parent,String selected)throws Exception{
         int count=0;LinearLayout strip=null;
         int columns=5;
         for(int i=0;i<list.length()&&count<150;i++){
@@ -226,16 +212,16 @@ public final class Home extends Activity {
             card.addView(label);
             String details=title+"   "+m.optString("releaseInfo","");
             card.setContentDescription(details);
-            card.setOnClickListener(v->go(parent,()->openTitle(id,type,title)));
+            card.setOnClickListener(v->go(()->parent.restore(id),()->openTitle(id,type,title)));
             card.setOnFocusChangeListener((v,focus)->{
                 v.setBackground(bg(focus?GOLD:PANEL));label.setTextColor(focus?BG:WHITE);
                 if(focus)status.setText(details);
             });
-            if(count++==0)card.requestFocus();
+            if(count++==0||id.equals(selected))card.requestFocus();
         }
         if(strip!=null)while(strip.getChildCount()<columns)strip.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         status.setText(count==0?"No matching titles with IMDb IDs.":count+" titles   /   Select to browse sources");
-        if(count>=20&&more!=null)button(content,"Next page  →",more);
+
     }
     private boolean showingLibrary;
     @Override protected void onResume(){
