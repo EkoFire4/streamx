@@ -31,13 +31,14 @@ public final class Player extends Activity {
     void remember(String option,int value){
         getSharedPreferences("prefs",0).edit().putInt(Profiles.shelf(Profiles.active,option),value).apply();
     }
+    static final int[] HEIGHTS={8,16,25,35,4,6,10,12,14,18,20,22,28,30,40,45,50,60,70,80};
     void applyCaptions(){
         style(view.getSubtitleView());
         if(external!=null)style(external.overlay);
     }
     private void style(SubtitleView subtitles){
         if(subtitles==null)return;
-        subtitles.setBottomPaddingFraction(new float[]{.08f,.16f,.25f,.35f}[preference("captionHeight",4)]);
+        subtitles.setBottomPaddingFraction(HEIGHTS[preference("captionHeight",HEIGHTS.length)]/100f);
         int size=preference("captionSize",4),style=preference("captionStyle",5);
         subtitles.setApplyEmbeddedStyles(style==0);
         subtitles.setApplyEmbeddedFontSizes(size==0&&style==0);
@@ -238,7 +239,7 @@ public final class Player extends Activity {
                 recovery=new Recovery(engine,alternatives,new Recovery.Callback(){
                     public void switching(MediaItem next,long ms){
                         checkpoint();
-                        rendered=false;position=ms;timing.set(0);
+                        rendered=false;position=ms;timing.set(0);timing.audio(0);
                         menu.close();
                         String current=next.localConfiguration.uri.toString();
                         if(!recovery.manual)Providers.playback(getIntent().getStringExtra("provider"),false);

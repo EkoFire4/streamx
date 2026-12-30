@@ -21,7 +21,10 @@ final class PlaybackMenu {
             .setItems(new String[]{"Audio track","Subtitles","Playback speed","Start over","Picture size","Subtitle size","Subtitle style",
                 "Sleep timer   ·   "+(host.stopAtEnd?"End of title":host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off"),
                 "Subtitle timing   ·   "+offset(),"Preferred audio language","Playback statistics",
-                "Next source   ·   "+backups+" available","External subtitles","Preferred subtitle language","Subtitle height"},(d,i)->{
+                "Next source   ·   "+backups+" available","External subtitles","Preferred subtitle language","Subtitle height",
+                "Audio sync   ·   "+audioLabel(),"Jump to percentage"},(d,i)->{
+                if(i==15)audioSync();
+                if(i==16)jump();
                 if(i==12)host.external.menu();
                 if(i==13)subtitlePreference();
                 if(i==14)captionHeight();
@@ -58,10 +61,42 @@ final class PlaybackMenu {
             }).show();
     }
     void captionHeight(){
-        dialog=new AlertDialog.Builder(host).setTitle("Subtitle height")
-            .setSingleChoiceItems(new String[]{"Default","Raised","High","Extra high"},host.preference("captionHeight",4),(d,i)->{
-                host.remember("captionHeight",i);host.applyCaptions();d.dismiss();
+        int[] sorted=Player.HEIGHTS.clone();
+        Arrays.sort(sorted);
+        String[] labels=new String[sorted.length];
+        for(int i=0;i<sorted.length;i++)labels[i]=sorted[i]+"%"+(sorted[i]==8?"   ·   Default":"");
+        int current=Player.HEIGHTS[host.preference("captionHeight",sorted.length)];
+        dialog=new AlertDialog.Builder(host).setTitle("Subtitle height above bottom")
+            .setSingleChoiceItems(labels,Arrays.binarySearch(sorted,current),(d,i)->{
+                for(int k=0;k<sorted.length;k++)if(Player.HEIGHTS[k]==sorted[i])host.remember("captionHeight",k);
+                host.applyCaptions();d.dismiss();
             }).show();
+    }
+    String audioLabel(){
+        int ms=host.timing.audio();
+        return ms==0?"Original":Math.abs(ms)+" ms "+(ms>0?"later":"earlier");
+    }
+    void audioSync(){
+        int[] changes={-25,25,-100,100,0};
+        dialog=new AlertDialog.Builder(host).setTitle("Audio sync · "+audioLabel())
+            .setItems(new String[]{"25 ms earlier","25 ms later","100 ms earlier","100 ms later","Reset"},null)
+            .setPositiveButton("Done",null).show();
+        AlertDialog panel=dialog;
+        panel.getListView().setOnItemClickListener((list,v,i,id)->{
+            host.timing.audio(i==4?0:host.timing.audio()+changes[i]);
+            panel.setTitle("Audio sync · "+audioLabel());
+        });
+    }
+    void jump(){
+        long duration=player.getDuration();
+        if(duration<=0||!player.isCurrentMediaItemSeekable()){
+            Toast.makeText(host,"Seeking unavailable for this source",Toast.LENGTH_SHORT).show();return;
+        }
+        String[] labels=new String[20];
+        for(int i=0;i<labels.length;i++)labels[i]=(5*i)+"%   ·   "+Library.clock(duration*i/20);
+        dialog=new AlertDialog.Builder(host).setTitle("Jump to")
+            .setSingleChoiceItems(labels,(int)Math.min(19,player.getCurrentPosition()*20/duration),
+                (d,i)->{player.seekTo(duration*i/20);d.dismiss();}).show();
     }
     void applyAudioPreference(){
         int index=host.preference("audioLanguage",AUDIO.length);
