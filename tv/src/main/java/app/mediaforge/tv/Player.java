@@ -19,6 +19,7 @@ public final class Player extends Activity {
     SubtitleTiming timing;
     ExternalCaptions external;
     PlayerView view;
+    private SeekPreview preview;
     private static final int[] MODES={
         androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
         androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
@@ -183,32 +184,40 @@ public final class Player extends Activity {
         applyCaptions();
         setContentView(view);
         int unit=Math.round(24*getResources().getDisplayMetrics().density);
+        android.widget.LinearLayout header=new android.widget.LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(unit,unit,unit,unit*2);
+        header.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfa090d15,0xad090d15,0}));
         android.widget.ImageView logo=new android.widget.ImageView(this);
         logo.setImageResource(R.drawable.mark);
-        android.widget.FrameLayout.LayoutParams badge=new android.widget.FrameLayout.LayoutParams(
-            unit*2,unit*3/2,Gravity.TOP|Gravity.START);
-        badge.setMargins(unit,unit,unit,unit);
-        view.addView(logo,badge);
-        logo.setVisibility(View.INVISIBLE);
+        header.addView(logo,unit*2,unit*3/2);
+        android.widget.TextView heading=new android.widget.TextView(this);
+        heading.setText(title==null?"MediaForge":title);heading.setTextColor(Home.WHITE);
+        heading.setTextSize(20);heading.setSingleLine();heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        heading.setPadding(unit/2,0,unit,0);
+        header.addView(heading,new android.widget.LinearLayout.LayoutParams(0,-2,1));
         android.widget.TextView hint=new android.widget.TextView(this);
-        hint.setText("☰   Menu    ·    Playback settings");
-        hint.setTextColor(Home.GOLD);hint.setTextSize(15);
+        hint.setText("☰   Playback");hint.setTextColor(Home.BG);hint.setTextSize(14);
         hint.setPadding(unit/2,unit/3,unit/2,unit/3);
-        hint.setBackgroundColor(0xcc090d15);
-        android.widget.FrameLayout.LayoutParams info=new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);
-        info.setMargins(unit,unit,unit,unit);view.addView(hint,info);
-        hint.setVisibility(View.INVISIBLE);
+        android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();
+        pill.setColor(Home.GOLD);pill.setCornerRadius(unit);hint.setBackground(pill);
+        header.addView(hint);view.addView(header,new android.widget.FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+        header.setVisibility(View.INVISIBLE);
         hint.setOnClickListener(v->{if(menu!=null)menu.show();});
         view.setShowSubtitleButton(true);
-        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)visibility->{
-            logo.setVisibility(visibility);hint.setVisibility(visibility);
-        });
+        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)header::setVisibility);
+        view.setShowNextButton(false);view.setShowPreviousButton(false);
+        View controls=view.findViewById(androidx.media3.ui.R.id.exo_controls_background);
+        if(controls!=null)controls.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xff090d15,0x85090d15,0,0}));
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
         android.widget.ProgressBar spinner=view.findViewById(androidx.media3.ui.R.id.exo_buffering);
         if(spinner!=null)spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Home.GOLD));
         View timeline=view.findViewById(androidx.media3.ui.R.id.exo_progress);
         if(timeline instanceof androidx.media3.ui.DefaultTimeBar){
             androidx.media3.ui.DefaultTimeBar bar=(androidx.media3.ui.DefaultTimeBar)timeline;
+            bar.setBufferedColor(0x99fafafa);bar.setUnplayedColor(0x55fafafa);
             bar.setPlayedColor(Home.GOLD);
             bar.setScrubberColor(Home.GOLD);
         }
@@ -232,6 +241,9 @@ public final class Player extends Activity {
             menu.applyAudioPreference();
             menu.applySubtitlePreference();
             view.setPlayer(engine);view.requestFocus();
+            View progress=view.findViewById(androidx.media3.ui.R.id.exo_progress);
+            if(progress instanceof androidx.media3.ui.DefaultTimeBar)
+                preview=new SeekPreview(this,(androidx.media3.ui.DefaultTimeBar)progress,id==null?null:uri.getPath());
             java.util.ArrayList<String> urls=getIntent().getStringArrayListExtra("backups");
             if(id==null&&urls!=null&&!urls.isEmpty()){
                 java.util.ArrayList<MediaItem> alternatives=new java.util.ArrayList<>();
@@ -239,6 +251,7 @@ public final class Player extends Activity {
                 recovery=new Recovery(engine,alternatives,new Recovery.Callback(){
                     public void switching(MediaItem next,long ms){
                         checkpoint();
+                        if(preview!=null)preview.reset();
                         rendered=false;position=ms;timing.set(0);timing.audio(0);
                         menu.close();
                         String current=next.localConfiguration.uri.toString();
@@ -294,6 +307,7 @@ public final class Player extends Activity {
         if(external!=null)external.stop();
         if(recovery!=null){recovery.close();recovery=null;}
         if(view==null){super.onStop();return;}
+        if(preview!=null){preview.close();preview=null;}
         sleepAfter(0);menu=null;view.removeCallbacks(tick);checkpoint();
         boolean finishedOffline=engine!=null&&rendered&&ended&&isFinishing();
         if(engine!=null){position=engine.getCurrentPosition();view.setPlayer(null);engine.release();engine=null;}

@@ -14,6 +14,19 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlaybackTest {
+    @Test public void offlinePreviewDecodesRealFrame()throws Exception{
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        File file=File.createTempFile("preview",".mp4",inst.getTargetContext().getCacheDir());
+        try{
+            try(InputStream in=inst.getContext().getAssets().open("tracks.mp4");FileOutputStream out=new FileOutputStream(file)){
+                byte[] bytes=new byte[8192];int n;
+                while((n=in.read(bytes))!=-1)out.write(bytes,0,n);
+            }
+            android.graphics.Bitmap frame=SeekPreview.decode(file.getAbsolutePath(),500);
+            assertNotNull(frame);
+            assertTrue(frame.getWidth()<=320&&frame.getHeight()<=180);
+        }finally{file.delete();}
+    }
     @Test public void videoClockBounds(){
         SubtitleTiming t=new SubtitleTiming(InstrumentationRegistry.getInstrumentation().getTargetContext());
         t.set(200);
