@@ -15,6 +15,19 @@ final class Posters {
         protected int sizeOf(String k,Bitmap b){return b.getByteCount();}
     };
     private int sequence;
+    private boolean lean;
+    void configure(boolean lowRam){
+        lean=lowRam;
+        if(lowRam){
+            images.resize(6*1024*1024);
+            tiles.setCorePoolSize(2);tiles.setMaximumPoolSize(2);
+            hero.setCorePoolSize(1);hero.setMaximumPoolSize(1);
+        }
+    }
+    void trim(int level){
+        if(level>=20)images.evictAll();
+        else if(level>=10)images.trimToSize(images.maxSize()/2);
+    }
     void reset(){sequence++;tiles.getQueue().clear();hero.getQueue().clear();}
     void close(){reset();tiles.shutdownNow();hero.shutdownNow();images.evictAll();}
     void fetch(ImageView view,String url){load(view,url,false);}
@@ -40,7 +53,7 @@ final class Posters {
                     BitmapFactory.decodeByteArray(data,0,data.length,o);
                     if(o.outWidth<=0||o.outHeight<=0||o.outWidth>8192||o.outHeight>8192)throw new IOException();
                     o.inJustDecodeBounds=false;o.inSampleSize=1;
-                    while(o.outWidth/o.inSampleSize>(wide?1600:320)||o.outHeight/o.inSampleSize>(wide?1000:480))o.inSampleSize*=2;
+                    while(o.outWidth/o.inSampleSize>(wide?(lean?960:1600):(lean?240:320))||o.outHeight/o.inSampleSize>(wide?(lean?600:1000):(lean?360:480)))o.inSampleSize*=2;
                     Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length,o);
                     if(b==null)throw new IOException();
                     images.put(key,b);

@@ -168,31 +168,82 @@ final class TitlePage {
             h.posterRow(Api.META+"/catalog/"+type+"/top/genre="+Uri.encode(genre)+".json",type,seed,back);
         }
     }
+    static final int PAGE=12;
+    static Map<String,JSONObject> byKey(JSONArray items){
+        Map<String,JSONObject> result=new HashMap<>();
+        for(int i=0;i<items.length();i++){
+            JSONObject item=items.optJSONObject(i);
+            if(item!=null)result.put(item.optString("key"),item);
+        }
+        return result;
+    }
     void episodes(int focus){
         TreeMap<Integer,JSONObject> rows=seasons.get(selected);
-        h.screen(title,rows.size()+" episodes");
-        h.button(h.content,"▼   "+seasonName(selected)+"   ·   Change season",()->{
+        List<Integer> numbers=new ArrayList<>(rows.keySet());
+        int start=Math.max(0,numbers.indexOf(focus))/PAGE*PAGE;
+        int end=Math.min(start+PAGE,numbers.size());
+        h.screen(title,seasonName(selected)+"   /   "+(start+1)+"–"+end+" of "+rows.size());
+        Map<String,JSONObject> progress=new HashMap<>(),done=new HashMap<>();
+        try{
+            progress=byKey(Library.rows(h,Library.WATCH));
+            done=byKey(Library.rows(h,Library.DONE));
+        }catch(Exception e){h.problem(e);}
+        LinearLayout tools=h.line(true);h.content.addView(tools);
+        h.button(tools,"▼   "+seasonName(selected),()->{
             List<Integer> keys=new ArrayList<>(seasons.keySet());
             String[] labels=new String[keys.size()];
             for(int i=0;i<keys.size();i++)labels[i]=seasonName(keys.get(i))+"   ·   "+seasons.get(keys.get(i)).size()+" episodes";
             new AlertDialog.Builder(h).setTitle("Choose season").setSingleChoiceItems(labels,keys.indexOf(selected),
                 (d,i)->{d.dismiss();selected=keys.get(i);episodes(-1);}).show();
         }).requestFocus();
-        h.button(h.content,"↓   Download season",()->h.seasonDownload(id,title,meta.optJSONArray("videos"),selected));
-        for(int n:rows.keySet()){
-            JSONObject e=rows.get(n);
+        h.button(tools,"↓   Download season",()->h.seasonDownload(id,title,meta.optJSONArray("videos"),selected));
+        if(start>0)h.button(tools,"← Previous",()->episodes(numbers.get(start-1)));
+        if(end<numbers.size())h.button(tools,"Next →",()->episodes(numbers.get(end)));
+        for(int i=start;i<end;i++){
+            int n=numbers.get(i);
             String key=id+":"+selected+":"+n;
+            JSONObject e=rows.get(n),resume=progress.get(key);
             String name=Api.episodeName(e);
-            String label="S"+selected+" E"+n+"   "+name;
-            String summary=value(e,"overview");
-            if(summary.isEmpty())summary=value(e,"description");
+            String label="S"+selected+" E"+n;
             String date=value(e,"released");
             if(date.length()>=10)label+="   ·   "+date.substring(0,10);
-            String episodeTitle=title+" · "+label;
-            TextView entry=h.button(h.content,label+(summary.isEmpty()?"":"\n"+summary),
-                ()->h.go(()->episodes(n),()->h.sources(key,episodeTitle)));
-            entry.setMaxLines(4);entry.setEllipsize(TextUtils.TruncateAt.END);
-            if(n==focus)entry.requestFocus();
+            if(resume!=null)label+="   ·   Resume "+Library.clock(resume.optLong("position"));
+            else if(done.containsKey(key))label+="   ·   ✓ Watched";
+            String episodeTitle=title+" · S"+selected+" E"+n+"  "+name;
+            LinearLayout card=h.line(true);
+            card.setTag(key);card.setFocusableInTouchMode(true);card.setClickable(true);
+            card.setClipToOutline(true);card.setBackground(h.bg(PANEL));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,h.dp(110));
+            lp.setMargins(h.dp(4),h.dp(5),h.dp(4),h.dp(5));h.content.addView(card,lp);
+            FrameLayout still=new FrameLayout(h);
+            still.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff344458,BG}));
+            card.addView(still,new LinearLayout.LayoutParams(h.dp(184),-1));
+            TextView number=h.text("E"+n,24,GOLD);number.setGravity(Gravity.CENTER);still.addView(number);
+            ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            still.addView(image);h.posters.fetch(image,value(e,"thumbnail"));
+            if(resume!=null&&resume.optLong("duration")>0){
+                ProgressBar bar=new ProgressBar(h,null,android.R.attr.progressBarStyleHorizontal);
+                bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+                bar.setProgress((int)(100.0*resume.optLong("position")/resume.optLong("duration")));
+                still.addView(bar,new FrameLayout.LayoutParams(-1,h.dp(10),Gravity.BOTTOM));
+            }
+            LinearLayout copy=h.line(false);copy.setGravity(Gravity.CENTER_VERTICAL);
+            copy.setPadding(h.dp(10),0,h.dp(12),0);card.addView(copy,new LinearLayout.LayoutParams(0,-1,1));
+            TextView info=h.text(label,12,GOLD);info.setSingleLine();copy.addView(info);
+            TextView heading=h.text(name.isEmpty()?"Episode "+n:name,17,WHITE);
+            heading.setTypeface(Typeface.DEFAULT_BOLD);heading.setSingleLine();heading.setEllipsize(TextUtils.TruncateAt.END);copy.addView(heading);
+            String summary=value(e,"overview");
+            if(summary.isEmpty())summary=value(e,"description");
+            if(!summary.isEmpty()){
+                TextView plot=h.text(summary,13,MUTED);plot.setMaxLines(2);plot.setEllipsize(TextUtils.TruncateAt.END);copy.addView(plot);
+            }
+            card.setOnFocusChangeListener((v,on)->{
+                GradientDrawable ring=h.bg(0);if(on)ring.setStroke(h.dp(3),GOLD);
+                card.setForeground(ring);card.setBackground(h.bg(on?0xff30394a:PANEL));
+            });
+            card.setOnClickListener(v->h.go(()->episodes(n),()->h.sources(key,episodeTitle)));
+            if(n==focus)card.requestFocus();
         }
+        if(end<numbers.size())h.button(h.content,"Next episodes   →",()->episodes(numbers.get(end)));
     }
 }

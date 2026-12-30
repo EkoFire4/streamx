@@ -15,7 +15,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class Home extends Activity {
-    static final int BG=0xff090d15,PANEL=0xff1c2230,GOLD=0xffffcd79,WHITE=0xfffafafa,MUTED=0xffb3bbcc;
+    static final int BG=0xff090d15,PANEL=0xff192333,GOLD=0xffffcd79,WHITE=0xfffafafa,MUTED=0xffb3bbcc;
     final ExecutorService pool=Executors.newFixedThreadPool(5);
     final Handler ui=new Handler(Looper.getMainLooper());
     final ArrayDeque<Runnable> history=new ArrayDeque<>();
@@ -102,7 +102,7 @@ public final class Home extends Activity {
         if(trailer!=null){trailer.stop();trailer=null;}
         revision++;posters.reset();stage.setVisibility(View.GONE);stage.removeAllViews();
         scroll.setVisibility(View.VISIBLE);content.removeAllViews();scroll.scrollTo(0,0);
-        TextView h=text(title,26,WHITE);h.setTypeface(Typeface.DEFAULT_BOLD);content.addView(h);
+        TextView h=text(title,28,WHITE);h.setTypeface(Typeface.create("sans-serif-black",0));h.setLetterSpacing(-.025f);content.addView(h);
         status=text(subtitle,14,MUTED);content.addView(status);
     }
     void go(Runnable parent,Runnable next){history.push(parent);next.run();}
@@ -118,10 +118,11 @@ public final class Home extends Activity {
     public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        posters.configure(getSystemService(ActivityManager.class).isLowRamDevice());
         LinearLayout root=line(true);root.setBackgroundColor(BG);
         sidebar=new Sidebar(this);root.addView(sidebar,new LinearLayout.LayoutParams(dp(171),-1));
         FrameLayout canvas=new FrameLayout(this);root.addView(canvas,new LinearLayout.LayoutParams(0,-1,1));
-        canvas.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff1b2332,BG,BG}));
+        canvas.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff243145,0xff101925,BG}));
         scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setFocusable(false);
         content=line(false);content.setPadding(dp(26),dp(25),dp(30),dp(30));scroll.addView(content);
         canvas.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
@@ -144,6 +145,10 @@ public final class Home extends Activity {
                     if(intro.getParent() instanceof ViewGroup)((ViewGroup)intro.getParent()).removeView(intro);
                 }).start();
         }
+    }
+    @Override public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        posters.trim(level);
     }
     protected void onDestroy(){if(trailer!=null)trailer.stop();revision++;posters.close();pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
     void landing(){
