@@ -364,6 +364,9 @@ public final class Home extends Activity {
         });
     }
     void previewRow(String base,String type,String id,Runnable parent){
+        posterRow(base+"catalog/"+type+"/"+Uri.encode(id)+".json",type,null,parent);
+    }
+    void posterRow(String url,String type,String exclude,Runnable parent){
         HorizontalScrollView rail=new HorizontalScrollView(this);
         rail.setFocusable(false);rail.setHorizontalScrollBarEnabled(false);
         LinearLayout strip=line(true);rail.addView(strip);
@@ -372,14 +375,14 @@ public final class Home extends Activity {
         int generation=revision;
         pool.execute(()->{
             JSONArray items;
-            try{items=Api.get(base+"catalog/"+type+"/"+Uri.encode(id)+".json").getJSONArray("metas");}
+            try{items=Api.get(url).getJSONArray("metas");}
             catch(Exception e){ui.post(()->hint.setText("Preview unavailable"));return;}
             ui.post(()->{
                 if(generation!=revision)return;
                 for(int i=0;i<items.length()&&strip.getChildCount()<=12;i++){
                     JSONObject m=items.optJSONObject(i);if(m==null)continue;
                     String key=m.optString("imdb_id",m.optString("id"));
-                    if(!key.matches("tt[0-9]{7,12}"))continue;
+                    if(key.equals(exclude)||!key.matches("tt[0-9]{7,12}"))continue;
                     String name=m.optString("name",key);
                     ImageView tile=new ImageView(this);
                     tile.setContentDescription(name);tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -396,30 +399,8 @@ public final class Home extends Activity {
         });
     }
     void openTitle(String id,String type,String title){
-        if(type.equals("movie")||id.contains(":")){sources(id,title);return;}
-        screen(title,"Loading seasons…");
-        saveButton(id,type,title);
-        work(()->Api.episodes(id),episodes->{
-            TreeSet<Integer> seasons=new TreeSet<>();
-            for(int i=0;i<episodes.length();i++)seasons.add(episodes.getJSONObject(i).optInt("season",0));
-            status.setText(seasons.isEmpty()?"No episode information available.":"Choose season");
-            for(int season:seasons){
-                TextView v=button(content,season==0?"Specials":"Season "+season,()->go(()->openTitle(id,type,title),()->episodes(id,title,episodes,season)));
-                if(season==seasons.first())v.requestFocus();
-            }
-        });
-    }
-    void episodes(String id,String title,JSONArray episodes,int season){
-        screen(title,"Season "+season);
-        button(content,"↓   Download season",()->seasonDownload(id,title,episodes,season));
-        boolean first=true;
-        for(int i=0;i<episodes.length();i++){
-            JSONObject e=episodes.optJSONObject(i);if(e==null||season!=e.optInt("season",-1))continue;
-            int number=e.optInt("episode",-1);if(number<0)continue;
-            String label="S"+season+" E"+number+"   "+e.optString("title","");
-            TextView v=button(content,label,()->go(()->episodes(id,title,episodes,season),()->sources(id+":"+season+":"+number,title+" · "+label)));
-            if(first){v.requestFocus();first=false;}
-        }
+        if(id.contains(":")){sources(id,title);return;}
+        new TitlePage(this,id,type,title).show(new JSONObject());
     }
     void sources(String id,String title){
         screen(title,"Choose a provider for media you are authorised to access.");

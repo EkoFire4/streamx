@@ -20,7 +20,7 @@ final class NextEpisode {
         for(int i=0;i<episodes.length();i++){
             JSONObject item=episodes.optJSONObject(i);
             if(item==null)continue;
-            int s=item.optInt("season",-1),e=item.optInt("episode",-1);
+            int s=item.optInt("season",-1),e=Api.episodeNumber(item);
             if(s==season){
                 last=Math.max(last,e);
                 if(e==episode+1)same=item;
@@ -28,9 +28,9 @@ final class NextEpisode {
         }
         JSONObject row=same!=null?same:last==episode?next:null;
         if(row==null)return null;
-        int s=row.optInt("season"),e=row.optInt("episode");
+        int s=row.optInt("season"),e=Api.episodeNumber(row);
         String series=title==null?parts[0]:title.split(" · S[0-9]+ E[0-9]+",2)[0];
-        return new NextEpisode(parts[0]+":"+s+":"+e,series+" · S"+s+" E"+e+"  "+row.optString("title",""),null);
+        return new NextEpisode(parts[0]+":"+s+":"+e,series+" · S"+s+" E"+e+"  "+Api.episodeName(row),null);
     }
     static NextEpisode lookup(Context c,String current,String title,boolean offline)throws Exception{
         if(!offline)return select(current,title,Api.episodes(current.split(":")[0]));

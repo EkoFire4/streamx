@@ -208,14 +208,7 @@ final class Landing {
     }
     private void details(){
         Entry a=active;
-        JSONObject data=a.details();
-        h.go(this::restore,()->{
-            h.screen(a.name,data.optString("description",""));
-            Runnable back=()->{h.history.pop();details();};
-            h.button(h.content,a.type.equals("series")?"Episodes":"View sources",()->h.go(back,()->h.openTitle(a.id,a.type,a.name))).requestFocus();
-            h.saveButton(a.id,a.type,a.name);
-            h.content.addView(h.text(meta.getText().toString(),16,GOLD));
-        });
+        h.go(this::restore,()->new TitlePage(h,a.id,a.type,a.name).show(a.details()));
     }
     private void removeProgress(){
         Entry item=active;

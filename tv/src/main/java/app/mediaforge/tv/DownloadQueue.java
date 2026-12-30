@@ -33,10 +33,10 @@ final class DownloadQueue {
         for(int i=0;i<rows.length();i++){
             JSONObject row=rows.optJSONObject(i);
             if(row==null||row.optInt("season",-1)!=season)continue;
-            int number=row.optInt("episode",-1);
+            int number=Api.episodeNumber(row);
             String media=series+":"+season+":"+number;
             if(number<0||!Rules.id(media))continue;
-            sorted.put(number,new JSONObject().put("media",media).put("title",title+" · S"+season+" E"+number+"  "+row.optString("title","")));
+            sorted.put(number,new JSONObject().put("media",media).put("title",title+" · S"+season+" E"+number+"  "+Api.episodeName(row)));
         }
         return new ArrayList<>(sorted.values());
     }
