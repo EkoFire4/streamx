@@ -157,7 +157,16 @@ public class PlaybackTest {
             screen.onActivity(a->{choose(a,4);assertEquals(1.5f,a.menu.player.getPlaybackParameters().speed,0f);a.offer(next);});
             inst.waitForIdleSync();
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();
-            screen.onActivity(a->{assertFalse(a.countdown.isShowing());assertFalse(a.isFinishing());});
+            screen.onActivity(a->{assertFalse(a.countdown.isShowing());assertFalse(a.isFinishing());
+                a.menu.sleepTimer();
+                choose(a,2);
+                assertEquals(30,a.sleepMinutes());
+                a.sleepAfter(0);
+                assertEquals(0,a.sleepMinutes());
+                a.sleepAfter(100);
+            });
+            for(int i=0;i<50&&screen.getState()!=androidx.lifecycle.Lifecycle.State.DESTROYED;i++)Thread.sleep(100);
+            assertEquals(androidx.lifecycle.Lifecycle.State.DESTROYED,screen.getState());
         }finally{Transfers.remove(c,id);}
     }
 }
