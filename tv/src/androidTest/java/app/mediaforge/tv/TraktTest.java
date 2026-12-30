@@ -52,6 +52,14 @@ public class TraktTest {
         assertEquals(1,rows.length());
         assertEquals("tt1234567:2:5",rows.getJSONObject(0).getString("id"));
     }
+    @Test public void creditTieBreaksAndDuplicateSuppression()throws Exception{
+        JSONObject seed=new JSONObject("{genres:[Drama],director:[Alex],cast:[Morgan]}");
+        JSONArray rows=new JSONArray("[{id:tt1234567,genres:[Drama]},{id:tt1234568,genres:[Drama],cast:[MORGAN]},{id:tt1234569,genres:[Drama],director:alex},{id:tt1234569,genres:[Drama]}]");
+        JSONArray result=ForYou.rank(seed,rows,Collections.emptySet());
+        assertEquals(3,result.length());
+        assertEquals("tt1234569",result.getJSONObject(0).getString("id"));
+        assertEquals("tt1234568",result.getJSONObject(1).getString("id"));
+    }
     @Test public void sharedGenresAndExclusions()throws Exception{
         JSONArray list=new JSONArray("[{id:'tt1234567',genres:['Drama']},{id:'tt1234568',genres:['Drama','Crime']},{id:'tt1234569',genres:['Crime']}]");
         JSONArray picks=ForYou.rank(new JSONObject("{genres:['Crime','Drama']}"),list,Collections.singleton("tt1234569"));

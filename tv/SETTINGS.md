@@ -74,3 +74,7 @@ Open local SRT or WebVTT uses the device document picker. It requires a picker a
 ## TV 3.0.0
 
 Press Menu on a Home poster to search, open Downloads, set up sources or manage browser installs. Back returns to the shelf. Remotes without Menu can reach the setup guide in the first Settings section. A catalogue supplies titles and a stream add-on supplies sources. Connecting MediaForge is optional when using other sources.
+
+## TV 3.1.0
+
+Title pages and For You use the active profile to exclude favourites, My List, in-progress and finished titles. An episode excludes its series. Genre overlap ranks first, then shared directors and cast when available. Ranking stays local. Cinemeta receives the requested title ID and genre.

@@ -39,7 +39,8 @@ final class ForYou {
     void find(String id,String type,String title){
         h.screen("More like "+title,"Finding titles with similar genres…");
         h.button(h.content,"Choose another title",h::onBackPressed).requestFocus();
-        Set<String> excluded=new HashSet<>(seen);
+        Set<String> excluded;
+        try{excluded=excluded(h,id);}catch(Exception e){h.problem(e);return;}
         h.work(()->{
             JSONObject meta=Api.get(Api.META+"/meta/"+type+"/"+id+".json").getJSONObject("meta");
             String genre=TitlePage.names(meta,"genres",1);
@@ -49,7 +50,7 @@ final class ForYou {
         },rows->grid(title,type,rows,null));
     }
     void grid(String title,String type,JSONArray rows,String focus){
-        h.screen("More like "+title,"Similar genres");
+        h.screen("More like "+title,rows.length()==0?"No new matches for this profile.":"Shared genres, directors and cast");
         h.button(h.content,"Choose another title",h::onBackPressed).requestFocus();
         try{h.titles(rows,type,id->grid(title,type,rows,id),focus);}catch(Exception e){h.problem(e);}
     }
@@ -60,17 +61,44 @@ final class ForYou {
         if(tags!=null)for(int i=0;i<tags.length();i++)result.add(tags.optString(i));
         return result;
     }
+    static Set<String> excluded(Home h,String current)throws Exception{
+        Set<String> ids=new HashSet<>();
+        ids.add(current);
+        for(String shelf:new String[]{Library.LIST,Library.WATCH,Library.FAV,Library.DONE}){
+            JSONArray rows=Library.rows(h,shelf);
+            for(int i=0;i<rows.length();i++)ids.add(rows.getJSONObject(i).getString("key").split(":")[0]);
+        }
+        return ids;
+    }
+    static Set<String> people(JSONObject item,String key){
+        Set<String> names=new HashSet<>();
+        JSONArray values=item.optJSONArray(key);
+        if(values==null)values=new JSONArray().put(item.opt(key));
+        for(int i=0;i<values.length();i++){
+            if(!(values.opt(i) instanceof String))continue;
+            String name=values.optString(i).trim().toLowerCase(Locale.ROOT);
+            if(!name.isEmpty())names.add(name);
+        }
+        return names;
+    }
     static JSONArray rank(JSONObject seed,JSONArray rows,Set<String> excluded){
         Set<String> interests=tags(seed),used=new HashSet<>(excluded);
+        Set<String> cast=people(seed,"cast"),directors=people(seed,"director");
         TreeMap<Integer,List<JSONObject>> groups=new TreeMap<>(Collections.reverseOrder());
         for(int i=0;i<rows.length();i++){
             JSONObject item=rows.optJSONObject(i);if(item==null)continue;
             String id=item.optString("imdb_id",item.optString("id"));
             if(!id.matches("tt[0-9]{7,12}")||!used.add(id))continue;
-            Set<String> match=tags(item);match.retainAll(interests);
-            if(match.isEmpty())continue;
-            if(!groups.containsKey(match.size()))groups.put(match.size(),new ArrayList<>());
-            groups.get(match.size()).add(item);
+            Set<String> match=tags(item);
+            // Both callers query a single genre. Keep sparse catalogue entries last.
+            boolean sparse=match.isEmpty();
+            match.retainAll(interests);
+            if(!sparse&&match.isEmpty())continue;
+            int score=4*match.size();
+            if(!Collections.disjoint(directors,people(item,"director")))score+=2;
+            if(!Collections.disjoint(cast,people(item,"cast")))score++;
+            if(!groups.containsKey(score))groups.put(score,new ArrayList<>());
+            groups.get(score).add(item);
         }
         JSONArray result=new JSONArray();
         for(List<JSONObject> group:groups.values())for(JSONObject item:group)result.put(item);
