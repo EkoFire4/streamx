@@ -54,3 +54,11 @@ Library → Trakt reads your online watchlist, recommendations and history on de
 Downloads shows internal and connected USB capacity, the selected destination, complete file sizes and partial bytes. Filter by Queue, Paused or failed, or Offline. Download next puts a waiting title directly behind the active transfer. Hold removes it from the queue and keeps its bytes. Resume adds it to the queue and starts processing if idle. Pause queue stops the active transfer. Cancel download and Delete require confirmation and remove the file.
 
 Speed and remaining time are estimates based on recent byte progress. Transient interruptions get up to three retries with minimum waits of 2, 4 and 8 seconds. HTTP 429 and 503 responses with a valid Retry-After up to two minutes respect that delay. Longer requests pause the queue for manual resumption. HTTP 429 without a valid delay also pauses it. A partial file is never appended to a different ticket.
+
+## Providers in 2.8
+
+Under Settings → Playback & source quality, choose a preferred debrid service or Automatic. The TV recognises MediaForge responses labelled TorBox, Real-Debrid, EasyDebrid, AllDebrid, Premiumize or Debrid-Link. The existing private web configuration determines which services actually return streams. Preference does not connect an account. Only TorBox playback tickets with a known size support offline saving.
+
+Quick Play normally checks MediaForge first and then installed stream add-ons until one returns eligible sources. Enable **Search installed add-ons together** to send the title ID to all installed stream providers. The TV waits up to 40 seconds overall and allows up to 1.5 seconds for more results after the first eligible response. With fallback enabled, Quick Play picks up to three alternatives, favouring different providers. The size cap always applies, including to unknown sizes when capped.
+
+Provider health shows observations from this app session. A source count confirms discovery only. A rendered first frame confirms playback started. Automatic playback failure or a stall lowers that provider's ranking for two minutes within the available results. A manual switch has no penalty. Clear observations to reset rankings.

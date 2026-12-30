@@ -83,15 +83,20 @@ final class Api {
         String key=Vault.read(c,"account");
         if(key==null)throw new Failure("Connect your private account in Settings first.",true,false);
         JSONArray all=get(Rules.BASE+"/u-"+Rules.account(key)+"/stream/"+(id.contains(":")?"series":"movie")+"/"+id+".json").getJSONArray("streams");
+        return streams(all,id);
+    }
+    static JSONArray streams(JSONArray all,String id)throws Exception{
         JSONArray found=new JSONArray();
         for(int i=0;i<all.length();i++){
             JSONObject item=all.getJSONObject(i);
             String url=item.optString("url");
-            if(!Rules.ticket(url))continue;
+            String provider=Providers.provider(item.optString("name"));
+            if(!Rules.ticket(url)&&(provider.equals("MediaForge")||!Addons.https(url)))continue;
             JSONObject hints=item.optJSONObject("behaviorHints");
+            if(hints!=null&&hints.has("proxyHeaders"))continue;
             String file=hints==null?"":hints.optString("filename","");
             long size=hints==null?0:hints.optLong("videoSize",0);
-            found.put(new JSONObject().put("media",id).put("url",url).put("file",file).put("size",size)
+            found.put(new JSONObject().put("provider",provider).put("media",id).put("url",url).put("file",file).put("size",size)
                 .put("label",item.optString("name")+"  •  "+item.optString("title")));
         }
         return found;

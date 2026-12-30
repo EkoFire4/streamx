@@ -20,6 +20,7 @@ final class Recovery implements Player.Listener {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final long timeout;
     private boolean pending,closed,frame;
+    boolean manual;
     private final Runnable stalled=()->failed();
     Recovery(Player player,List<MediaItem> alternatives,Callback callback,long timeout){
         this.player=player;
@@ -46,7 +47,7 @@ final class Recovery implements Player.Listener {
     @Override public void onPlayerError(PlaybackException error){failed();}
     int available(){return closed||pending?0:remaining.size();}
     void next(){
-        if(available()>0)switchSource(player.getPlayWhenReady());
+        if(available()>0){manual=true;switchSource(player.getPlayWhenReady());}
     }
     private void failed(){switchSource(true);}
     private void switchSource(boolean play){
@@ -59,6 +60,7 @@ final class Recovery implements Player.Listener {
             MediaItem next=remaining.poll();
             if(next==null){close();callback.exhausted();return;}
             callback.switching(next,position);
+            manual=false;
             frame=false;
             player.setMediaItem(next,position);
             player.prepare();

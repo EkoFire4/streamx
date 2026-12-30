@@ -73,7 +73,7 @@ final class DownloadQueue {
         JSONArray rows=policy.rank(Api.sources(c,media));
         for(int i=0;i<rows.length();i++){
             JSONObject s=rows.getJSONObject(i);
-            if(s.optLong("size")<=0||!Rules.ticket(s.optString("url")))continue;
+            if(!Providers.downloadable(s))continue;
             for(String field:new String[]{"size","url","file","label"})job.put(field,s.get(field));
             Vault.save(c,"job-"+job.getString("job"),job.toString());
             return;
