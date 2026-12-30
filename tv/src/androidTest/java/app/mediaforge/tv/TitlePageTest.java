@@ -15,6 +15,21 @@ public class TitlePageTest {
         }
         return false;
     }
+    @Test public void seriesProgressAndSeasonBoundary()throws Exception{
+        TitlePage page=new TitlePage(null,"tt1234567","series","Example");
+        page.index(new JSONArray("[{season:0,episode:1},{season:1,episode:1},{season:1,episode:2},"
+            +"{season:2,episode:1,released:'2025-01-10T00:00:00Z'},{season:2,episode:2}]"));
+        JSONArray empty=new JSONArray();
+        JSONArray finished=new JSONArray("[{key:'tt1234567:1:2'},{key:'tt1234567:1:1'}]");
+        assertNull(page.suggest(empty,empty,"2025-01-10"));
+        assertNull(page.suggest(empty,finished,"2025-01-09"));
+        TitlePage.Suggestion next=page.suggest(empty,finished,"2025-01-10");
+        assertEquals(2,next.season);assertEquals(1,next.number);
+        JSONArray watching=new JSONArray("[{key:'tt7654321:1:2',position:9000},{key:'tt1234567:0:1',position:6000},"
+            +"{key:'tt1234567:1:1',position:72000}]");
+        assertEquals(72000,page.suggest(watching,finished,"2025-01-10").position);
+        assertNull(page.suggest(empty,new JSONArray("[{key:'tt1234567:2:2'}]"),"2025-01-10"));
+    }
     @Test public void longSeasonLoadsOnePage()throws Exception{
         JSONArray rows=new JSONArray();
         for(int i=1;i<=31;i++)rows.put(new JSONObject().put("season",1).put("episode",i));
