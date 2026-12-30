@@ -130,3 +130,7 @@ Episode cards show available stills, air dates, descriptions and profile progres
 ## TV 4.1.0
 
 Series pages offer Resume for the most recent in-progress regular streaming episode or Up next after the last completed one. Show in season focuses that episode without starting Quick Play. This uses the current profile’s IMDb episode history. Offline job IDs are separate. Specials are excluded and future calendar dates are checked against UTC. On seasons longer than 12 episodes, Jump to opens the episode picker.
+
+## TV 4.2.0
+
+Title pages identify complete downloads by exact IMDb and episode ID. Select a Saved episode to play the local file or view online sources. Series shortcuts now include offline progress when the matching copy is present. Movies have a Play saved copy button. Browsing online title metadata still needs a connection. Use Downloads when fully offline.
