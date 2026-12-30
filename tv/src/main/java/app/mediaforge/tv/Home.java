@@ -79,7 +79,8 @@ public final class Home extends Activity {
                 (key!=KeyEvent.KEYCODE_DPAD_DOWN&&key!=KeyEvent.KEYCODE_DPAD_UP))return false;
             int step=key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1;
             int index=parent.indexOfChild(view);
-            View next=parent.getChildAt(index+step);
+            View next=parent.getChildAt(index+=step);
+            while(next instanceof TextView&&!next.isFocusable())next=parent.getChildAt(index+=step);
             if(!(next instanceof TextView)||!next.isFocusable())return false;
             if(!next.requestFocus())return false;
             next.requestRectangleOnScreen(new Rect(0,0,next.getWidth(),next.getHeight()));
@@ -496,7 +497,7 @@ public final class Home extends Activity {
         switch(group){
         case 0:
             boolean connected=getSharedPreferences("secure",0).contains("account");
-            button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(restore,()->setup(0))).requestFocus();
+            button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(restore,()->setup(0)));
             try{
                 button(content,"Profiles   ·   "+Profiles.current(this).getString("name"),()->go(restore,profiles::manage));
             }catch(Exception e){problem(e);}

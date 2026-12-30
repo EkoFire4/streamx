@@ -84,7 +84,7 @@ public final class Player extends Activity {
         return Math.max(0,(sleepUntil-android.os.SystemClock.uptimeMillis()+59999)/60000);
     }
     private void checkNext(){
-        if(sleepUntil!=0)return;
+        if(sleepUntil!=0){finish();return;}
         if(media==null||!Rules.id(media)||!media.contains(":")||!hasWindowFocus()
             ||!getSharedPreferences("prefs",0).getBoolean("autoNext",true))return;
         int request=++generation;

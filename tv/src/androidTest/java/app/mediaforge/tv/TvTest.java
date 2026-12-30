@@ -170,7 +170,7 @@ public class TvTest {
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
             inst.waitForIdleSync();
             screen.onActivity(a->assertTrue("Select opens account entry",a.getCurrentFocus() instanceof android.widget.EditText));
-            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+            screen.onActivity(a->a.onBackPressed());
             inst.waitForIdleSync();
             screen.onActivity(a->{
                 assertTrue(a.content.getChildCount()>8);
