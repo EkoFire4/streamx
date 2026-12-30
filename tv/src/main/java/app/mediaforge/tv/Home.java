@@ -233,6 +233,9 @@ public final class Home extends Activity {
         screen("Library","Saved privately on this device");
         try{status.setText(Profiles.current(this).getString("name")+"   ·   My List and viewing progress on this TV");}catch(Exception e){problem(e);}
         showingLibrary=true;
+        LinearLayout services=line(true);content.addView(services);
+        button(services,"For You",()->go(this::library,()->new ForYou(this).show()));
+        button(services,"Trakt",()->go(this::library,()->new TraktPage(this).show()));
         try{
             boolean first=true;
             for(String shelf:new String[]{Library.WATCH,Library.FAV,Library.LIST,Library.DONE}){
@@ -281,6 +284,8 @@ public final class Home extends Activity {
     }
     void saveButton(String id,String type,String title){
         shelfButton(id,type,title,Library.LIST,"+   Add to My List","✓   Remove from My List");
+        TraktPage account=new TraktPage(this);
+        if(account.api.linked())account.watchlist(id,type,title);
         shelfButton(id,type,title,Library.FAV,"☆   Add to favourites","★   Remove from favourites");
     }
     private void shelfButton(String id,String type,String title,String shelf,String addText,String removeText){
@@ -482,6 +487,7 @@ public final class Home extends Activity {
             try{
                 button(content,"Profiles   ·   "+Profiles.current(this).getString("name"),()->go(restore,profiles::manage));
             }catch(Exception e){problem(e);}
+            button(content,"Trakt   ·   Watchlist & history",()->go(restore,()->new TraktPage(this).show()));
             button(content,"Linked browser   ·   Remote installs",()->go(restore,linkedTV::manage));
             if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
             break;
