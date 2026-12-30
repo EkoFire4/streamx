@@ -259,7 +259,7 @@ final class TitlePage {
             if(localFirst)h.button(h.content,"↓   "+action+"   ·   "+label,()->local(key));
             h.button(h.content,"▶   "+(localFirst?"Stream":action)+"   ·   "+label,()->h.go(back,()->h.quick(key,title+" · "+label)));
             if(!localFirst&&downloads.containsKey(key))h.button(h.content,"↓   Play saved episode",()->local(key));
-            h.button(h.content,"Show in season",()->{selected=pick.season;h.go(back,()->episodes(pick.number));});
+            h.button(h.content,"Show in season",()->{selected=pick.season;h.go(back,()->{filter=Filter.ALL;episodes(pick.number);});});
         }catch(Exception e){h.problem(e);}
     }
     static final int PAGE=12;
@@ -271,17 +271,44 @@ final class TitlePage {
         }
         return result;
     }
+    enum Filter {
+        ALL("All episodes"), UNWATCHED("Unwatched"), STARTED("In progress"), SAVED("Saved");
+        final String label;
+        Filter(String label){this.label=label;}
+    }
+    Filter filter=Filter.ALL;
+
+    List<Integer> visibleEpisodes(Set<String> progress,Set<String> done){
+        List<Integer> result=new ArrayList<>();
+        for(int n:seasons.get(selected).keySet()){
+            String key=id+":"+selected+":"+n;
+            boolean started=progress.contains(key);
+            if(filter==Filter.ALL || (filter==Filter.SAVED && downloads.containsKey(key))
+                || (filter==Filter.STARTED && started)
+                || (filter==Filter.UNWATCHED && !started && !done.contains(key)))result.add(n);
+        }
+        return result;
+    }
+
     void episodes(int focus){
         TreeMap<Integer,JSONObject> rows=seasons.get(selected);
-        List<Integer> numbers=new ArrayList<>(rows.keySet());
-        int start=Math.max(0,numbers.indexOf(focus))/PAGE*PAGE;
-        int end=Math.min(start+PAGE,numbers.size());
-        h.screen(title,seasonName(selected)+"   /   "+(start+1)+"–"+end+" of "+rows.size());
         Map<String,JSONObject> progress=new HashMap<>(),done=new HashMap<>();
         try{
             progress=byKey(history(Library.WATCH));
             done=byKey(history(Library.DONE));
         }catch(Exception e){h.problem(e);}
+        List<Integer> numbers=visibleEpisodes(progress.keySet(),done.keySet());
+        int start=Math.max(0,numbers.indexOf(focus))/PAGE*PAGE;
+        int end=Math.min(start+PAGE,numbers.size());
+        String range=numbers.isEmpty()?"0 episodes":(start+1)+"–"+end+" of "+numbers.size();
+        h.screen(title,seasonName(selected)+"   /   "+range);
+        Filter[] filters=Filter.values();
+        h.button(h.content,"Filter   ·   "+filter.label+"   ▼",()->{
+            String[] labels=new String[filters.length];
+            for(int i=0;i<labels.length;i++)labels[i]=filters[i].label;
+            new AlertDialog.Builder(h).setTitle("Filter episodes").setSingleChoiceItems(labels,filter.ordinal(),
+                (d,i)->{d.dismiss();filter=filters[i];episodes(-1);}).show();
+        });
         LinearLayout tools=h.line(true);h.content.addView(tools);
         h.button(tools,"▼   "+seasonName(selected),()->{
             List<Integer> keys=new ArrayList<>(seasons.keySet());
@@ -291,6 +318,11 @@ final class TitlePage {
                 (d,i)->{d.dismiss();selected=keys.get(i);episodes(-1);}).show();
         }).requestFocus();
         h.button(tools,"↓   Download season",()->h.seasonDownload(id,title,meta.optJSONArray("videos"),selected));
+        if(numbers.isEmpty()){
+            h.status.setText("No episodes match this filter in "+seasonName(selected)+".");
+            h.button(h.content,"Show all episodes",()->{filter=Filter.ALL;episodes(-1);}).requestFocus();
+            return;
+        }
         if(numbers.size()>PAGE)h.button(tools,"Jump to",()->{
             String[] labels=new String[numbers.size()];
             for(int i=0;i<numbers.size();i++){

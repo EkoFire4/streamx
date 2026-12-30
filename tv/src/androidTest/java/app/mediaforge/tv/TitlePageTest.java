@@ -15,6 +15,23 @@ public class TitlePageTest {
         }
         return false;
     }
+    @Test public void filterBeforePaging()throws Exception{
+        TitlePage page=new TitlePage(null,"tt1234567","series","Example");
+        page.index(new JSONArray("[{season:1,episode:9},{season:1,episode:2},{season:1,episode:5},{season:2,episode:5}]"));
+        page.selected=1;
+        java.util.Set<String> started=java.util.Collections.singleton("tt1234567:1:5");
+        java.util.Set<String> done=java.util.Collections.singleton("tt1234567:1:2");
+        page.downloads.put("tt1234567:1:2","job");
+        assertEquals(java.util.Arrays.asList(2,5,9),page.visibleEpisodes(started,done));
+        page.filter=TitlePage.Filter.SAVED;
+        assertEquals(java.util.Arrays.asList(2),page.visibleEpisodes(started,done));
+        page.filter=TitlePage.Filter.UNWATCHED;
+        assertEquals(java.util.Arrays.asList(9),page.visibleEpisodes(started,done));
+        page.filter=TitlePage.Filter.STARTED;
+        assertEquals(java.util.Arrays.asList(5),page.visibleEpisodes(started,done));
+        page.selected=2;
+        assertTrue(page.visibleEpisodes(started,done).isEmpty());
+    }
     @Test public void savedCopiesMatchExactEpisode()throws Exception{
         TitlePage page=new TitlePage(null,"tt1234567","series","Example");
         String job=java.util.UUID.randomUUID().toString();
