@@ -720,16 +720,16 @@ public final class Home extends Activity {
             history.clear();downloads();
         }catch(Exception e){problem(e);}
     }
-    void seasonDownload(String series,String title,JSONArray episodes,int season){
+    void seasonDownload(String series,String title,JSONArray episodes,int season,String scope){
         try{
             if(Vault.read(this,"account")==null)throw new Api.Failure("Connect MediaForge in Settings first.");
             List<JSONObject> items=DownloadQueue.season(series,title,episodes,season);
             if(items.isEmpty()){status.setText("No episodes to queue.");return;}
             File dir=storage();
             String free=android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace());
-            new AlertDialog.Builder(this).setTitle("Download season "+season+"?")
+            new AlertDialog.Builder(this).setTitle(scope==null?"Download season "+season+"?":"Download "+scope+" episodes from season "+season+"?")
                 .setMessage(items.size()+" episodes  ·  "+free+" free\n\nSkip existing titles. For each authorised episode, use the best matching MediaForge source. This may add cached files to TorBox. Total size depends on source availability.").setNegativeButton("Cancel",null)
-                .setPositiveButton("Queue season",(d,w)->enqueue(items)).show();
+                .setPositiveButton(scope==null?"Queue season":"Queue episodes",(d,w)->enqueue(items)).show();
         }catch(Exception e){problem(e);}
     }
     private static final String[] VIEWS={"All","Queue","Paused or failed","Offline"};

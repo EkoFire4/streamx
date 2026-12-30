@@ -290,6 +290,14 @@ final class TitlePage {
         return result;
     }
 
+    JSONArray unsavedEpisodes(List<Integer> numbers){
+        JSONArray result=new JSONArray();
+        for(int n:numbers){
+            if(!downloads.containsKey(id+":"+selected+":"+n))result.put(seasons.get(selected).get(n));
+        }
+        return result;
+    }
+
     void episodes(int focus){
         TreeMap<Integer,JSONObject> rows=seasons.get(selected);
         Map<String,JSONObject> progress=new HashMap<>(),done=new HashMap<>();
@@ -309,6 +317,14 @@ final class TitlePage {
             new AlertDialog.Builder(h).setTitle("Filter episodes").setSingleChoiceItems(labels,filter.ordinal(),
                 (d,i)->{d.dismiss();filter=filters[i];episodes(-1);}).show();
         });
+        if(filter==Filter.UNWATCHED || filter==Filter.STARTED){
+            JSONArray batch=unsavedEpisodes(numbers);
+            if(batch.length()>0){
+                String scope=filter==Filter.UNWATCHED?"unwatched":"in-progress";
+                h.button(h.content,"↓   Download "+scope+" episodes ("+batch.length()+")",
+                    ()->h.seasonDownload(id,title,batch,selected,scope));
+            }
+        }
         LinearLayout tools=h.line(true);h.content.addView(tools);
         h.button(tools,"▼   "+seasonName(selected),()->{
             List<Integer> keys=new ArrayList<>(seasons.keySet());
@@ -317,7 +333,7 @@ final class TitlePage {
             new AlertDialog.Builder(h).setTitle("Choose season").setSingleChoiceItems(labels,keys.indexOf(selected),
                 (d,i)->{d.dismiss();selected=keys.get(i);episodes(-1);}).show();
         }).requestFocus();
-        h.button(tools,"↓   Download season",()->h.seasonDownload(id,title,meta.optJSONArray("videos"),selected));
+        h.button(tools,"↓   Download season",()->h.seasonDownload(id,title,meta.optJSONArray("videos"),selected,null));
         if(numbers.isEmpty()){
             h.status.setText("No episodes match this filter in "+seasonName(selected)+".");
             h.button(h.content,"Show all episodes",()->{filter=Filter.ALL;episodes(-1);}).requestFocus();

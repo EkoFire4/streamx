@@ -15,6 +15,27 @@ public class TitlePageTest {
         }
         return false;
     }
+    @Test public void filteredBatchAcrossPages()throws Exception{
+        TitlePage page=new TitlePage(null,"tt1234567","series","Example");
+        JSONArray videos=new JSONArray();
+        for(int i=1;i<=50;i++)videos.put(new JSONObject().put("season",1).put("episode",i));
+        videos.put(new JSONObject().put("season",2).put("episode",50));
+        page.index(videos);
+        page.selected=1;
+        page.filter=TitlePage.Filter.UNWATCHED;
+        page.downloads.put("tt1234567:1:3","job");
+        java.util.Set<String> started=java.util.Collections.singleton("tt1234567:1:1");
+        java.util.Set<String> done=java.util.Collections.singleton("tt1234567:1:2");
+        JSONArray batch=page.unsavedEpisodes(page.visibleEpisodes(started,done));
+        java.util.List<JSONObject> queue=DownloadQueue.season(page.id,page.title,batch,1);
+        assertEquals(47,queue.size());
+        assertEquals("tt1234567:1:4",queue.get(0).getString("media"));
+        assertEquals("tt1234567:1:50",queue.get(46).getString("media"));
+        page.filter=TitlePage.Filter.STARTED;
+        assertEquals(1,page.unsavedEpisodes(page.visibleEpisodes(started,done)).length());
+        page.downloads.put("tt1234567:1:1","job2");
+        assertEquals(0,page.unsavedEpisodes(page.visibleEpisodes(started,done)).length());
+    }
     @Test public void filterBeforePaging()throws Exception{
         TitlePage page=new TitlePage(null,"tt1234567","series","Example");
         page.index(new JSONArray("[{season:1,episode:9},{season:1,episode:2},{season:1,episode:5},{season:2,episode:5}]"));
