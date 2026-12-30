@@ -304,13 +304,38 @@ public final class Home extends Activity {
             });
         }catch(Exception e){problem(e);}
     }
-    private static final int PLAY_REQUEST=70;
+    private static final int PLAY_REQUEST=70,VOICE_REQUEST=71;
+    private int voiceScreen;
+    private EditText voiceTarget;
+    void dictate(EditText target){
+        Intent speech=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Say a title or actor’s name");
+        voiceScreen=revision;
+        voiceTarget=target;
+        try{startActivityForResult(speech,VOICE_REQUEST);}
+        catch(ActivityNotFoundException|SecurityException e){
+            voiceTarget=null;
+            status.setText("Speech recognition unavailable. Type a title or actor instead.");
+            target.requestFocus();
+        }
+    }
     void launchPlayer(Intent intent){
         playing=true;
         startActivityForResult(intent.putExtra("profile",Profiles.active),PLAY_REQUEST);
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==VOICE_REQUEST){
+            EditText target=voiceTarget;
+            voiceTarget=null;
+            if(target==null||voiceScreen!=revision||!Profiles.unlocked||result!=RESULT_OK)return;
+            String phrase=Discover.phrase(data==null?null:data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS));
+            if(phrase==null){status.setText("No usable speech. Try again or type a title.");return;}
+            target.setText(phrase);target.setSelection(target.length());target.requestFocus();
+            status.setText("Review the words, then choose Search.");
+            return;
+        }
         if(request!=PLAY_REQUEST)return;
         playing=false;
         if(!Profiles.unlocked){profiles.choose();return;}

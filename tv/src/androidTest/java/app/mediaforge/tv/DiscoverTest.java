@@ -8,6 +8,14 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class DiscoverTest {
+    @Test public void speechAndGenreChoices(){
+        assertNull(Discover.phrase(null));
+        assertNull(Discover.phrase(java.util.Collections.singletonList("https://example.org/manifest.json")));
+        assertEquals("Tom Hanks",Discover.phrase(java.util.Collections.singletonList(" Tom Hanks ")));
+        assertEquals(0,Discover.genreIndex("Talk-Show","movie"));
+        assertTrue(Discover.genreIndex("Talk-Show","series")>0);
+        assertEquals("Drama",Discover.GENRES[Discover.genreIndex("drama","movie")]);
+    }
     @Test public void yearGenreAndRating()throws Exception{
         Discover d=new Discover(null,true);
         JSONArray rows=new JSONArray("[{id:'tt1234567',releaseInfo:'2012–2016',genres:['Drama'],imdbRating:'7.4'},"
