@@ -14,6 +14,17 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlaybackTest {
+    @Test public void videoClockBounds(){
+        SubtitleTiming t=new SubtitleTiming(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        t.set(200);
+        t.audio(800);
+        assertEquals(1500000L,t.videoPosition(1000000L));
+        t.audio(-800);
+        assertEquals(500000L,t.videoPosition(1000000L));
+        assertEquals(200,t.delay());
+        t.audio(0);
+        assertEquals(1000000L,t.videoPosition(1000000L));
+    }
     @Test public void episodeLimits(){
         assertFalse(NextEpisode.needsConfirmation("Never",25));
         assertFalse(NextEpisode.needsConfirmation("3 episodes",2));
@@ -159,6 +170,15 @@ public class PlaybackTest {
                 choose(a,4);
                 assertEquals(0,a.timing.delay());
                 a.menu.close();
+                a.menu.audioSync();
+                choose(a,3);choose(a,0);
+                assertEquals(75,a.timing.audio());
+                choose(a,4);assertEquals(0,a.timing.audio());
+                a.menu.close();
+                a.menu.captionHeight();
+                choose(a,0);
+                assertEquals(4,Player.HEIGHTS[a.preference("captionHeight",Player.HEIGHTS.length)]);
+                a.remember("captionHeight",0);a.applyCaptions();
                 a.menu.picture();
             });
             inst.waitForIdleSync();

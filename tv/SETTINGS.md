@@ -96,3 +96,9 @@ Cleanup is separately opt-in. Finish a Smart offline episode and exit the player
 Search → Voice input opens the installed device speech service. Review its text before submitting. Use the keyboard if the device has no compatible service. A PIN-protected profile may lock when an external recogniser opens.
 
 On a title page, choose Explore cast or Browse by genre when supplied by Cinemeta. Cast results use a name search within the same media type and can include documentaries about the person. These shortcuts do not add to recent searches.
+
+## TV 3.5.0
+
+During playback open Menu → Audio sync. If speech trails the picture, choose Earlier. If speech comes first, choose Later. Adjust by 25 or 100 ms up to 500 ms either way. This shifts the video clock while audio and subtitle timing remain independent. Switching sources resets the offset.
+
+Subtitle height offers 20 bottom margins from 4% to 80% per profile. Explicitly positioned cues may override this preference. Jump to percentage seeks in 5% steps on seekable titles with a known duration.
