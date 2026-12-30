@@ -7,6 +7,11 @@ import org.json.JSONObject;
 import java.io.File;
 
 final class NextEpisode {
+    static final String[] LIMITS={"Never","1 episode","2 episodes","3 episodes","4 episodes"};
+    static boolean needsConfirmation(String setting,int completed){
+        int limit=java.util.Arrays.asList(LIMITS).indexOf(setting);
+        return limit>0&&completed>=limit;
+    }
     final String id,title,job;
     NextEpisode(String id,String title,String job){this.id=id;this.title=title;this.job=job;}
     Intent result(){return new Intent().putExtra("media",id).putExtra("title",title).putExtra("job",job);}

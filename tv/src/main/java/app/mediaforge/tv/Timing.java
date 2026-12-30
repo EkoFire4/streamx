@@ -3,6 +3,7 @@ package app.mediaforge.tv;
 import android.content.Context;
 
 enum Timing {
+    NEXT_DELAY("Next episode countdown",10,5,15,30),
     TRAILER("Trailer delay",3,1,5,10),
     SKIP("Skip forward and back",10,5,15,30,60),
     REWIND("Rewind when resuming",0,5,10,15,30);

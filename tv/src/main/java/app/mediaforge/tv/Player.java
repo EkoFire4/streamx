@@ -73,12 +73,15 @@ public final class Player extends Activity {
         if(timer!=null)timer.cancel();
         if(countdown!=null)countdown.dismiss();
     }
+    boolean stopAtEnd;
     private long sleepUntil;
     private final Runnable sleep=()->{
         if(engine!=null)engine.pause();
         finish();
     };
     void sleepAfter(long ms){
+        stopAtEnd=ms<0;
+        if(stopAtEnd)cancelNext();
         view.removeCallbacks(sleep);
         sleepUntil=ms>0?android.os.SystemClock.uptimeMillis()+ms:0;
         if(ms>0){
@@ -90,7 +93,7 @@ public final class Player extends Activity {
         return Math.max(0,(sleepUntil-android.os.SystemClock.uptimeMillis()+59999)/60000);
     }
     private void checkNext(){
-        if(sleepUntil!=0){finish();return;}
+        if(stopAtEnd||sleepUntil!=0){finish();return;}
         if(media==null||!Rules.id(media)||!media.contains(":")||!hasWindowFocus()
             ||!getSharedPreferences("prefs",0).getBoolean("autoNext",true))return;
         int request=++generation;
@@ -103,24 +106,38 @@ public final class Player extends Activity {
             }catch(Exception ignored){/* Keep the finished episode available for replay. */}
         },"episode-lookup").start();
     }
-    private void advance(NextEpisode next){
+    private void advance(NextEpisode next,int streak){
         cancelNext();
-        setResult(RESULT_OK,next.result());
+        setResult(RESULT_OK,next.result().putExtra("streak",streak));
         finish();
     }
     void offer(NextEpisode next){
         cancelNext();
-        countdown=new android.app.AlertDialog.Builder(this).setTitle("Up next")
-            .setMessage(next.title+"\nStarting in 10 seconds")
-            .setNegativeButton("Cancel",null).setPositiveButton("Play now",(d,i)->advance(next)).create();
-        timer=new android.os.CountDownTimer(10000,500){
-            public void onTick(long ms){countdown.setMessage(next.title+"\nStarting in "+((ms+999)/1000)+" seconds");}
-            public void onFinish(){if(countdown.isShowing())advance(next);}
+        int completed=getIntent().getIntExtra("streak",0)+1;
+        String limit=getSharedPreferences("prefs",0).getString("watchLimit","Never");
+        boolean ask=NextEpisode.needsConfirmation(limit,completed);
+        long delay=Timing.NEXT_DELAY.millis(this);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+            .setTitle(ask?"Still watching?":"Up next")
+            .setMessage(ask?next.title+"\nSelect Play now to continue.":next.title+"\nStarting in "+delay/1000+" seconds")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Play now",(d,i)->advance(next,0)).create();
+        countdown=dialog;
+        dialog.show();
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).requestFocus();
+        if(ask)return;
+        android.os.CountDownTimer clock=new android.os.CountDownTimer(delay,250){
+            public void onTick(long ms){
+                long seconds=(ms+999)/1000;
+                dialog.setMessage(next.title+"\nStarting in "+seconds+(seconds==1?" second":" seconds"));
+            }
+            public void onFinish(){
+                if(dialog==countdown&&dialog.isShowing()&&!isFinishing())advance(next,completed);
+            }
         };
-        countdown.setOnDismissListener(d->timer.cancel());
-        countdown.show();
-        countdown.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).requestFocus();
-        timer.start();
+        timer=clock;
+        dialog.setOnDismissListener(d->clock.cancel());
+        clock.start();
     }
     @Override protected void onPause(){
         cancelNext();
