@@ -116,3 +116,9 @@ Press Menu → Scene bookmarks during playback. Save the time shown when the lis
 Library → Collections lets each profile create up to 30 named watchlists. Open a movie or series and choose Collections to add or remove it. The same title can belong to several lists. Rename or delete a collection from its page. Deleting a collection leaves other lists and downloads intact. Collections are encrypted on this device and do not sync to Trakt.
 
 Select All shelves to filter the Library by viewing progress, favourites, My List or completed titles.
+
+## TV 3.9.0
+
+Open Library → Collections, then select a collection. Pin to Home shows it after the personal rows. Up to four collections can be pinned per profile. Empty rows stay hidden. Cover selects a title for the card and the first position on Home. The remaining items appear alphabetically up to 16 total. The complete list stays in Library.
+
+Artwork requests send the displayed IMDb IDs to images.metahub.space. Collection names and profile names stay on the device.

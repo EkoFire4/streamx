@@ -3,6 +3,9 @@ package app.mediaforge.tv;
 import android.app.AlertDialog;
 import android.text.InputFilter;
 import android.widget.*;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
 import java.util.*;
 import org.json.*;
 
@@ -69,20 +72,105 @@ final class Watchlists {
                 String n=names.get(i-1);
                 JSONObject entries=lists.getJSONObject(n);
                 boolean remove=entries.has(id);
-                if(remove)entries.remove(id);else entries.put(id,item);
+                if(remove){
+                    entries.remove(id);
+                    if(id.equals(entries.optString("_cover")))entries.remove("_cover");
+                }else entries.put(id,item);
                 save();
                 Toast.makeText(h,(remove?"Removed from ":"Saved to ")+n,Toast.LENGTH_SHORT).show();
             }catch(Exception e){h.problem(e);}
         }).show();
     }
+    static List<JSONObject> titles(JSONObject entries){
+        List<JSONObject> result=new ArrayList<>();
+        Iterator<String> keys=entries.keys();
+        while(keys.hasNext()){
+            String id=keys.next();
+            if(id.matches("tt[0-9]{7,12}")&&entries.optJSONObject(id)!=null)result.add(entries.optJSONObject(id));
+        }
+        Collections.sort(result,(a,b)->a.optString("title").compareToIgnoreCase(b.optString("title")));
+        return result;
+    }
+    static boolean pinned(JSONObject entries){return entries.optBoolean("_pinned");}
+    void pin(String n,boolean enabled)throws Exception{
+        JSONObject entries=lists.getJSONObject(n);
+        if(enabled&&!pinned(entries)){
+            int count=0;
+            for(String other:names())if(pinned(lists.getJSONObject(other)))count++;
+            if(count>=4)throw new Api.Failure("Unpin a collection first. Home has room for four.");
+        }
+        entries.put("_pinned",enabled);
+        save();
+    }
+    static String artwork(String id,boolean wide){
+        if(!id.matches("tt[0-9]{7,12}"))return "";
+        return "https://images.metahub.space/"+(wide?"background/medium/":"poster/small/")+id+"/img";
+    }
+    static JSONArray shelf(JSONObject entries)throws Exception{
+        List<JSONObject> sorted=titles(entries);
+        JSONObject cover=entries.optJSONObject(entries.optString("_cover"));
+        if(cover!=null&&sorted.remove(cover))sorted.add(0,cover);
+        JSONArray result=new JSONArray();
+        for(JSONObject item:sorted){
+            String id=item.getString("id");
+            result.put(new JSONObject(item.toString()).put("key",id).put("poster",artwork(id,false))
+                .put("background",artwork(id,true)));
+            if(result.length()==16)break;
+        }
+        return result;
+    }
+    void home(Landing landing)throws Exception{
+        for(String n:names()){
+            JSONObject entries=lists.getJSONObject(n);
+            if(pinned(entries))landing.row(n,"collection:"+n,shelf(entries),false);
+        }
+    }
+    void cover(String n,List<JSONObject> items){
+        String[] choices=new String[items.size()+1];
+        choices[0]="Automatic   ·   First title A–Z";
+        for(int i=0;i<items.size();i++)choices[i+1]=items.get(i).optString("title");
+        new AlertDialog.Builder(h).setTitle("Collection cover").setItems(choices,(d,i)->{
+            try{
+                JSONObject entries=lists.getJSONObject(n);
+                if(i==0)entries.remove("_cover");else entries.put("_cover",items.get(i-1).getString("id"));
+                save();open(n);
+            }catch(Exception e){h.problem(e);}
+        }).show();
+    }
+    void card(String n,JSONObject entries){
+        List<JSONObject> items=titles(entries);
+        int count=items.size();
+        FrameLayout card=new FrameLayout(h);
+        card.setBackground(h.bg(Home.PANEL));card.setClipToOutline(true);
+        card.setFocusableInTouchMode(true);card.setClickable(true);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,h.dp(104));
+        params.setMargins(h.dp(4),h.dp(5),h.dp(4),h.dp(5));h.content.addView(card,params);
+        if(count>0){
+            JSONObject cover=entries.optJSONObject(entries.optString("_cover"));
+            String id=(cover==null?items.get(0):cover).optString("id");
+            ImageView art=new ImageView(h);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(art);h.posters.fetch(art,artwork(id,true));
+        }
+        LinearLayout copy=h.line(false);copy.setGravity(Gravity.CENTER_VERTICAL);
+        copy.setPadding(h.dp(16),0,h.dp(16),0);
+        copy.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{0xff101725,0xe0101725,0x25101725}));
+        card.addView(copy);
+        String label=(pinned(entries)?"ON HOME   ·   ":"")+count+(count==1?" TITLE":" TITLES");
+        copy.addView(h.text(label,12,Home.GOLD));
+        TextView title=h.text(n,21,Home.WHITE);title.setSingleLine();copy.addView(title);
+        card.setContentDescription(n+"   "+label);
+        card.setOnFocusChangeListener((v,f)->{
+            GradientDrawable ring=h.bg(0);if(f)ring.setStroke(h.dp(3),Home.GOLD);
+            card.setForeground(ring);
+        });
+        card.setOnClickListener(v->h.go(()->{try{new Watchlists(h).show();}catch(Exception e){h.problem(e);}},()->open(n)));
+    }
     void show(){
         h.screen("Collections","Private to this profile. Add a movie or series from its title page.");
         TextView create=h.button(h.content,"+   New collection",()->edit(null,null));
         create.requestFocus();
-        for(String n:names()){
-            int count=lists.optJSONObject(n).length();
-            h.button(h.content,n+"   ·   "+count+(count==1?" title":" titles"),()->h.go(()->{try{new Watchlists(h).show();}catch(Exception e){h.problem(e);}},()->open(n)));
-        }
+        for(String n:names())card(n,lists.optJSONObject(n));
     }
     void open(String n){
         try{
@@ -93,18 +181,19 @@ final class Watchlists {
     }
     void render(String n)throws Exception{
         JSONObject entries=lists.getJSONObject(n);
-        h.screen(n,entries.length()==0?"Choose Collections on a title page to add it here.":entries.length()+" saved   ·   A–Z");
+        List<JSONObject> titles=titles(entries);
+        h.screen(n,titles.isEmpty()?"Choose Collections on a title page to add it here.":titles.size()+" saved   ·   A–Z");
         LinearLayout tools=h.line(true);h.content.addView(tools);
         h.button(tools,"Rename",()->edit(n,null)).requestFocus();
+        h.button(tools,pinned(entries)?"Unpin from Home":"Pin to Home",()->{
+            try{pin(n,!pinned(entries));open(n);}catch(Exception e){h.problem(e);}
+        });
+        if(!titles.isEmpty())h.button(tools,"Cover",()->cover(n,titles));
         h.button(tools,"Delete collection",()->new AlertDialog.Builder(h).setTitle("Delete "+n+"?")
             .setMessage("Other lists and downloads will be kept.").setNegativeButton("Cancel",null)
             .setPositiveButton("Delete",(d,i)->{
                 try{lists.remove(n);save();h.onBackPressed();}catch(Exception e){h.problem(e);}
             }).show());
-        List<JSONObject> titles=new ArrayList<>();
-        Iterator<String> keys=entries.keys();
-        while(keys.hasNext())titles.add(entries.getJSONObject(keys.next()));
-        Collections.sort(titles,(a,b)->a.optString("title").compareToIgnoreCase(b.optString("title")));
         for(JSONObject item:titles){
             String id=item.getString("id"),title=item.getString("title"),type=item.getString("type");
             TextView entry=h.button(h.content,("series".equals(type)?"SERIES":"MOVIE")+"   ·   "+title,
