@@ -18,11 +18,13 @@ final class PlaybackMenu {
     void show(){
         int backups=host.recovery==null?0:host.recovery.available();
         dialog=new AlertDialog.Builder(host).setTitle("Playback")
-            .setItems(new String[]{"Audio track","Subtitles","Playback speed","Start over","Picture size","Subtitle size","Subtitle style",
+            .setItems(new String[]{"Audio track","Subtitles","Scene bookmarks","Playback speed","Start over","Picture size","Subtitle size","Subtitle style",
                 "Sleep timer   ·   "+(host.stopAtEnd?"End of title":host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off"),
                 "Subtitle timing   ·   "+offset(),"Preferred audio language","Playback statistics",
                 "Next source   ·   "+backups+" available","External subtitles","Preferred subtitle language","Subtitle height",
                 "Audio sync   ·   "+audioLabel(),"Jump to percentage"},(d,i)->{
+                if(i==2){scenes();return;}
+                if(i>2)i--;
                 if(i==15)audioSync();
                 if(i==16)jump();
                 if(i==12)host.external.menu();
@@ -42,6 +44,42 @@ final class PlaybackMenu {
                 if(i==5||i==6)captions(i==5);
                 if(i==4)picture();
                 if(i==3){player.seekTo(0);player.play();}
+            }).show();
+    }
+    void markers(){
+        if(host.media==null||!Rules.id(host.media))return;
+        try{
+            long[] times=Scenes.read(host,host.media);
+            host.view.setExtraAdGroupMarkers(times,new boolean[times.length]);
+        }catch(Exception e){notice("Could not load scene bookmarks.");}
+    }
+    private void notice(String message){Toast.makeText(host,message,Toast.LENGTH_SHORT).show();}
+    private void changeScene(long at,boolean add){
+        try{
+            boolean changed=Scenes.change(host,host.media,at,add);
+            markers();
+            notice(changed?(add?"Saved scene at "+Library.clock(at):"Scene removed"):"No change to bookmarks");
+        }catch(Exception e){notice(e instanceof Api.Failure?e.getMessage():"Could not update bookmarks.");}
+    }
+    void scenes(){
+        if(host.media==null||!Rules.id(host.media)){notice("This source has no title ID.");return;}
+        long[] times;
+        try{times=Scenes.read(host,host.media);}catch(Exception e){notice("Could not load bookmarks.");return;}
+        long at=player.getCurrentPosition();
+        String[] labels=new String[times.length+1];
+        labels[0]="Save scene   ·   "+Library.clock(at);
+        for(int i=0;i<times.length;i++)labels[i+1]="Scene "+(i+1)+"   ·   "+Library.clock(times[i]);
+        dialog=new AlertDialog.Builder(host).setTitle("Scene bookmarks   ·   "+times.length+"/50")
+            .setItems(labels,(d,i)->{
+                if(i==0){changeScene(at,true);return;}
+                long target=times[i-1];
+                dialog=new AlertDialog.Builder(host).setTitle("Scene at "+Library.clock(target))
+                    .setItems(new String[]{"Jump to scene","Remove bookmark"},(panel,action)->{
+                        if(action==1)changeScene(target,false);
+                        else if(!player.isCurrentMediaItemSeekable()||
+                            (player.getDuration()>0&&target>=player.getDuration()))notice("Scene unavailable in this version.");
+                        else player.seekTo(target);
+                    }).show();
             }).show();
     }
     private static final String[] AUDIO={"","en","fr","es","de","it","pt","nl","ar","hi","ja","ko","zh","tr","pl","sv","ru","ta","te","yo","ha","ig"};

@@ -57,7 +57,7 @@ public final class Player extends Activity {
     private long position;
     private String key,title;
     private boolean rendered,ended,smartChecked;
-    private String media;
+    String media;
     PlaybackMenu menu;
     android.app.AlertDialog countdown;
     private android.os.CountDownTimer timer;
@@ -218,6 +218,7 @@ public final class Player extends Activity {
         if(timeline instanceof androidx.media3.ui.DefaultTimeBar){
             androidx.media3.ui.DefaultTimeBar bar=(androidx.media3.ui.DefaultTimeBar)timeline;
             bar.setBufferedColor(0x99fafafa);bar.setUnplayedColor(0x55fafafa);
+            bar.setAdMarkerColor(0xff55e1cd);
             bar.setPlayedColor(Home.GOLD);
             bar.setScrubberColor(Home.GOLD);
         }
@@ -241,6 +242,7 @@ public final class Player extends Activity {
             menu.applyAudioPreference();
             menu.applySubtitlePreference();
             view.setPlayer(engine);view.requestFocus();
+            menu.markers();
             View progress=view.findViewById(androidx.media3.ui.R.id.exo_progress);
             if(progress instanceof androidx.media3.ui.DefaultTimeBar)
                 preview=new SeekPreview(this,(androidx.media3.ui.DefaultTimeBar)progress,id==null?null:uri.getPath());
