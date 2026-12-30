@@ -17,7 +17,7 @@ final class Sidebar extends LinearLayout {
     Sidebar(Home h){
         super(h);home=h;setOrientation(VERTICAL);
         setPadding(h.dp(14),h.dp(19),h.dp(12),h.dp(18));
-        setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff141822,0xff0d1018,0xff111520}));
+        setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff202837,0xff101723,BG}));
         brand=h.text("MediaForge",16,WHITE);
         brand.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brand.setLetterSpacing(-.04f);
         brand.setGravity(Gravity.CENTER_VERTICAL);brand.setSingleLine();
@@ -97,7 +97,7 @@ final class Sidebar extends LinearLayout {
         TextView v=entries.get(index);
         boolean focus=v.hasFocus(),chosen=active==index;
         int ink=focus?BG:chosen?GOLD:MUTED;
-        v.setBackground(home.bg(focus?GOLD:chosen?0x22f5bf62:Color.TRANSPARENT));
+        v.setBackground(focus?home.highlight():home.bg(chosen?0x22f5bf62:Color.TRANSPARENT));
         v.setTextColor(ink);v.setSelected(chosen);
         Icon icon=(Icon)v.getCompoundDrawables()[0];icon.tint=ink;icon.invalidateSelf();
     }

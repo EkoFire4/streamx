@@ -19,7 +19,6 @@ final class Cinema {
     private TextView title,meta,summary,position,primary;
     private ImageView art;
     private int current;
-    private Runnable pending;
     private final int generation;
 
     Cinema(Home home,String type,String name,Runnable restore,Runnable collections){
@@ -50,9 +49,7 @@ final class Cinema {
         meta.setText(TextUtils.join("    ·    ",bits));
         summary.setText(m.optString("description",""));
         position.setText((index+1)+"   /   "+films.size());
-        if(pending!=null)h.ui.removeCallbacks(pending);
-        pending=()->{if(generation==h.revision)h.posters.backdrop(art,m.optString("background",m.optString("poster","")));};
-        h.ui.postDelayed(pending,100);
+        h.posters.backdrop(art,m.optString("background",m.optString("poster","")));
     }
     private String id(JSONObject m){return m.optString("imdb_id",m.optString("id",""));}
     private void open(){

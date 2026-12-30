@@ -65,10 +65,14 @@ public final class Home extends Activity {
         t.setPadding(dp(6),dp(4),dp(6),dp(4));return t;
     }
     GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setCornerRadius(dp(9));d.setColor(color);return d;}
+    GradientDrawable highlight(){
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xffffe5ad,GOLD,0xfff5b85c});
+        d.setCornerRadius(dp(9));return d;
+    }
     void selectable(TextView v,Runnable action){
         v.setFocusableInTouchMode(true);v.setFocusable(true);v.setClickable(true);v.setOnClickListener(x->action.run());
         v.setBackground(bg(PANEL));v.setTextColor(WHITE);
-        v.setOnFocusChangeListener((x,f)->{v.setBackground(bg(f?GOLD:PANEL));v.setTextColor(f?BG:WHITE);});
+        v.setOnFocusChangeListener((x,f)->{v.setBackground(f?highlight():bg(PANEL));v.setTextColor(f?BG:WHITE);});
     }
     TextView button(LinearLayout parent,String value,Runnable action){
         TextView t=text(value,15,WHITE);selectable(t,action);
@@ -372,7 +376,7 @@ public final class Home extends Activity {
                     tile.setContentDescription(name);tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
                     tile.setPadding(dp(3),dp(3),dp(3),dp(3));tile.setFocusable(true);
                     tile.setBackground(bg(PANEL));
-                    tile.setOnFocusChangeListener((v,f)->{v.setBackground(bg(f?GOLD:PANEL));if(f)status.setText(name);});
+                    tile.setOnFocusChangeListener((v,f)->{v.setBackground(f?highlight():bg(PANEL));if(f)status.setText(name);});
                     tile.setOnClickListener(v->go(parent,()->openTitle(key,type,name)));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(95),dp(142));
                     lp.setMargins(dp(4),0,dp(4),0);strip.addView(tile,lp);
@@ -447,6 +451,32 @@ public final class Home extends Activity {
     private int openSection=-1;
     private final String[] groups={"Account, profiles & linked browser","Catalogues & stream add-ons",
         "Playback & source quality","Home rows & trailers","Downloads & storage","App updates"};
+    @Override public boolean onKeyDown(int code,KeyEvent event){
+        if(code==KeyEvent.KEYCODE_MENU && Profiles.unlocked && visibleLanding!=null){
+            if(event.getRepeatCount()==0)go(visibleLanding::restore,this::shortcuts);
+            return true;
+        }
+        return super.onKeyDown(code,event);
+    }
+    void shortcuts(){
+        sidebar.select(6);
+        screen("Quick actions","Press Back to return to your shelf. Hold Select on a catalogue poster to update My List.");
+        button(content,"Search movies and series",()->go(this::shortcuts,this::search)).requestFocus();
+        button(content,"Downloads   ·   Watch offline",()->go(this::shortcuts,this::downloads));
+        button(content,"Set up MediaForge",()->go(this::shortcuts,this::setupGuide));
+        button(content,"Linked browser   ·   Remote installs",()->go(this::shortcuts,linkedTV::manage));
+    }
+    void setupGuide(){
+        screen("Set up MediaForge","Catalogues supply titles. Connect a source for playback. Use Back to leave at any time.");
+        android.content.SharedPreferences vault=getSharedPreferences("secure",0);
+        button(content,vault.contains("account")?"MediaForge connected   ·   Replace link":"Connect MediaForge   ·   Private manifest",
+            ()->go(this::setupGuide,()->setup(0))).requestFocus();
+        button(content,"Alternative source   ·   Install a stream add-on",()->go(this::setupGuide,()->setup(2)));
+        button(content,vault.contains("catalog")?"Custom catalogue installed   ·   Replace":"Optional catalogue   ·   HoneyForge or another add-on",
+            ()->go(this::setupGuide,()->setup(1)));
+        button(content,"Browse Home",this::landing);
+        content.addView(text("For offline viewing, open a title or episode and choose Download on an eligible source. Find saved files in Downloads.",14,MUTED));
+    }
     void settings(){settings(-1,0);}
     private void settings(int expanded,int focus){
         sidebar.select(4);
@@ -483,6 +513,7 @@ public final class Home extends Activity {
             }catch(Exception e){problem(e);}
             button(content,"Trakt   ·   Watchlist & history",()->go(restore,()->new TraktPage(this).show()));
             button(content,"Linked browser   ·   Remote installs",()->go(restore,linkedTV::manage));
+            button(content,"Setup guide",()->go(restore,this::setupGuide));
             if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
             break;
         case 1:

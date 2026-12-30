@@ -70,3 +70,7 @@ Press Menu during playback. Preferred subtitle language applies to embedded trac
 Choose External subtitles → OpenSubtitles to send the movie or episode ID to the Stremio OpenSubtitles service. Select a language and release. Automatic lookup is off by default. Enabling it sends the title ID when starting playback, including for downloaded titles. It preloads choices and leaves selection to you.
 
 Open local SRT or WebVTT uses the device document picker. It requires a picker app and a profile without a PIN because switching apps locks protected profiles. Use UTF-8 files up to 2 MiB. External subtitles last for the current player session. Adjust Subtitle timing to compensate for different releases. Remove external subtitles to restore embedded captions.
+
+## TV 3.0.0
+
+Press Menu on a Home poster to search, open Downloads, set up sources or manage browser installs. Back returns to the shelf. Remotes without Menu can reach the setup guide in the first Settings section. A catalogue supplies titles and a stream add-on supplies sources. Connecting MediaForge is optional when using other sources.
