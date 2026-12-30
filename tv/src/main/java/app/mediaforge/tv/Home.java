@@ -354,23 +354,29 @@ public final class Home extends Activity {
     void previewRow(String base,String type,String id,Runnable parent){
         posterRow(base+"catalog/"+type+"/"+Uri.encode(id)+".json",type,null,parent);
     }
-    void posterRow(String url,String type,String exclude,Runnable parent){
+    void posterRow(String url,String type,JSONObject seed,Runnable parent){
         HorizontalScrollView rail=new HorizontalScrollView(this);
         rail.setFocusable(false);rail.setHorizontalScrollBarEnabled(false);
         LinearLayout strip=line(true);rail.addView(strip);
         content.addView(rail,new LinearLayout.LayoutParams(-1,dp(153)));
         TextView hint=text("Loading…",14,MUTED);strip.addView(hint);
         int generation=revision;
+        Set<String> excluded;
+        try{excluded=seed==null?Collections.emptySet():ForYou.excluded(this,seed.optString("id"));}
+        catch(Exception e){hint.setText("Profile unavailable");return;}
         pool.execute(()->{
             JSONArray items;
-            try{items=Api.get(url).getJSONArray("metas");}
+            try{
+                JSONArray rows=Api.get(url).getJSONArray("metas");
+                items=seed==null?rows:ForYou.rank(seed,rows,excluded);
+            }
             catch(Exception e){ui.post(()->hint.setText("Preview unavailable"));return;}
             ui.post(()->{
                 if(generation!=revision)return;
                 for(int i=0;i<items.length()&&strip.getChildCount()<=12;i++){
                     JSONObject m=items.optJSONObject(i);if(m==null)continue;
                     String key=m.optString("imdb_id",m.optString("id"));
-                    if(key.equals(exclude)||!key.matches("tt[0-9]{7,12}"))continue;
+                    if(!key.matches("tt[0-9]{7,12}"))continue;
                     String name=m.optString("name",key);
                     ImageView tile=new ImageView(this);
                     tile.setContentDescription(name);tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -382,7 +388,7 @@ public final class Home extends Activity {
                     lp.setMargins(dp(4),0,dp(4),0);strip.addView(tile,lp);
                     posters.fetch(tile,m.optString("poster",""));
                 }
-                if(strip.getChildCount()>1)strip.removeView(hint);else hint.setText("No previews");
+                if(strip.getChildCount()>1)strip.removeView(hint);else hint.setText(seed==null?"No previews":"No new matches for this profile");
             });
         });
     }

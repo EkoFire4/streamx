@@ -86,6 +86,10 @@ final class TitlePage {
         copy.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
             new int[]{BG,0xe6090d15,0xb0090d15,0x18090d15}));
         frame.addView(copy);
+        if(!value(meta,"background").isEmpty()){
+            copy.setTranslationX(-h.dp(10));copy.setAlpha(.65f);
+            copy.animate().translationX(0).alpha(1f).setDuration(220).start();
+        }
         List<String> facts=new ArrayList<>();
         facts.add("movie".equals(type)?"MOVIE":"SERIES");
         for(String key:new String[]{"releaseInfo","runtime","imdbRating"}){
@@ -121,6 +125,12 @@ final class TitlePage {
         h.saveButton(id,type,title);
         if(!value(meta,"description").isEmpty())h.button(h.content,"Full synopsis",()->
             new AlertDialog.Builder(h).setTitle(title).setMessage(value(meta,"description")).setPositiveButton("Close",null).show());
+        List<String> details=new ArrayList<>();
+        for(String field:new String[]{"country","language","awards"}){
+            String fact=names(meta,field,3);
+            if(!fact.isEmpty())details.add(fact);
+        }
+        if(!details.isEmpty())h.content.addView(h.text(TextUtils.join("   ·   ",details),14,MUTED));
         for(String key:new String[]{"cast","director","writer"}){
             String people=names(meta,key,8);
             if(people.isEmpty())continue;
@@ -130,8 +140,13 @@ final class TitlePage {
         }
         String genre=names(meta,"genres",1);
         if(!loading&&!genre.isEmpty()){
-            h.content.addView(h.text("More in "+genre,19,GOLD));
-            h.posterRow(Api.META+"/catalog/"+type+"/top/genre="+Uri.encode(genre)+".json",type,id,back);
+            h.content.addView(h.text("For you   ·   "+genre,19,GOLD));
+            JSONObject seed=new JSONObject();
+            try{
+                seed.put("id",id);
+                for(String field:new String[]{"genres","cast","director"})seed.put(field,meta.opt(field));
+            }catch(JSONException e){h.problem(e);return;}
+            h.posterRow(Api.META+"/catalog/"+type+"/top/genre="+Uri.encode(genre)+".json",type,seed,back);
         }
     }
     void episodes(int focus){
