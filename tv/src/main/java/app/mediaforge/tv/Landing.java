@@ -64,7 +64,7 @@ final class Landing {
         final boolean resume,savedTitle,offline;
         Shelf shelf;
         Entry(JSONObject m,String kind,boolean watching){
-            data=m;offline=OFFLINE.equals(kind);resume=watching;savedTitle=SAVED.equals(kind)||Library.FAV.equals(kind);
+            data=m;offline=OFFLINE.equals(kind);resume=watching;savedTitle=kind.startsWith("collection:")||SAVED.equals(kind)||Library.FAV.equals(kind);
             id=(watching||savedTitle)?m.optString("key"):m.optString("imdb_id",m.optString("id"));
             type=savedTitle?m.optString("type","movie"):kind;name=m.optString((watching||savedTitle)?"title":"name",id);
         }
@@ -89,6 +89,7 @@ final class Landing {
                 String kind=watch?"":Library.LIST.equals(id)?SAVED:id;
                 row(HomeRows.LABELS.get(HomeRows.LOCAL.indexOf(id)),kind,Library.rows(h,id),watch);
             }
+            new Watchlists(h).home(this);
         }
         catch(Exception e){h.problem(e);}
     }
@@ -285,6 +286,7 @@ final class Landing {
             }else if(a.savedTitle||a.offline){
                 image.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                     new int[]{a.type.equals("series")?0xff34525d:0xff564332,PANEL}));
+                if(type.startsWith("collection:"))h.posters.fetch(image,m.optString("poster"));
                 TextView badge=label(a.offline?"↓  OFFLINE":a.type.equals("series")?"SERIES":"MOVIE",10,GOLD,1);
                 badge.setPadding(h.dp(8),h.dp(9),0,0);
                 card.addView(badge,new FrameLayout.LayoutParams(-1,-2));
@@ -318,7 +320,7 @@ final class Landing {
             if(active==null)show(a,card);
         }
         if(cards.isEmpty())return;
-        if(resume||SAVED.equals(type)||Library.FAV.equals(type)||OFFLINE.equals(type))personalIndex.put(type,y);
+        if(resume||type.startsWith("collection:")||SAVED.equals(type)||Library.FAV.equals(type)||OFFLINE.equals(type))personalIndex.put(type,y);
         else loaded.add(shelf);
         rows.add(cards);shelves.addView(section);
         if(y==0){
