@@ -134,3 +134,7 @@ Series pages offer Resume for the most recent in-progress regular streaming epis
 ## TV 4.2.0
 
 Title pages identify complete downloads by exact IMDb and episode ID. Select a Saved episode to play the local file or view online sources. Series shortcuts now include offline progress when the matching copy is present. Movies have a Play saved copy button. Browsing online title metadata still needs a connection. Use Downloads when fully offline.
+
+### Episode filters (4.3.0)
+
+Choose Filter above the season controls to show all, unwatched, in-progress or saved episodes. Unwatched excludes episodes with resume progress. The filter carries across seasons. Jump and paging use the filtered list. Download season still covers the entire season.
