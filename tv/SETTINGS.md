@@ -40,3 +40,11 @@ Playback statistics refresh once a second. Video bitrate is the format's reporte
 Choose Discover from the sidebar for Cinemeta browsing by type, genre, premiere year and minimum IMDb rating. Sorting and combined filters apply within each catalogue page. Use Next page even if a filtered page has no matches.
 
 Search accepts titles and direct IMDb IDs, including episode IDs. Direct IDs open immediately. Search results support release year and sorting. Title queries go to Cinemeta. The ten most recent searches are encrypted on this TV per profile. Use Remove or Clear searches to delete them. Only paste private installation links in Settings.
+
+## For You and Trakt in 2.6
+
+Library → For You uses a title you choose from Favourites, My List or Recently finished. Cinemeta receives that title ID and a genre query. The TV ranks matches by shared genres and excludes titles from those three shelves. No Trakt account is required.
+
+The optional Trakt integration requires your own registered Trakt OAuth application with redirect URI `urn:ietf:wg:oauth:2.0:oob`. Under Settings → Account, profiles & linked browser → Trakt enter its client ID and client secret directly on your trusted TV. Never share them or the activation code. Approve at https://trakt.tv/activate then select I approved access. Credentials and tokens use the profile's encrypted vault. Disconnect removes the local copy. Revoke access from your Trakt account separately.
+
+Library → Trakt reads your online watchlist, recommendations and history on demand. Use a title's Trakt watchlist action to add or remove it across linked devices. My List stays local. Send a finished title explicitly to publish its IMDb ID, episode number when applicable and completion time. Sending twice may create duplicate plays. There is no background upload, resume-position sync or automatic merging of local and cloud lists. Trakt items without IMDb IDs are skipped.
