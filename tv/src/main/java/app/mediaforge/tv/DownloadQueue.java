@@ -28,6 +28,13 @@ final class DownloadQueue {
         List<String> queue=ids(c);
         if(queue.remove(id))save(c,queue);
     }
+    static synchronized void arrange(Context context,String id,boolean hold)throws Exception{
+        List<String> queue=ids(context);
+        String active=Transfers.running;
+        if(id.equals(active)||!queue.remove(id))throw new Api.Failure("Queue changed. Reopen Downloads.");
+        if(!hold)queue.add(!queue.isEmpty()&&queue.get(0).equals(active)?1:0,id);
+        save(context,queue);
+    }
     static List<JSONObject> season(String series,String title,JSONArray rows,int season)throws Exception{
         TreeMap<Integer,JSONObject> sorted=new TreeMap<>();
         for(int i=0;i<rows.length();i++){

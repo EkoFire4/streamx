@@ -648,26 +648,58 @@ public final class Home extends Activity {
                 .setPositiveButton("Queue season",(d,w)->enqueue(items)).show();
         }catch(Exception e){problem(e);}
     }
-    void downloads(){
+    private static final String[] VIEWS={"All","Queue","Paused or failed","Offline"};
+    void downloads(){downloads(0,null);}
+    private void arrange(String id,boolean hold,int filter){
+        try{
+            DownloadQueue.arrange(this,id,hold);
+            downloads(filter,hold?null:id);
+        }catch(Exception e){problem(e);}
+    }
+    private String amount(long bytes){return android.text.format.Formatter.formatShortFileSize(this,bytes);}
+    private void downloads(int filter,String focus){
         sidebar.select(3);
         screen("Downloads",Transfers.message.isEmpty()?"Movies and episodes saved on this device":Transfers.message);
         int version=revision,change=Transfers.changes;
-        boolean first=true;
         List<String> queue;
         try{queue=DownloadQueue.ids(this);}catch(Exception e){problem(e);return;}
         LinkedHashSet<String> all=new LinkedHashSet<>(queue);
         for(String key:getSharedPreferences("secure",0).getAll().keySet())
             if(key.startsWith("job-"))all.add(key.substring(4));
         boolean busy=!Transfers.running.isEmpty();
+        List<Runnable> updates=new ArrayList<>();
+        LinearLayout dashboard=line(false);dashboard.setBackground(bg(PANEL));
+        dashboard.setPadding(dp(12),dp(7),dp(12),dp(10));content.addView(dashboard);
+        TextView summary=text("",16,GOLD);dashboard.addView(summary);
+        String destination=getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath());
+        boolean connected=false;
+        for(File dir:Transfers.locations(this)){
+            boolean target=destination.equals(dir.getAbsolutePath());
+            connected|=target;
+            TextView space=text("",14,WHITE);dashboard.addView(space);
+            ProgressBar used=bar(dashboard);
+            updates.add(()->{
+                long capacity=dir.getTotalSpace(),free=dir.getUsableSpace();
+                used.setProgress(capacity>0?(int)(100d*(capacity-free)/capacity):0);
+                space.setText((dir.equals(getFilesDir())?"Internal":"USB")+(target?"   ·   Download location":"")
+                    +"   ·   "+amount(free)+" free of "+amount(capacity));
+            });
+        }
+        if(!connected)dashboard.addView(text("Download location disconnected. Reconnect storage or change it in Settings.",14,GOLD));
+        LinearLayout tabs=line(true);content.addView(tabs);
+        for(int i=0;i<VIEWS.length;i++){
+            final int tab=i;
+            TextView control=button(tabs,(filter==i?"✓  ":"")+VIEWS[i],()->downloads(tab,null));
+            if(filter==i)control.requestFocus();
+        }
         if(!queue.isEmpty()){
-            TextView control=button(content,(busy?"Pause queue":"Resume queue")+"   ·   "+queue.size()+" remaining",()->{
-                try{if(busy)Transfers.pause();else Transfers.launch(this);}
+            button(content,(busy?"Pause queue":"Resume queue")+"   ·   "+queue.size()+" remaining",()->{
+                try{if(!Transfers.running.isEmpty())Transfers.pause();else Transfers.launch(this);}
                 catch(Exception e){problem(e);}
             });
-            control.requestFocus();first=false;
         }
-        TextView space=text("",14,MUTED);content.addView(space);
-        List<Runnable> updates=new ArrayList<>();
+        int offline=0,waiting=0,shown=0,unavailable=0;
+        long savedBytes=0,partials=0;
         for(String id:all){
             try{
                 JSONObject job=Transfers.load(this,id);
@@ -675,60 +707,80 @@ public final class Home extends Activity {
                 long size=job.optLong("size",0);
                 boolean saved=Transfers.complete(done,size);
                 boolean active=Transfers.running.equals(id),queued=queue.contains(id);
-                content.addView(text(job.getString("title"),18,WHITE));
-                TextView info=text(saved?"Offline  ·  "+android.text.format.Formatter.formatFileSize(this,size):"",14,MUTED);
+                long partial=part.length();
+                if(saved){offline++;savedBytes+=size;}
+                else{
+                    if(!queued&&!active)waiting++;
+                    if(!active)partials+=partial;
+                }
+                int group=saved?3:queued||active?1:2;
+                if(filter!=0&&filter!=group)continue;
+                shown++;
+                String prefix=queued?"#"+(queue.indexOf(id)+1)+"   ":"";
+                content.addView(text(prefix+job.getString("title"),18,WHITE));
+                String location=done.getParentFile().equals(getFilesDir())?"Internal":"USB";
+                TextView info=text(saved?"Offline  ·  "+amount(size)+"  ·  "+location:"",14,MUTED);
                 content.addView(info);
                 LinearLayout row=line(true);content.addView(row);
                 TextView primary=null;
                 if(saved)primary=button(row,"Play offline",()->launchPlayer(new Intent(this,Player.class).putExtra("job",id)));
                 else if(active)primary=button(row,"Pause queue",Transfers::pause);
-                else if(!queued)primary=button(row,"Resume",()->{
+                else if(queued){
+                    if(queue.indexOf(id)>(busy?1:0))primary=button(row,"Download next",()->arrange(id,false,filter));
+                    TextView hold=button(row,"Hold",()->arrange(id,true,filter));
+                    if(primary==null)primary=hold;
+                }else primary=button(row,job.isNull("error")?"Resume":"Retry",()->{
                     try{
                         DownloadQueue.resume(this,id);
                         if(Transfers.running.isEmpty())Transfers.launch(this);
-                        downloads();
+                        downloads(1,id);
                     }catch(Exception e){problem(e);}
                 });
-                if(!active){
-                    TextView remove=button(row,saved?"Delete":"Cancel download",()->new AlertDialog.Builder(this).setMessage("Remove this file and download record?").setNegativeButton("Keep",null).setPositiveButton("Remove",(d,w)->{
-                        try{Transfers.remove(this,id);downloads();}catch(Exception e){problem(e);}
+                if(!active)button(row,saved?"Delete":"Cancel download",()->new AlertDialog.Builder(this)
+                    .setTitle(job.optString("title")).setMessage("Remove this file and download record?")
+                    .setNegativeButton("Keep",null).setPositiveButton("Remove",(d,w)->{
+                        try{Transfers.remove(this,id);downloads(filter,null);}catch(Exception e){problem(e);}
                     }).show());
-                    if(primary==null)primary=remove;
-                }
-                if(first&&primary!=null){primary.requestFocus();first=false;}
+                primary.setTag(id);
+                if(id.equals(focus))primary.requestFocus();
                 if(!saved){
-                    ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-                    bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
-                    content.addView(bar,new LinearLayout.LayoutParams(-1,dp(14)));
-                    long partial=part.length();
+                    ProgressBar progress=bar(content);
+                    DownloadMeter meter=new DownloadMeter();
                     updates.add(()->{
                         long bytes=active?Transfers.progress:partial;
                         String state=active?Transfers.message:queued&&busy?"Queued":job.optString("error",queued?"Waiting":"Paused");
                         long total=size>0?size:active?Transfers.total:0;
-                        if(total>0)bar.setProgress((int)(100.0*bytes/total));
-                        info.setText(state+(total>0?"  ·  "+bar.getProgress()+"%  ·  "+bytes/1000000+" / "+total/1000000+" MB":""));
+                        if(total>0)progress.setProgress((int)(100.0*bytes/total));
+                        info.setText(state+"  ·  "+location+(total>0?"  ·  "+progress.getProgress()+"%  ·  "+amount(bytes)+" / "+amount(total):"")
+                            +(active?meter.details(this,bytes,total):""));
                     });
                 }
-            }catch(Exception e){problem(e);}
+            }catch(Exception e){unavailable++;}
         }
+        String totals=offline+" offline ("+amount(savedBytes)+")   ·   "+queue.size()+" queued   ·   "+waiting+" paused or failed";
+        long held=partials;
+        if(unavailable>0)content.addView(text(unavailable+" unavailable. Check storage and reconnect USB.",15,GOLD));
+        if(shown==0)content.addView(text(all.isEmpty()?"Choose a downloadable source to save a title.":"No available items in this view.",16,MUTED));
+        if(all.isEmpty())button(content,"Browse movies",()->root("movie"));
         new Runnable(){
             public void run(){
                 if(version!=revision)return;
-                if(change!=Transfers.changes){downloads();return;}
-                StringBuilder summary=new StringBuilder();
-                for(File dir:Transfers.locations(Home.this)){
-                    if(summary.length()>0)summary.append("     ");
-                    summary.append(dir.equals(getFilesDir())?"Internal   ":"USB   ")
-                        .append(android.text.format.Formatter.formatFileSize(Home.this,dir.getUsableSpace())).append(" free");
+                if(change!=Transfers.changes){
+                    View current=getCurrentFocus();
+                    if(sidebar.hasFocus()){ui.postDelayed(this,1000);return;}
+                    downloads(filter,current!=null&&current.getTag() instanceof String?(String)current.getTag():null);
+                    return;
                 }
-                space.setText(summary);
+                summary.setText(totals+"   ·   "+amount(held+(busy?Transfers.progress:0))+" partial");
                 for(Runnable update:updates)update.run();
                 if(busy||!queue.isEmpty())ui.postDelayed(this,1000);
             }
         }.run();
-        if(first){
-            content.addView(text("No local files available. Choose a TorBox source to save a title.",16,MUTED));
-            button(content,"Browse movies",()->root("movie")).requestFocus();
-        }
+    }
+    private ProgressBar bar(LinearLayout parent){
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+        parent.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
+        return bar;
     }
 }
