@@ -14,6 +14,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlaybackTest {
+    @Test public void episodeLimits(){
+        assertFalse(NextEpisode.needsConfirmation("Never",25));
+        assertFalse(NextEpisode.needsConfirmation("3 episodes",2));
+        assertTrue(NextEpisode.needsConfirmation("3 episodes",3));
+        assertTrue(NextEpisode.needsConfirmation("1 episode",1));
+        assertTrue(NextEpisode.needsConfirmation("4 episodes",5));
+    }
     @Test public void decodedSubtitleDelay()throws Exception{
         android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
         Context c=inst.getTargetContext();
@@ -210,7 +217,11 @@ public class PlaybackTest {
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();
             screen.onActivity(a->{assertFalse(a.countdown.isShowing());assertFalse(a.isFinishing());
                 a.menu.sleepTimer();
+                choose(a,6);
+                assertTrue(a.stopAtEnd);
+                a.menu.sleepTimer();
                 choose(a,2);
+                assertFalse(a.stopAtEnd);
                 assertEquals(30,a.sleepMinutes());
                 a.sleepAfter(0);
                 assertEquals(0,a.sleepMinutes());

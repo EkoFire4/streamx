@@ -319,19 +319,21 @@ public final class Home extends Activity {
             return;
         }
         String job=data.getStringExtra("job"),id=data.getStringExtra("media");
-        if(job!=null)launchPlayer(new Intent(this,Player.class).putExtra("job",job));
+        int streak=data.getIntExtra("streak",0);
+        if(job!=null)launchPlayer(new Intent(this,Player.class).putExtra("job",job).putExtra("streak",streak));
         else if(id!=null&&Rules.id(id)&&id.contains(":")){
             String title=data.getStringExtra("title");
-            quick(id,title);
+            quick(id,title,streak);
         }
     }
     void play(String id,String title,JSONObject stream){
         launchPlayer(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title).putExtra("provider",stream.optString("provider")).putExtra("url",stream.optString("url")));
     }
-    void quick(String id,String title){
+    void quick(String id,String title){quick(id,title,0);}
+    private void quick(String id,String title,int streak){
         screen(title,"Looking for a playable source…");
         button(content,"Choose source manually",()->sources(id,title)).requestFocus();
-        button(content,"Retry Quick Play",()->quick(id,title));
+        button(content,"Retry Quick Play",()->quick(id,title,streak));
         int generation=revision;
         SharedPreferences prefs=getSharedPreferences("prefs",0);
         SourcePolicy policy=new SourcePolicy(prefs);
@@ -347,7 +349,7 @@ public final class Home extends Activity {
             }
             JSONObject first=list.getJSONObject(0);
             launchPlayer(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title)
-                .putExtra("url",first.getString("url")).putExtra("provider",first.getString("provider"))
+                .putExtra("streak",streak).putExtra("url",first.getString("url")).putExtra("provider",first.getString("provider"))
                 .putStringArrayListExtra("backups",backups).putStringArrayListExtra("backupProviders",providers));
         });
     }
@@ -537,7 +539,9 @@ public final class Home extends Activity {
             choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
             content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));
             toggle("fallback","Quick Play   ·   Try up to 3 alternatives",true);
-            toggle("autoNext","Play next episode after 10 seconds",true);
+            toggle("autoNext","Autoplay next episode",true);
+            Timing.NEXT_DELAY.show(this);
+            choice("watchLimit","Still watching?   ·   Ask after",NextEpisode.LIMITS);
             Timing.SKIP.show(this);
             Timing.REWIND.show(this);
             break;

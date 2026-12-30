@@ -19,7 +19,7 @@ final class PlaybackMenu {
         int backups=host.recovery==null?0:host.recovery.available();
         dialog=new AlertDialog.Builder(host).setTitle("Playback")
             .setItems(new String[]{"Audio track","Subtitles","Playback speed","Start over","Picture size","Subtitle size","Subtitle style",
-                "Sleep timer   ·   "+(host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off"),
+                "Sleep timer   ·   "+(host.stopAtEnd?"End of title":host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off"),
                 "Subtitle timing   ·   "+offset(),"Preferred audio language","Playback statistics",
                 "Next source   ·   "+backups+" available","External subtitles","Preferred subtitle language","Subtitle height"},(d,i)->{
                 if(i==12)host.external.menu();
@@ -133,14 +133,14 @@ final class PlaybackMenu {
         host.view.postDelayed(refresh,1000);
     }
     void sleepTimer(){
-        int[] minutes={0,15,30,45,60,90};
+        int[] minutes={0,15,30,45,60,90,-1};
         String[] labels=new String[minutes.length];
         labels[0]="Off";
-        for(int i=1;i<labels.length;i++)labels[i]=minutes[i]+" minutes";
+        for(int i=1;i<labels.length;i++)labels[i]=minutes[i]<0?"Stop after this title":minutes[i]+" minutes";
         dialog=new AlertDialog.Builder(host).setTitle("Sleep timer · Current title only")
             .setItems(labels,(d,i)->{
                 host.sleepAfter(minutes[i]*60000L);
-                Toast.makeText(host,i==0?"Sleep timer off":"Stops in "+labels[i]+" or at the end of this title. Auto-next off.",Toast.LENGTH_LONG).show();
+                Toast.makeText(host,i==0?"Sleep timer off":host.stopAtEnd?"Stops after this title":"Stops in "+labels[i]+" or at the end of this title. Auto-next off.",Toast.LENGTH_LONG).show();
             }).show();
     }
     void captions(boolean size){

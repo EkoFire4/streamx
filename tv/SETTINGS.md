@@ -78,3 +78,9 @@ Press Menu on a Home poster to search, open Downloads, set up sources or manage 
 ## TV 3.1.0
 
 Title pages and For You use the active profile to exclude favourites, My List, in-progress and finished titles. An episode excludes its series. Genre overlap ranks first, then shared directors and cast when available. Ranking stays local. Cinemeta receives the requested title ID and genre.
+
+## TV 3.2.0
+
+Under Playback & source quality, choose a next-episode delay of 5, 10 (default), 15 or 30 seconds. Still watching? defaults to Never. Choose 1–4 episodes to require confirmation after that many consecutive episodes. Play now starts a fresh count. Cancel or Back dismisses the prompt. The count follows automatic transitions through Quick Play and offline playback.
+
+In the player, Sleep timer → Stop after this title ends playback without starting another episode. This does not change your autoplay preference.
