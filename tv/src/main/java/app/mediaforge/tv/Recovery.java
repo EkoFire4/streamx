@@ -44,7 +44,12 @@ final class Recovery implements Player.Listener {
     @Override public void onPlaybackStateChanged(int state){monitor();}
     @Override public void onRenderedFirstFrame(){frame=true;monitor();}
     @Override public void onPlayerError(PlaybackException error){failed();}
-    private void failed(){
+    int available(){return closed||pending?0:remaining.size();}
+    void next(){
+        if(available()>0)switchSource(player.getPlayWhenReady());
+    }
+    private void failed(){switchSource(true);}
+    private void switchSource(boolean play){
         if(closed||pending)return;
         pending=true;
         handler.removeCallbacks(stalled);
@@ -57,7 +62,7 @@ final class Recovery implements Player.Listener {
             frame=false;
             player.setMediaItem(next,position);
             player.prepare();
-            player.play();
+            player.setPlayWhenReady(play);
             pending=false;
             monitor();
         });
