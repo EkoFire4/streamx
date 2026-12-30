@@ -138,3 +138,7 @@ Title pages identify complete downloads by exact IMDb and episode ID. Select a S
 ### Episode filters (4.3.0)
 
 Choose Filter above the season controls to show all, unwatched, in-progress or saved episodes. Unwatched excludes episodes with resume progress. The filter carries across seasons. Jump and paging use the filtered list. Download season still covers the entire season.
+
+### Filtered downloads (4.4.0)
+
+Choose Unwatched or In progress in a season. The filtered download button includes matching episodes across all pages and excludes saved copies. Review the count and free space before confirming. Existing jobs are skipped when queued. Download season still requests the full season.
