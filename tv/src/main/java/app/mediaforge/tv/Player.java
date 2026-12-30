@@ -216,6 +216,11 @@ public final class Player extends Activity {
                         rendered=false;position=ms;timing.set(0);
                         menu.close();
                         String current=next.localConfiguration.uri.toString();
+                        if(!recovery.manual)Providers.playback(getIntent().getStringExtra("provider"),false);
+                        int index=urls.indexOf(current);
+                        java.util.ArrayList<String> providers=getIntent().getStringArrayListExtra("backupProviders");
+                        String nextName=providers!=null&&index>=0&&index<providers.size()?providers.remove(index):"";
+                        getIntent().putExtra("provider",nextName).putStringArrayListExtra("backupProviders",providers);
                         urls.remove(current);
                         getIntent().putExtra("url",current).putStringArrayListExtra("backups",urls);
                         Toast.makeText(Player.this,"Trying another source at "+Library.clock(ms),Toast.LENGTH_SHORT).show();
@@ -224,7 +229,7 @@ public final class Player extends Activity {
                 },20000);
             }
             engine.addListener(new androidx.media3.common.Player.Listener(){
-                public void onRenderedFirstFrame(){rendered=true;}
+                public void onRenderedFirstFrame(){rendered=true;Providers.playback(getIntent().getStringExtra("provider"),true);}
                 public void onPlaybackStateChanged(int state){
                     ended=state==androidx.media3.common.Player.STATE_ENDED;
                     if(ended){checkpoint();checkNext();}else cancelNext();
@@ -238,6 +243,7 @@ public final class Player extends Activity {
         }catch(Exception e){finish();}
     }
     private void playbackFailed(){
+        Providers.playback(getIntent().getStringExtra("provider"),false);
         Toast.makeText(this,"Playback failed. Choose another source or check your connection.",Toast.LENGTH_LONG).show();
         finish();
     }

@@ -322,7 +322,7 @@ public final class Home extends Activity {
         }
     }
     void play(String id,String title,JSONObject stream){
-        launchPlayer(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title).putExtra("url",stream.optString("url")));
+        launchPlayer(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title).putExtra("provider",stream.optString("provider")).putExtra("url",stream.optString("url")));
     }
     void quick(String id,String title){
         screen(title,"Looking for a playable source…");
@@ -331,27 +331,20 @@ public final class Home extends Activity {
         int generation=revision;
         SharedPreferences prefs=getSharedPreferences("prefs",0);
         SourcePolicy policy=new SourcePolicy(prefs);
-        work(()->{
-            JSONArray list=new JSONArray();
-            boolean failed=false;
-            try{list=policy.rank(Api.sources(this,id));}catch(Exception ignored){failed=true;}
-            if(list.length()>0)return list;
-            for(String base:Addons.installed(this)){
-                if(generation!=revision)throw new Api.Failure("Cancelled");
-                try{
-                    list=policy.rank(Addons.direct(base,id));
-                    if(list.length()>0)return list;
-                }catch(Exception ignored){failed=true;}
-            }
-            throw new Api.Failure((policy.cap>0?"No matches with a known size under your limit. ":"No ready source. ")+
-                (failed?"Check provider connections.":"Try another provider."));
-        },list->{
+        button(content,"Provider health",()->go(()->sources(id,title),()->Providers.health(this)));
+        work(()->Providers.quick(this,id,generation,policy),list->{
             status.setText("Select another source if playback fails.");
-            ArrayList<String> backups=new ArrayList<>();
-            if(prefs.getBoolean("fallback",true))
-                for(int i=1;i<Math.min(list.length(),4);i++)backups.add(list.getJSONObject(i).getString("url"));
+            ArrayList<String> backups=new ArrayList<>(),providers=new ArrayList<>();
+            if(prefs.getBoolean("fallback",true)){
+                for(int i=1;i<Math.min(list.length(),4);i++){
+                    backups.add(list.getJSONObject(i).getString("url"));
+                    providers.add(list.getJSONObject(i).getString("provider"));
+                }
+            }
+            JSONObject first=list.getJSONObject(0);
             launchPlayer(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title)
-                .putExtra("url",list.getJSONObject(0).getString("url")).putStringArrayListExtra("backups",backups));
+                .putExtra("url",first.getString("url")).putExtra("provider",first.getString("provider"))
+                .putStringArrayListExtra("backups",backups).putStringArrayListExtra("backupProviders",providers));
         });
     }
     void previewRow(String base,String type,String id,Runnable parent){
@@ -406,7 +399,8 @@ public final class Home extends Activity {
     void streams(String id,String title,String base){
         screen(title,"Checking available sources…");
         SourcePolicy policy=new SourcePolicy(getSharedPreferences("prefs",0));
-        work(()->policy.rank(base==null?Api.sources(this,id):Addons.direct(base,id)),list->{
+        work(()->Providers.choose(Providers.lookup(this,id,base,base==null?-1:Addons.installed(this).indexOf(base)),policy,
+            getSharedPreferences("prefs",0).getString("debrid","Automatic"),false),list->{
             status.setText(list.length()==0?(policy.cap>0?"No known sizes within your limit. Check Settings.":"No compatible sources. Try another provider."):list.length()+" sources   /   Choose a file");
             for(int i=0;i<list.length();i++){
                 JSONObject s=list.getJSONObject(i);
@@ -418,7 +412,7 @@ public final class Home extends Activity {
     void actions(String media,String title,JSONObject s){
         screen(title,clean(s.optString("label")));
         button(content,"▶   Play now",()->play(media,title,s)).requestFocus();
-        if(s.optLong("size")>0&&Rules.ticket(s.optString("url"))){
+        if(Providers.downloadable(s)){
             button(content,"↓   Download for offline viewing",()->{
                 try{enqueue(Collections.singletonList(new JSONObject(s.toString()).put("title",title)));}
                 catch(Exception e){problem(e);}
@@ -498,6 +492,10 @@ public final class Home extends Activity {
             button(content,"Manage installed stream add-ons",()->go(restore,this::manage));
             break;
         case 2:
+            button(content,"Provider health",()->go(restore,()->Providers.health(this)));
+            choice("debrid","Preferred debrid",Providers.NAMES);
+            toggle("allProviders","Quick Play   ·   Search installed add-ons together",false);
+            content.addView(text("When enabled, every installed stream add-on receives the title ID, even if MediaForge finds a match.",14,MUTED));
             choice("resolution","Preferred resolution",SourcePolicy.RES);
             choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
             content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));
