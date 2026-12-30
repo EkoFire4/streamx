@@ -20,6 +20,32 @@ public final class Home extends Activity {
     final Handler ui=new Handler(Looper.getMainLooper());
     final ArrayDeque<Runnable> history=new ArrayDeque<>();
     LinearLayout content,stage;
+    FrameLayout canvas;
+    boolean amoled(){return getSharedPreferences("prefs",0).getBoolean("amoled",false);}
+    int surface(){return amoled()?Color.BLACK:BG;}
+    void applyAppearance(){
+        if(amoled()){
+            canvas.setBackgroundColor(Color.BLACK);
+            sidebar.setBackgroundColor(Color.BLACK);
+        }else{
+            canvas.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff243145,0xff101925,BG}));
+            sidebar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff202837,0xff101723,BG}));
+        }
+    }
+    int posterSize(int normal){
+        String size=getSharedPreferences("prefs",0).getString("posterSize","Standard");
+        return Math.round(normal*("Small".equals(size)?.82f:"Large".equals(size)?1.16f:1f));
+    }
+    int posterGap(int normal){
+        String gap=getSharedPreferences("prefs",0).getString("posterGap","Standard");
+        return dp(normal+("Compact".equals(gap)?-2:"Wide".equals(gap)?4:0));
+    }
+    GradientDrawable posterBg(int color){
+        String edge=getSharedPreferences("prefs",0).getString("posterEdge","Rounded");
+        GradientDrawable shape=bg(color);
+        shape.setCornerRadius(dp("Square".equals(edge)?0:"Soft".equals(edge)?18:9));
+        return shape;
+    }
     Sidebar sidebar;
     final Profiles profiles=new Profiles(this);
     private boolean playing;
@@ -121,8 +147,8 @@ public final class Home extends Activity {
         posters.configure(getSystemService(ActivityManager.class).isLowRamDevice());
         LinearLayout root=line(true);root.setBackgroundColor(BG);
         sidebar=new Sidebar(this);root.addView(sidebar,new LinearLayout.LayoutParams(dp(171),-1));
-        FrameLayout canvas=new FrameLayout(this);root.addView(canvas,new LinearLayout.LayoutParams(0,-1,1));
-        canvas.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff243145,0xff101925,BG}));
+        canvas=new FrameLayout(this);root.addView(canvas,new LinearLayout.LayoutParams(0,-1,1));
+        applyAppearance();
         scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setFocusable(false);
         content=line(false);content.setPadding(dp(26),dp(25),dp(30),dp(30));scroll.addView(content);
         canvas.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
@@ -202,7 +228,7 @@ public final class Home extends Activity {
     interface ReturnToGrid {void restore(String id);}
     void titles(JSONArray list,String type,ReturnToGrid parent,String selected)throws Exception{
         int count=0;LinearLayout strip=null;
-        int columns=5;
+        int columns=Math.round(500f/posterSize(100));
         for(int i=0;i<list.length()&&count<150;i++){
             JSONObject m=list.getJSONObject(i);
             String id=m.optString("imdb_id",m.optString("id"));
@@ -211,11 +237,11 @@ public final class Home extends Activity {
             if(count%columns==0){strip=line(true);content.addView(strip,new LinearLayout.LayoutParams(-1,-2));}
             LinearLayout card=line(false);
             card.setFocusableInTouchMode(true);card.setFocusable(true);card.setClickable(true);card.setPadding(dp(5),dp(5),dp(5),dp(5));
-            card.setBackground(bg(PANEL));
+            card.setClipToOutline(true);card.setBackground(posterBg(PANEL));
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
-            params.setMargins(dp(4),dp(5),dp(4),dp(5));strip.addView(card,params);
+            params.setMargins(posterGap(4),dp(5),posterGap(4),dp(5));strip.addView(card,params);
             ImageView art=new ImageView(this);art.setBackgroundColor(BG);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            card.addView(art,new LinearLayout.LayoutParams(-1,dp(196)));
+            card.addView(art,new LinearLayout.LayoutParams(-1,dp(posterSize(196))));
             posters.fetch(art,m.optString("poster",""));
             TextView label=text(title,14,WHITE);label.setLines(2);label.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(label);
@@ -223,7 +249,7 @@ public final class Home extends Activity {
             card.setContentDescription(details);
             card.setOnClickListener(v->go(()->parent.restore(id),()->openTitle(id,type,title)));
             card.setOnFocusChangeListener((v,focus)->{
-                v.setBackground(bg(focus?GOLD:PANEL));label.setTextColor(focus?BG:WHITE);
+                v.setBackground(posterBg(focus?GOLD:PANEL));label.setTextColor(focus?BG:WHITE);
                 if(focus)status.setText(details);
             });
             if(count++==0||id.equals(selected))card.requestFocus();
@@ -404,7 +430,7 @@ public final class Home extends Activity {
         HorizontalScrollView rail=new HorizontalScrollView(this);
         rail.setFocusable(false);rail.setHorizontalScrollBarEnabled(false);
         LinearLayout strip=line(true);rail.addView(strip);
-        content.addView(rail,new LinearLayout.LayoutParams(-1,dp(153)));
+        content.addView(rail,new LinearLayout.LayoutParams(-1,dp(posterSize(142)+11)));
         TextView hint=text("Loading…",14,MUTED);strip.addView(hint);
         int generation=revision;
         Set<String> excluded;
@@ -427,11 +453,11 @@ public final class Home extends Activity {
                     ImageView tile=new ImageView(this);
                     tile.setContentDescription(name);tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
                     tile.setPadding(dp(3),dp(3),dp(3),dp(3));tile.setFocusable(true);
-                    tile.setBackground(bg(PANEL));
-                    tile.setOnFocusChangeListener((v,f)->{v.setBackground(f?highlight():bg(PANEL));if(f)status.setText(name);});
+                    tile.setClipToOutline(true);tile.setBackground(posterBg(PANEL));
+                    tile.setOnFocusChangeListener((v,f)->{v.setBackground(posterBg(f?GOLD:PANEL));if(f)status.setText(name);});
                     tile.setOnClickListener(v->go(parent,()->openTitle(key,type,name)));
-                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(95),dp(142));
-                    lp.setMargins(dp(4),0,dp(4),0);strip.addView(tile,lp);
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(posterSize(95)),dp(posterSize(142)));
+                    lp.setMargins(posterGap(4),0,posterGap(4),0);strip.addView(tile,lp);
                     posters.fetch(tile,m.optString("poster",""));
                 }
                 if(strip.getChildCount()>1)strip.removeView(hint);else hint.setText(seed==null?"No previews":"No new matches for this profile");
@@ -484,6 +510,7 @@ public final class Home extends Activity {
         refresh.run();
         row.setOnClickListener(v->{
             prefs.edit().putBoolean(key,!prefs.getBoolean(key,initial)).apply();
+            if(key.equals("amoled"))applyAppearance();
             refresh.run();
         });
     }
@@ -498,7 +525,7 @@ public final class Home extends Activity {
     }
     private int openSection=-1;
     private final String[] groups={"Account, profiles & linked browser","Catalogues & stream add-ons",
-        "Playback & source quality","Home rows & trailers","Downloads & storage","App updates"};
+        "Playback & source quality","Home rows & trailers","Downloads & storage","App updates","Appearance"};
     @Override public boolean onKeyDown(int code,KeyEvent event){
         if(code==KeyEvent.KEYCODE_MENU && Profiles.unlocked && visibleLanding!=null){
             if(event.getRepeatCount()==0)go(visibleLanding::restore,this::shortcuts);
@@ -604,6 +631,12 @@ public final class Home extends Activity {
                 String label=(dir.equals(getFilesDir())?"Internal":"USB / removable")+"   ·   "+android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace())+" free";
                 button(content,(active?"✓   ":"")+label,()->{getSharedPreferences("prefs",0).edit().putString("storage",dir.getAbsolutePath()).apply();restore.run();});
             }
+            break;
+        case 6:
+            choice("posterSize","Poster size",new String[]{"Standard","Small","Large"});
+            choice("posterEdge","Poster corners",new String[]{"Rounded","Square","Soft"});
+            choice("posterGap","Poster spacing",new String[]{"Standard","Compact","Wide"});
+            toggle("amoled","AMOLED black background",false);
             break;
         case 5:
             try{button(content,"Check for updates   ·   v"+Updates.installed(this).versionName,()->Updates.check(this,true));}

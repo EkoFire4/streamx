@@ -148,9 +148,9 @@ final class Landing {
         FrameLayout media=new FrameLayout(h);frame.addView(media);
         art=new ImageView(h);art.setScaleType(ImageView.ScaleType.CENTER_CROP);media.addView(art);
         View side=new View(h);side.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[]{BG,0xf0090d15,0xb5090d15,0x42090d15,0x08090d15}));frame.addView(side);
+            new int[]{h.surface(),0xf0090d15,0xb5090d15,0x42090d15,0x08090d15}));frame.addView(side);
         View fade=new View(h);fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{BG,0x72090d15,0x14090d15,0,0}));frame.addView(fade);
+            new int[]{h.surface(),0x72090d15,0x14090d15,0,0}));frame.addView(fade);
         View black=new View(h);black.setBackgroundColor(Color.BLACK);black.setAlpha(0f);frame.addView(black);
         LinearLayout column=h.line(false);column.setGravity(Gravity.CENTER_VERTICAL);
         column.setPadding(h.dp(23),0,0,0);
@@ -270,9 +270,9 @@ final class Landing {
             if(!resume&&!a.offline&&!a.savedTitle)known.put(a.id,m);
             int x=cards.size();
             FrameLayout card=new FrameLayout(h);card.setFocusableInTouchMode(true);card.setClickable(true);
-            card.setTag(a.id);card.setContentDescription(a.name);card.setClipToOutline(true);card.setBackground(h.bg(PANEL));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(h.dp(resume||a.offline?168:99),h.dp(resume||a.offline?95:148));
-            lp.setMargins(h.dp(5),h.dp(4),h.dp(5),h.dp(10));strip.addView(card,lp);cards.add(card);
+            card.setTag(a.id);card.setContentDescription(a.name);card.setClipToOutline(true);card.setBackground(h.posterBg(PANEL));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(h.dp(resume||a.offline?168:h.posterSize(99)),h.dp(resume||a.offline?95:h.posterSize(148)));
+            lp.setMargins(h.posterGap(5),h.dp(4),h.posterGap(5),h.dp(10));strip.addView(card,lp);cards.add(card);
             ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(image);
             TextView name=label(a.name,12,WHITE,2);name.setPadding(h.dp(8),h.dp(8),h.dp(8),h.dp(10));
             name.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xff090d15,0x00000000}));
@@ -300,7 +300,7 @@ final class Landing {
             });
             card.setOnClickListener(v->{if(resume||a.offline)launch();else details();});
             card.setOnFocusChangeListener((v,f)->{
-                GradientDrawable ring=h.bg(Color.TRANSPARENT);if(f)ring.setStroke(h.dp(3),GOLD);
+                GradientDrawable ring=h.posterBg(Color.TRANSPARENT);if(f)ring.setStroke(h.dp(3),GOLD);
                 card.setForeground(ring);
                 card.animate().translationY(f?-h.dp(3):0).setDuration(130).start();
                 if(f&&!resume)name.bringToFront();else if(!a.savedTitle&&!a.offline&&!resume)image.bringToFront();

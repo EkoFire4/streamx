@@ -17,7 +17,6 @@ final class Sidebar extends LinearLayout {
     Sidebar(Home h){
         super(h);home=h;setOrientation(VERTICAL);
         setPadding(h.dp(14),h.dp(19),h.dp(12),h.dp(18));
-        setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff202837,0xff101723,BG}));
         brand=h.text("MediaForge",16,WHITE);
         brand.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brand.setLetterSpacing(-.04f);
         brand.setGravity(Gravity.CENTER_VERTICAL);brand.setSingleLine();

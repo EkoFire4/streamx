@@ -73,16 +73,17 @@ final class Cinema {
         boolean inMenu=h.sidebar.hasFocus();
         LinearLayout stage=h.stage;stage.removeAllViews();stage.setVisibility(View.VISIBLE);h.scroll.setVisibility(View.GONE);
         int height=h.getResources().getConfiguration().screenHeightDp;
-        int railHeight=Math.max(122,Math.min(205,(int)(height*.337f)));
+        int railHeight=Math.min(Math.max(110,height-315),h.posterSize(Math.max(122,Math.min(205,(int)(height*.337f)))));
         FrameLayout frame=new FrameLayout(h);
         stage.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
         frame.setBackground(new GradientDrawable(GradientDrawable.Orientation.BL_TR,new int[]{BG,0xff273549,0xff765842}));
         art=new ImageView(h);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        frame.addView(art,new FrameLayout.LayoutParams(-1,-1));
-        shade(frame,GradientDrawable.Orientation.LEFT_RIGHT,BG,0xf5090d15,0xb8090d15,0x40090d15,0x08090d15);
-        shade(frame,GradientDrawable.Orientation.BOTTOM_TOP,BG,0x95090d15,0x09090d15,0x00090d15,0x28090d15);
+        FrameLayout media=new FrameLayout(h);frame.addView(media);
+        media.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        shade(frame,GradientDrawable.Orientation.LEFT_RIGHT,h.surface(),0xf5090d15,0xb8090d15,0x40090d15,0x08090d15);
+        shade(frame,GradientDrawable.Orientation.BOTTOM_TOP,h.surface(),0x95090d15,0x09090d15,0x00090d15,0x28090d15);
         View dim=new View(h);
-        dim.setBackgroundColor(BG);
+        dim.setBackgroundColor(Color.BLACK);
         dim.setAlpha(0f);
         frame.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout details=h.line(false);
@@ -119,8 +120,8 @@ final class Cinema {
             final int idx=i;JSONObject m=films.get(i);
             FrameLayout card=new FrameLayout(h);card.setClipToOutline(true);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(h.dp(railHeight*2/3),h.dp(railHeight));
-            lp.setMargins(h.dp(7),h.dp(8),h.dp(7),h.dp(11));strip.addView(card,lp);
-            card.setBackground(h.bg(PANEL));
+            lp.setMargins(h.posterGap(7),h.dp(8),h.posterGap(7),h.dp(11));strip.addView(card,lp);
+            card.setBackground(h.posterBg(PANEL));
             TextView fallback=label(m.optString("name"),13,WHITE,4);fallback.setGravity(Gravity.CENTER);
             card.addView(fallback,new FrameLayout.LayoutParams(-1,-1));
             ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -129,7 +130,7 @@ final class Cinema {
             tile.setFocusableInTouchMode(true);tile.setClickable(true);
             tile.setOnClickListener(v->{current=idx;open();});
             tile.setOnFocusChangeListener((view,focus)->{
-                GradientDrawable outline=h.bg(focus?Color.TRANSPARENT:0x26000000);
+                GradientDrawable outline=h.posterBg(focus?Color.TRANSPARENT:0x26000000);
                 if(focus)outline.setStroke(h.dp(3),GOLD);
                 view.setBackground(outline);
                 float scale=focus?1.05f:1f;
@@ -160,8 +161,9 @@ final class Cinema {
             details.setLayoutParams(params);
             title.setTextSize(playing?25:title.getText().length()>32?26:34);
             summary.setMaxLines(playing||height<500?2:3);
-            dim.animate().alpha(playing?.83f:0f).setDuration(240).start();
+            dim.animate().alpha(playing?1f:0f).setDuration(240).start();
         });
+        preview.background(media);
         h.trailer=preview;
         for(TextView tile:tiles)tile.setOnFocusChangeListener(wrap(tile.getOnFocusChangeListener(),preview));
         primary.setOnFocusChangeListener(wrap(primary.getOnFocusChangeListener(),preview));

@@ -10,6 +10,25 @@ public class TvTest {
         assertEquals("abc-123_XYZ",Trailer.video(new org.json.JSONObject("{trailerStreams:[{ytId:'abc-123_XYZ'}]}")));
         assertEquals("cdx31ak4KbQ",Trailer.video(new org.json.JSONObject("{trailers:[{source:'cdx31ak4KbQ',type:'Trailer'}]}")));
     }
+    @Test public void appearancePreferences(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                try{
+                    prefs.edit().putString("posterSize","Large").putString("posterEdge","Square")
+                        .putString("posterGap","Wide").putBoolean("amoled",true).apply();
+                    a.applyAppearance();
+                    assertEquals(116,a.posterSize(100));
+                    assertEquals(0f,a.posterBg(0).getCornerRadius(),0f);
+                    assertEquals(a.dp(9),a.posterGap(5));
+                    assertEquals(android.graphics.Color.BLACK,((android.graphics.drawable.ColorDrawable)a.canvas.getBackground()).getColor());
+                }finally{
+                    prefs.edit().remove("posterSize").remove("posterEdge").remove("posterGap").remove("amoled").apply();
+                    a.applyAppearance();
+                }
+            });
+        }
+    }
     @Test public void trailerDelayAndStop() throws Exception {
         org.json.JSONObject film=new org.json.JSONObject("{id:'tt1375666',name:'Inception',trailers:[{source:'cdx31ak4KbQ'}]}");
         java.util.concurrent.CountDownLatch created=new java.util.concurrent.CountDownLatch(1);
@@ -23,8 +42,9 @@ public class TvTest {
                 frame.setOnHierarchyChangeListener(new android.view.ViewGroup.OnHierarchyChangeListener(){
                     public void onChildViewAdded(android.view.View p,android.view.View v){
                         if(v instanceof android.webkit.WebView)v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
-                            assertTrue("Right margin",r<p.getWidth());
-                            assertTrue("Vertical margins",t>0&&b<p.getHeight());
+                            assertEquals("Flush right",p.getWidth(),r);
+                            assertNotNull("Home edge fade",view.getForeground());
+                            assertTrue("Vertical margins",t>=0&&b<=p.getHeight()+1);
                             assertEquals("Widescreen",16*(b-t),9*(r-l),9);
                             assertTrue("Separate details",frame.getChildAt(frame.getChildCount()-2).getRight()<l);
                             created.countDown();
@@ -163,7 +183,7 @@ public class TvTest {
             inst.waitForIdleSync();
             screen.onActivity(a->{
                 assertTrue(a.content.getChildAt(2).getContentDescription().toString().endsWith("expanded"));
-                assertTrue(a.content.getChildCount()>8);
+                assertTrue(a.content.getChildCount()>9);
             });
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
             inst.waitForIdleSync();
@@ -173,14 +193,14 @@ public class TvTest {
             screen.onActivity(a->a.onBackPressed());
             inst.waitForIdleSync();
             screen.onActivity(a->{
-                assertTrue(a.content.getChildCount()>8);
+                assertTrue(a.content.getChildCount()>9);
                 a.onBackPressed();
-                assertEquals(8,a.content.getChildCount());
-                for(int n=2;n<8;n++){
+                assertEquals(9,a.content.getChildCount());
+                for(int n=2;n<9;n++){
                     a.content.getChildAt(n).performClick();
-                    assertTrue(a.content.getChildCount()>8);
+                    assertTrue(a.content.getChildCount()>9);
                     a.onBackPressed();
-                    assertEquals(8,a.content.getChildCount());
+                    assertEquals(9,a.content.getChildCount());
                 }
                 android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
                 prefs.edit().putString("REWIND","10 s").putString("SKIP","invalid").apply();
