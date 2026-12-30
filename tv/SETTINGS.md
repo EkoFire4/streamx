@@ -110,3 +110,9 @@ Focus the timeline and use Left or Right to see a time preview. Offline files us
 ## TV 3.7.0
 
 Press Menu → Scene bookmarks during playback. Save the time shown when the list opened, or select a saved time to jump or remove it. Teal marks indicate saved scenes. Each profile can keep 50 positions per title or episode, rounded down to seconds. Streamed and downloaded copies with the same IMDb and episode ID share positions. Different edits of a film may have different timings.
+
+## TV 3.8.0
+
+Library → Collections lets each profile create up to 30 named watchlists. Open a movie or series and choose Collections to add or remove it. The same title can belong to several lists. Rename or delete a collection from its page. Deleting a collection leaves other lists and downloads intact. Collections are encrypted on this device and do not sync to Trakt.
+
+Select All shelves to filter the Library by viewing progress, favourites, My List or completed titles.

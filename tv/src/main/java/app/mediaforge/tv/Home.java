@@ -232,29 +232,40 @@ public final class Home extends Activity {
         super.onResume();linkedTV.start();
         if(showingLibrary)library();
     }
-    void library(){
+    void library(){library(0);}
+    private void library(int filter){
         sidebar.select(5);
         screen("Library","Saved privately on this device");
         try{status.setText(Profiles.current(this).getString("name")+"   ·   My List and viewing progress on this TV");}catch(Exception e){problem(e);}
         showingLibrary=true;
         LinearLayout services=line(true);content.addView(services);
-        button(services,"For You",()->go(this::library,()->new ForYou(this).show()));
-        button(services,"Trakt",()->go(this::library,()->new TraktPage(this).show()));
+        String[] labels={"All shelves","Continue Watching","Favourites","My List","Recently finished"};
+        button(services,labels[filter]+"   ▾",()->new AlertDialog.Builder(this).setTitle("Show shelf")
+            .setSingleChoiceItems(labels,filter,(d,i)->{d.dismiss();library(i);}).show());
+        button(services,"Collections",()->{
+            try{Watchlists lists=new Watchlists(this);go(()->library(filter),lists::show);}catch(Exception e){problem(e);}
+        });
+        button(services,"For You",()->go(()->library(filter),()->new ForYou(this).show()));
+        button(services,"Trakt",()->go(()->library(filter),()->new TraktPage(this).show()));
         try{
             boolean first=true;
+            int index=0;
             for(String shelf:new String[]{Library.WATCH,Library.FAV,Library.LIST,Library.DONE}){
+                index++;
+                if(filter!=0&&index!=filter)continue;
                 boolean watch=shelf.equals(Library.WATCH);
-                boolean done=shelf.equals(Library.DONE),fav=shelf.equals(Library.FAV);
-                content.addView(text(watch?"Continue Watching":done?"Recently finished":fav?"★  Favourites":"My List",19,GOLD));
+                boolean done=shelf.equals(Library.DONE);
                 JSONArray items=Library.rows(this,shelf);
+                TextView heading=text(labels[index]+"   ·   "+items.length(),18,GOLD);
+                heading.setPadding(dp(6),dp(16),0,dp(6));content.addView(heading);
                 if(items.length()==0)content.addView(text(watch?"Play a movie or episode to save your place.":done?"Completed movies and episodes appear here.":"Save titles from a movie or series page.",14,MUTED));
                 if((watch||done)&&items.length()>0){
                     String label=watch?"Clear Continue Watching":"Clear finished history";
                     button(content,label,()->new AlertDialog.Builder(this).setTitle(label+"?")
                         .setMessage(watch?"Remove all resume positions for this profile? Downloads are kept.":
                             "Remove finished titles for this profile? Resume positions and downloads are kept.")
-                        .setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,index)->{
-                            try{Vault.save(this,Profiles.shelf(Profiles.active,shelf),null);library();}
+                        .setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,which)->{
+                            try{Vault.save(this,Profiles.shelf(Profiles.active,shelf),null);library(filter);}
                             catch(Exception e){problem(e);}
                         }).show());
                 }
@@ -267,13 +278,13 @@ public final class Home extends Activity {
                     LinearLayout row=line(true);content.addView(row);
                     TextView entry=button(row,prefix+title,()->{
                         if(offline)launchPlayer(new Intent(this,Player.class).putExtra("job",key.substring(8)));
-                        else if(watch||done)go(this::library,()->quick(key,title));
-                        else go(this::library,()->openTitle(key,item.optString("type","movie"),title));
+                        else if(watch||done)go(()->library(filter),()->quick(key,title));
+                        else go(()->library(filter),()->openTitle(key,item.optString("type","movie"),title));
                     });
                     entry.setMaxLines(2);entry.setEllipsize(TextUtils.TruncateAt.END);
                     entry.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
                     button(row,"Remove",()->{
-                        try{Library.update(this,shelf,key,null);library();}catch(Exception e){problem(e);}
+                        try{Library.update(this,shelf,key,null);library(filter);}catch(Exception e){problem(e);}
                     });
                     if(first){entry.requestFocus();first=false;}
                     if(duration>0){
@@ -291,6 +302,9 @@ public final class Home extends Activity {
         TraktPage account=new TraktPage(this);
         if(account.api.linked())account.watchlist(id,type,title);
         shelfButton(id,type,title,Library.FAV,"☆   Add to favourites","★   Remove from favourites");
+        button(content,"Collections   ·   Add or remove",()->{
+            try{new Watchlists(this).pick(id,type,title);}catch(Exception e){problem(e);}
+        });
     }
     private void shelfButton(String id,String type,String title,String shelf,String addText,String removeText){
         try{
