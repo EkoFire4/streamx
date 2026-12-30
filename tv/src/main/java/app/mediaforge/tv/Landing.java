@@ -19,7 +19,7 @@ final class Landing {
     private LinearLayout shelves;
     private ScrollView scroller;
     private ImageView art;
-    private TextView title,meta,plot,play,info,save;
+    private TextView eyebrow,title,meta,plot,play,info,save;
     private Trailer preview;
     private final Map<ImageView,Entry> personalImages=new HashMap<>();
     private int generation;
@@ -118,6 +118,7 @@ final class Landing {
         if(index>=chosen.size()){
             if(active==null){
                 h.status.setText("No featured titles. Choose Movies, Series or Search.");
+                h.button(h.content,"Setup guide",()->h.go(h::landing,h::setupGuide));
                 h.button(h.content,"Customise Home",h::settings).requestFocus();
             }
             return;
@@ -146,15 +147,16 @@ final class Landing {
         FrameLayout media=new FrameLayout(h);frame.addView(media);
         art=new ImageView(h);art.setScaleType(ImageView.ScaleType.CENTER_CROP);media.addView(art);
         View side=new View(h);side.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[]{0xff090d15,0xe0090d15,0x70090d15,0x08090d15}));frame.addView(side);
+            new int[]{BG,0xf0090d15,0xb5090d15,0x42090d15,0x08090d15}));frame.addView(side);
         View fade=new View(h);fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{BG,0x33090d15,0x00000000,0x00000000}));frame.addView(fade);
+            new int[]{BG,0x72090d15,0x14090d15,0,0}));frame.addView(fade);
         View black=new View(h);black.setBackgroundColor(Color.BLACK);black.setAlpha(0f);frame.addView(black);
         LinearLayout column=h.line(false);column.setGravity(Gravity.CENTER_VERTICAL);
         column.setPadding(h.dp(23),0,0,0);
         int wide=h.dp((int)(h.getResources().getConfiguration().screenWidthDp*.51f));
         frame.addView(column,new FrameLayout.LayoutParams(wide,-1));
-        TextView brand=label("MediaForge",15,GOLD,1);brand.setTypeface(Typeface.DEFAULT_BOLD);column.addView(brand);
+        eyebrow=label("",11,GOLD,1);eyebrow.setLetterSpacing(.13f);
+        eyebrow.setTypeface(Typeface.DEFAULT_BOLD);column.addView(eyebrow);
         title=label("",31,WHITE,2);title.setTypeface(Typeface.create("sans-serif-black",0));column.addView(title);
         meta=label("",13,GOLD,1);column.addView(meta);
         plot=label("",14,0xffe0e5ee,2);plot.setPadding(0,h.dp(3),0,h.dp(7));column.addView(plot);
@@ -233,6 +235,8 @@ final class Landing {
     }
     private void show(Entry a,View tile){
         current=tile;active=a;
+        String kind=a.offline?"OFFLINE":a.resume?"CONTINUE WATCHING":"series".equals(a.type)?"SERIES":"MOVIE";
+        eyebrow.setText(kind+"    /    MENU  ·  "+(h.getSharedPreferences("secure",0).contains("account")?"QUICK ACTIONS":"SETUP & SHORTCUTS"));
         JSONObject data=a.details();
         title.setText(a.name);title.setTextSize(a.name.length()>25?23:31);
         ArrayList<String> bits=new ArrayList<>();
@@ -296,6 +300,8 @@ final class Landing {
             card.setOnFocusChangeListener((v,f)->{
                 GradientDrawable ring=h.bg(Color.TRANSPARENT);if(f)ring.setStroke(h.dp(3),GOLD);
                 card.setForeground(ring);
+                card.animate().translationY(f?-h.dp(3):0).setDuration(130).start();
+                if(f&&!resume)name.bringToFront();else if(!a.savedTitle&&!a.offline&&!resume)image.bringToFront();
                 if(!f){preview.stop();return;}
                 show(a,v);preview.schedule(a.details(),v);
                 scroller.post(()->scroller.scrollTo(0,section.getTop()));
