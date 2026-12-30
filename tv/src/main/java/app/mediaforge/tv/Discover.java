@@ -39,6 +39,23 @@ final class Discover {
     static boolean safe(String text){
         return !text.isEmpty()&&text.length()<=120&&!text.matches("(?is).*(://|manifest\\.json|[?&][^ ]+=|token=|api[_-]?key=|[a-z0-9_-]{32,}).*");
     }
+    static String phrase(List<String> words){
+        if(words==null||words.isEmpty()||words.get(0)==null)return null;
+        String text=words.get(0).trim();
+        return safe(text)?text:null;
+    }
+    static int genreIndex(String label,String type){
+        for(int i=1;i<("movie".equals(type)?20:GENRES.length);i++)
+            if(GENRES[i].equalsIgnoreCase(label))return i;
+        return 0;
+    }
+    boolean fromDetails;
+    void fromTitle(String kind,String value){
+        fromDetails=true;type=kind;
+        if(browse)genre=genreIndex(value,type);
+        else query=value;
+        request(0);
+    }
     interface Choice {void accept(int index);}
     private void pick(String title,String[] options,int selected,Choice change){
         View focus=h.getCurrentFocus();
@@ -53,9 +70,10 @@ final class Discover {
     void show(){
         h.sidebar.select(browse?7:2);
         h.screen(browse?"Discover":"Search",browse?"Browse Cinemeta by genre, premiere year and IMDb rating.":
-            "Enter a title, IMDb ID or episode ID. The last 10 searches are saved for this profile.");
+            "Enter a title, actor, IMDb ID or episode ID. The last 10 searches are saved for this profile.");
         if(!browse){
-            input=h.input("Title, tt2285752 or tt1234567:1:2",false);
+            input=h.input("Title, actor or IMDb ID",false);
+            h.button(h.content,"Voice input   ·   Use device speech service",()->h.dictate(input));
             input.setText(query);input.setSelection(query.length());
             input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
             input.setOnEditorActionListener((v,action,event)->{
@@ -154,13 +172,13 @@ final class Discover {
     void request(int skip){
         String path=url(skip);
         h.screen(kind(),"Checking Cinemeta…");
-        h.button(h.content,"Edit filters",h::onBackPressed).requestFocus();
+        h.button(h.content,fromDetails?"Back to title":"Edit filters",h::onBackPressed).requestFocus();
         h.work(()->Api.get(path).getJSONArray("metas"),rows->display(filter(rows),skip,rows.length(),null));
     }
     void display(JSONArray list,int skip,int count,String focus)throws Exception{
         h.screen((browse?GENRES[genre]:query)+"   ·   "+kind()+(year==0?"":"   ·   "+year)+(browse?"   ·   Page "+(skip/50+1):""),
-            "Select a title");
-        TextView edit=h.button(h.content,"Edit filters",h::onBackPressed);
+            fromDetails&&!browse?"Related results may include titles about this person.":"Select a title");
+        TextView edit=h.button(h.content,fromDetails?"Back to title":"Edit filters",h::onBackPressed);
         if(skip>0)h.button(h.content,"←  Previous page",()->request(Math.max(0,skip-50)));
         h.titles(list,type,selected->{
             try{display(list,skip,count,selected);}catch(Exception e){h.problem(e);}

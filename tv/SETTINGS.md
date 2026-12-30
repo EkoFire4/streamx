@@ -90,3 +90,9 @@ In the player, Sleep timer → Stop after this title ends playback without start
 In Downloads & storage, enable Smart Downloads per profile to queue the following episode after the first frame. Requires a connected MediaForge account. The lookup sends the series ID to Cinemeta. The queue respects existing size and storage settings. Unmetered by default, checked at lookup and transfer start. A network change during transfer does not stop it.
 
 Cleanup is separately opt-in. Finish a Smart offline episode and exit the player to remove that copy. Manual downloads and other profiles’ Smart copies are retained. Downloads are shared across profiles.
+
+## TV 3.4.0
+
+Search → Voice input opens the installed device speech service. Review its text before submitting. Use the keyboard if the device has no compatible service. A PIN-protected profile may lock when an external recogniser opens.
+
+On a title page, choose Explore cast or Browse by genre when supplied by Cinemeta. Cast results use a name search within the same media type and can include documentaries about the person. These shortcuts do not add to recent searches.

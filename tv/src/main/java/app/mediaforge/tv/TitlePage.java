@@ -105,6 +105,21 @@ final class TitlePage {
         copy.addView(plot,new LinearLayout.LayoutParams((int)(h.getResources().getDisplayMetrics().widthPixels*.49),-2));
     }
     String seasonName(int number){return number==0?"Specials":"Season "+number;}
+    void explore(String field,boolean genre,Runnable back){
+        JSONArray values=meta.optJSONArray(field);
+        if(values==null)return;
+        Set<String> choices=new LinkedHashSet<>();
+        for(int i=0;i<values.length()&&choices.size()<20;i++){
+            if(!(values.opt(i) instanceof String))continue;
+            String value=values.optString(i).trim();
+            if(Discover.safe(value)&&(!genre||Discover.genreIndex(value,type)>0))choices.add(value);
+        }
+        if(choices.isEmpty())return;
+        String[] labels=choices.toArray(new String[0]);
+        String label=genre?"Browse by genre":"Explore cast";
+        h.button(h.content,label,()->new AlertDialog.Builder(h).setTitle(label)
+            .setItems(labels,(dialog,index)->h.go(back,()->new Discover(h,genre).fromTitle(type,labels[index]))).show());
+    }
     void render(boolean loading){
         boolean movie="movie".equals(type);
         index(meta.optJSONArray("videos"));
@@ -125,6 +140,10 @@ final class TitlePage {
         h.saveButton(id,type,title);
         if(!value(meta,"description").isEmpty())h.button(h.content,"Full synopsis",()->
             new AlertDialog.Builder(h).setTitle(title).setMessage(value(meta,"description")).setPositiveButton("Close",null).show());
+        if(!loading){
+            explore("cast",false,back);
+            explore("genres",true,back);
+        }
         List<String> details=new ArrayList<>();
         for(String field:new String[]{"country","language","awards"}){
             String fact=names(meta,field,3);
