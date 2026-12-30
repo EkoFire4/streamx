@@ -102,3 +102,7 @@ On a title page, choose Explore cast or Browse by genre when supplied by Cinemet
 During playback open Menu → Audio sync. If speech trails the picture, choose Earlier. If speech comes first, choose Later. Adjust by 25 or 100 ms up to 500 ms either way. This shifts the video clock while audio and subtitle timing remain independent. Switching sources resets the offset.
 
 Subtitle height offers 20 bottom margins from 4% to 80% per profile. Explicitly positioned cues may override this preference. Jump to percentage seeks in 5% steps on seekable titles with a known duration.
+
+## TV 3.6.0
+
+Focus the timeline and use Left or Right to see a time preview. Offline files use the nearest available keyframe on Android 8.1 and later. Streaming previews use up to 48 in-memory snapshots sampled every five seconds during playback on Android 7 and later. Missing or unsupported frames show time only. No extra stream requests are made. Changing source or leaving the player clears the snapshots.
