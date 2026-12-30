@@ -16,9 +16,19 @@ final class PlaybackMenu {
     PlaybackMenu(Player host,ExoPlayer player){this.host=host;this.player=player;}
     void close(){if(dialog!=null)dialog.dismiss();}
     void show(){
+        int backups=host.recovery==null?0:host.recovery.available();
         dialog=new AlertDialog.Builder(host).setTitle("Playback")
             .setItems(new String[]{"Audio track","Subtitles","Playback speed","Start over","Picture size","Subtitle size","Subtitle style",
-                "Sleep timer   ·   "+(host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off")},(d,i)->{
+                "Sleep timer   ·   "+(host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off"),
+                "Subtitle timing   ·   "+offset(),"Preferred audio language","Playback statistics",
+                "Next source   ·   "+backups+" available"},(d,i)->{
+                if(i==8)sync();
+                if(i==9)audioPreference();
+                if(i==10)statistics();
+                if(i==11){
+                    if(host.recovery!=null&&host.recovery.available()>0)host.recovery.next();
+                    else Toast.makeText(host,"No Quick Play backups left. Choose a source from the title page.",Toast.LENGTH_LONG).show();
+                }
                 if(i==0)tracks(C.TRACK_TYPE_AUDIO);
                 if(i==1)tracks(C.TRACK_TYPE_TEXT);
                 if(i==2)speed();
@@ -27,6 +37,76 @@ final class PlaybackMenu {
                 if(i==4)picture();
                 if(i==3){player.seekTo(0);player.play();}
             }).show();
+    }
+    private static final String[] AUDIO={"","en","fr","es","de","it","pt","nl","ar","hi","ja","ko","zh","tr","pl","sv","ru","ta","te","yo","ha","ig"};
+    void applyAudioPreference(){
+        int index=host.preference("audioLanguage",AUDIO.length);
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .setPreferredAudioLanguage(index==0?null:AUDIO[index]).build());
+    }
+    void audioPreference(){
+        String[] labels=new String[AUDIO.length];
+        labels[0]="Automatic";
+        for(int i=1;i<labels.length;i++)labels[i]=Locale.forLanguageTag(AUDIO[i]).getDisplayLanguage();
+        dialog=new AlertDialog.Builder(host).setTitle("Preferred audio for this profile")
+            .setSingleChoiceItems(labels,host.preference("audioLanguage",AUDIO.length),(d,i)->{
+                host.remember("audioLanguage",i);
+                applyAudioPreference();
+                d.dismiss();
+            }).show();
+    }
+    String offset(){
+        int ms=host.timing.delay();
+        return ms==0?"Original":Math.abs(ms)+" ms "+(ms>0?"later":"earlier");
+    }
+    void sync(){
+        int[] changes={-100,100,-500,500,0};
+        dialog=new AlertDialog.Builder(host).setTitle("Subtitle timing · "+offset())
+            .setItems(new String[]{"100 ms earlier","100 ms later","500 ms earlier","500 ms later","Reset for this source"},null)
+            .setPositiveButton("Done",null).show();
+        AlertDialog panel=dialog;
+        panel.getListView().setOnItemClickListener((list,v,i,id)->{
+            host.timing.set(changes[i]==0?0:host.timing.delay()+changes[i]);
+            panel.setTitle("Subtitle timing · "+offset());
+        });
+    }
+    String report(){
+        Format video=player.getVideoFormat(),audio=player.getAudioFormat();
+        StringBuilder s=new StringBuilder();
+        if(video!=null){
+            s.append("Video   ").append(video.sampleMimeType);
+            if(video.width>0&&video.height>0)s.append("   ").append(video.width).append(" × ").append(video.height);
+            if(video.frameRate>0)s.append(String.format(Locale.ROOT,"   %.2f fps",video.frameRate));
+            if(video.bitrate>0)s.append(String.format(Locale.ROOT,"   %.1f Mbps",video.bitrate/1000000f));
+        }
+        if(audio!=null){
+            s.append("\nAudio   ").append(audio.sampleMimeType);
+            if(audio.channelCount>0)s.append("   ").append(audio.channelCount).append(" ch");
+            if(audio.language!=null)s.append("   ").append(Locale.forLanguageTag(audio.language).getDisplayLanguage());
+        }
+        s.append("\nBuffered ahead   ").append(Library.clock(player.getTotalBufferedDuration()));
+        var counters=player.getVideoDecoderCounters();
+        if(counters!=null){
+            counters.ensureUpdated();
+            s.append("\nFrames rendered   ").append(counters.renderedOutputBufferCount)
+                .append("     Dropped   ").append(counters.droppedBufferCount);
+        }
+        return s.toString();
+    }
+    void statistics(){
+        AlertDialog panel=new AlertDialog.Builder(host).setTitle("Playback statistics")
+            .setMessage(report()).setPositiveButton("Close",null).show();
+        dialog=panel;
+        Runnable refresh=new Runnable(){
+            public void run(){
+                if(!panel.isShowing()||host.menu!=PlaybackMenu.this)return;
+                panel.setMessage(report());
+                host.view.postDelayed(this,1000);
+            }
+        };
+        panel.setOnDismissListener(d->host.view.removeCallbacks(refresh));
+        host.view.postDelayed(refresh,1000);
     }
     void sleepTimer(){
         int[] minutes={0,15,30,45,60,90};

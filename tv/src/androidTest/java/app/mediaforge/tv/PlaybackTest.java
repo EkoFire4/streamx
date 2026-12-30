@@ -14,6 +14,42 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlaybackTest {
+    @Test public void decodedSubtitleDelay()throws Exception{
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Context c=inst.getTargetContext();
+        File file=File.createTempFile("timing",".mp4",c.getCacheDir());
+        try(InputStream in=inst.getContext().getAssets().open("tracks.mp4");FileOutputStream out=new FileOutputStream(file)){
+            byte[] bytes=new byte[8192];int n;
+            while((n=in.read(bytes))!=-1)out.write(bytes,0,n);
+        }
+        androidx.media3.exoplayer.ExoPlayer[] engine=new androidx.media3.exoplayer.ExoPlayer[1];
+        java.util.concurrent.CountDownLatch cue=new java.util.concurrent.CountDownLatch(1);
+        long[] shown={-1};
+        try{
+            inst.runOnMainSync(()->{
+                SubtitleTiming timing=new SubtitleTiming(c);
+                timing.set(1200);
+                var player=new androidx.media3.exoplayer.ExoPlayer.Builder(c,timing).build();
+                engine[0]=player;
+                player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .setPreferredTextLanguage("en").build());
+                player.addListener(new androidx.media3.common.Player.Listener(){
+                    @Override public void onCues(androidx.media3.common.text.CueGroup group){
+                        if(shown[0]<0&&!group.cues.isEmpty()){
+                            shown[0]=player.getCurrentPosition();cue.countDown();
+                        }
+                    }
+                });
+                player.setMediaItem(androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(file)));
+                player.prepare();player.play();
+            });
+            assertTrue(cue.await(15,java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue("First cue at "+shown[0],shown[0]>=1100&&shown[0]<2600);
+        }finally{
+            inst.runOnMainSync(()->engine[0].release());
+            file.delete();
+        }
+    }
     @Test public void homeOfflinePlayback()throws Exception{
         android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
         Context c=inst.getTargetContext();
@@ -102,7 +138,22 @@ public class PlaybackTest {
                 });
             });
             assertTrue(ready.await(15,java.util.concurrent.TimeUnit.SECONDS));
-            screen.onActivity(a->{a.menu.player.pause();a.menu.picture();});
+            screen.onActivity(a->{
+                a.menu.player.pause();
+                assertTrue(a.menu.report().contains("video/avc"));
+                assertFalse(a.menu.report().contains(id));
+                a.menu.audioPreference();
+                choose(a,2);
+                assertEquals("fr",a.menu.player.getTrackSelectionParameters().preferredAudioLanguages.get(0));
+                a.remember("audioLanguage",0);a.menu.applyAudioPreference();
+                a.menu.sync();
+                choose(a,3);choose(a,0);
+                assertEquals(400,a.timing.delay());
+                choose(a,4);
+                assertEquals(0,a.timing.delay());
+                a.menu.close();
+                a.menu.picture();
+            });
             inst.waitForIdleSync();
             screen.onActivity(a->{
                 choose(a,1);

@@ -26,3 +26,11 @@ Home shows nonempty personal rows first. The first four enabled catalogue rows f
 Open a title and choose **Add to favourites**. Favourites and My List are independent. Holding Select on a Home card still toggles My List.
 
 **Recently finished** records up to 60 titles when playback reaches the end, starting with this update. Clear that list or clear **Continue Watching** separately. Clearing Continue Watching removes saved positions. Neither action deletes downloads. Removing an offline file also removes its playback entries.
+
+## Playback menu in 2.4
+
+Press Menu during playback. Preferred audio language is saved per profile and applies when a matching track is available. Audio track overrides it for the current playback session.
+
+Subtitle timing shifts embedded captions earlier or later in 100 or 500 millisecond steps, up to five seconds. Changes apply to upcoming cues. Reset restores the original timing. Changing sources or reopening playback resets the adjustment.
+
+Playback statistics refresh once a second. Video bitrate is the format's reported bitrate when available. Buffered time is measured ahead of playback. Next source consumes a remaining Quick Play backup at the current timestamp and keeps paused playback paused. Different cuts may have different timelines.

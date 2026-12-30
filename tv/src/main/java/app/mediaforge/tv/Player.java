@@ -15,7 +15,8 @@ import org.json.JSONObject;
 
 public final class Player extends Activity {
     private ExoPlayer engine;
-    private Recovery recovery;
+    Recovery recovery;
+    SubtitleTiming timing;
     PlayerView view;
     private static final int[] MODES={
         androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -200,8 +201,10 @@ public final class Player extends Activity {
                 uri=Uri.parse(url);
             }
             long skip=Timing.SKIP.millis(this);
-            engine=new ExoPlayer.Builder(this).setSeekBackIncrementMs(skip).setSeekForwardIncrementMs(skip).build();
+            timing=new SubtitleTiming(this);
+            engine=new ExoPlayer.Builder(this,timing).setSeekBackIncrementMs(skip).setSeekForwardIncrementMs(skip).build();
             menu=new PlaybackMenu(this,engine);
+            menu.applyAudioPreference();
             view.setPlayer(engine);view.requestFocus();
             java.util.ArrayList<String> urls=getIntent().getStringArrayListExtra("backups");
             if(id==null&&urls!=null&&!urls.isEmpty()){
@@ -210,7 +213,7 @@ public final class Player extends Activity {
                 recovery=new Recovery(engine,alternatives,new Recovery.Callback(){
                     public void switching(MediaItem next,long ms){
                         checkpoint();
-                        rendered=false;position=ms;
+                        rendered=false;position=ms;timing.set(0);
                         menu.close();
                         String current=next.localConfiguration.uri.toString();
                         urls.remove(current);

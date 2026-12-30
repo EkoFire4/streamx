@@ -31,9 +31,10 @@ public class SmartPlayTest {
         assertEquals(5,new SourcePolicy("Provider order","Unlimited").rank(input).length());
         assertEquals(0,new SourcePolicy("1080p","1 GB").rank(new JSONArray().put(source("x","1080p",-1))).length());
     }
-    @Test public void failedSourceRecovers()throws Exception{recover(false);}
-    @Test public void stalledSourceRecovers()throws Exception{recover(true);}
-    private void recover(boolean stall)throws Exception{
+    @Test public void failedSourceRecovers()throws Exception{recover(false,false);}
+    @Test public void stalledSourceRecovers()throws Exception{recover(true,false);}
+    @Test public void manualSwitchWhilePaused()throws Exception{recover(false,true);}
+    private void recover(boolean stall,boolean manual)throws Exception{
         android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
         android.content.Context c=inst.getTargetContext();
         File good=File.createTempFile("video",".mp4",c.getCacheDir());
@@ -60,13 +61,20 @@ public class SmartPlayTest {
                     }
                 });
                 // The stall case deliberately has no video surface, so no frame can render.
-                p.setMediaItem(stall?item:MediaItem.fromUri(android.net.Uri.fromFile(new File(good+".missing"))),2100);
-                p.prepare();p.play();
+                p.setMediaItem(stall||manual?item:MediaItem.fromUri(android.net.Uri.fromFile(new File(good+".missing"))),2100);
+                p.prepare();
+                if(manual){
+                    assertEquals(1,listener.get().available());
+                    listener.get().next();
+                    listener.get().next();
+                }else p.play();
             });
             assertTrue(ready.await(20,TimeUnit.SECONDS));
             inst.runOnMainSync(()->{
                 ExoPlayer p=engine.get();
                 assertEquals(1,switches.get());
+                assertEquals(0,listener.get().available());
+                assertEquals(!manual,p.getPlayWhenReady());
                 assertTrue("preserved playback offset",offset.get()>=2000);
                 assertTrue(p.getCurrentPosition()>=2000);
                 assertEquals(androidx.media3.common.Player.STATE_READY,p.getPlaybackState());
