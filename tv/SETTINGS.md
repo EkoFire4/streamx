@@ -1,0 +1,180 @@
+# MediaForge TV 2.2
+
+Select a heading with the remote to expand it. Down moves to its first control. Select the heading again or press Back to collapse it. Opening another section closes the previous one.
+
+| Section | Controls |
+| --- | --- |
+| Account, profiles & linked browser | Connect or replace MediaForge, manage profiles, pair a browser and disconnect |
+| Catalogues & stream add-ons | Import HoneyForge, restore default rows and manage stream providers |
+| Playback & source quality | Resolution, file limit, fallback, next episode, skip interval and resume rewind |
+| Home rows & trailers | Personal and catalogue row order, visibility, autoplay, sound and delay of 1, 3, 5 or 10 seconds |
+| Downloads & storage | Choose internal or removable storage and see available space |
+| App updates | Check the installed version, check for updates and enable daily checks |
+
+Timing preferences are shared across profiles. Skip defaults to 10 seconds and supports 5, 10, 15, 30 or 60 seconds. Resume rewind is off by default. Choose 5, 10, 15 or 30 seconds to replay the preceding scene when opening a saved position. The default trailer delay remains 3 seconds.
+
+During playback press Menu and choose **Sleep timer**. Choose 15, 30, 45, 60 or 90 minutes. The player exits when the timer expires or the title ends, whichever comes first. This temporarily suppresses automatic next episode playback. Choose Off to cancel. Leaving the player clears the timer. The timer does not power off the TV.
+
+## Personalise Home
+
+Under **Settings → Home rows & trailers**, choose **Arrange personal rows** or **Arrange catalogue rows**. Select a row to hide, show or move it. Changes save immediately for the current profile. **Restore default rows** resets only the open group.
+
+Home shows nonempty personal rows first. The first four enabled catalogue rows follow. Move a reserve row to the top to feature it. Catalogue choices use the installed manifest and require a network connection. A row with no results will be absent on Home.
+
+## Library
+
+Open a title and choose **Add to favourites**. Favourites and My List are independent. Holding Select on a Home card still toggles My List.
+
+**Recently finished** records up to 60 titles when playback reaches the end, starting with this update. Clear that list or clear **Continue Watching** separately. Clearing Continue Watching removes saved positions. Neither action deletes downloads. Removing an offline file also removes its playback entries.
+
+## Playback menu in 2.4
+
+Press Menu during playback. Preferred audio language is saved per profile and applies when a matching track is available. Audio track overrides it for the current playback session.
+
+Subtitle timing shifts embedded captions earlier or later in 100 or 500 millisecond steps, up to five seconds. Changes apply to upcoming cues. Reset restores the original timing. Changing sources or reopening playback resets the adjustment.
+
+Playback statistics refresh once a second. Video bitrate is the format's reported bitrate when available. Buffered time is measured ahead of playback. Next source consumes a remaining Quick Play backup at the current timestamp and keeps paused playback paused. Different cuts may have different timelines.
+
+## Discover and Search in 2.5
+
+Choose Discover from the sidebar for Cinemeta browsing by type, genre, premiere year and minimum IMDb rating. Sorting and combined filters apply within each catalogue page. Use Next page even if a filtered page has no matches.
+
+Search accepts titles and direct IMDb IDs, including episode IDs. Direct IDs open immediately. Search results support release year and sorting. Title queries go to Cinemeta. The ten most recent searches are encrypted on this TV per profile. Use Remove or Clear searches to delete them. Only paste private installation links in Settings.
+
+## For You and Trakt in 2.6
+
+Library → For You uses a title you choose from Favourites, My List or Recently finished. Cinemeta receives that title ID and a genre query. The TV ranks matches by shared genres and excludes titles from those three shelves. No Trakt account is required.
+
+The optional Trakt integration requires your own registered Trakt OAuth application with redirect URI `urn:ietf:wg:oauth:2.0:oob`. Under Settings → Account, profiles & linked browser → Trakt enter its client ID and client secret directly on your trusted TV. Never share them or the activation code. Approve at https://trakt.tv/activate then select I approved access. Credentials and tokens use the profile's encrypted vault. Disconnect removes the local copy. Revoke access from your Trakt account separately.
+
+Library → Trakt reads your online watchlist, recommendations and history on demand. Use a title's Trakt watchlist action to add or remove it across linked devices. My List stays local. Send a finished title explicitly to publish its IMDb ID, episode number when applicable and completion time. Sending twice may create duplicate plays. There is no background upload, resume-position sync or automatic merging of local and cloud lists. Trakt items without IMDb IDs are skipped.
+
+## Downloads in 2.7
+
+Downloads shows internal and connected USB capacity, the selected destination, complete file sizes and partial bytes. Filter by Queue, Paused or failed, or Offline. Download next puts a waiting title directly behind the active transfer. Hold removes it from the queue and keeps its bytes. Resume adds it to the queue and starts processing if idle. Pause queue stops the active transfer. Cancel download and Delete require confirmation and remove the file.
+
+Speed and remaining time are estimates based on recent byte progress. Transient interruptions get up to three retries with minimum waits of 2, 4 and 8 seconds. HTTP 429 and 503 responses with a valid Retry-After up to two minutes respect that delay. Longer requests pause the queue for manual resumption. HTTP 429 without a valid delay also pauses it. A partial file is never appended to a different ticket.
+
+## Providers in 2.8
+
+Under Settings → Playback & source quality, choose a preferred debrid service or Automatic. The TV recognises MediaForge responses labelled TorBox, Real-Debrid, EasyDebrid, AllDebrid, Premiumize or Debrid-Link. The existing private web configuration determines which services actually return streams. Preference does not connect an account. Only TorBox playback tickets with a known size support offline saving.
+
+Quick Play normally checks MediaForge first and then installed stream add-ons until one returns eligible sources. Enable **Search installed add-ons together** to send the title ID to all installed stream providers. The TV waits up to 40 seconds overall and allows up to 1.5 seconds for more results after the first eligible response. With fallback enabled, Quick Play picks up to three alternatives, favouring different providers. The size cap always applies, including to unknown sizes when capped.
+
+Provider health shows observations from this app session. A source count confirms discovery only. A rendered first frame confirms playback started. Automatic playback failure or a stall lowers that provider's ranking for two minutes within the available results. A manual switch has no penalty. Clear observations to reset rankings.
+
+## Subtitles in 2.9
+
+Press Menu during playback. Preferred subtitle language applies to embedded tracks when available and moves the preferred language to the top of online results. Subtitle height and the yellow-on-black contrast style are saved per profile. Positioned cues may override height.
+
+Choose External subtitles → OpenSubtitles to send the movie or episode ID to the Stremio OpenSubtitles service. Select a language and release. Automatic lookup is off by default. Enabling it sends the title ID when starting playback, including for downloaded titles. It preloads choices and leaves selection to you.
+
+Open local SRT or WebVTT uses the device document picker. It requires a picker app and a profile without a PIN because switching apps locks protected profiles. Use UTF-8 files up to 2 MiB. External subtitles last for the current player session. Adjust Subtitle timing to compensate for different releases. Remove external subtitles to restore embedded captions.
+
+## TV 3.0.0
+
+Press Menu on a Home poster to search, open Downloads, set up sources or manage browser installs. Back returns to the shelf. Remotes without Menu can reach the setup guide in the first Settings section. A catalogue supplies titles and a stream add-on supplies sources. Connecting MediaForge is optional when using other sources.
+
+## TV 3.1.0
+
+Title pages and For You use the active profile to exclude favourites, My List, in-progress and finished titles. An episode excludes its series. Genre overlap ranks first, then shared directors and cast when available. Ranking stays local. Cinemeta receives the requested title ID and genre.
+
+## TV 3.2.0
+
+Under Playback & source quality, choose a next-episode delay of 5, 10 (default), 15 or 30 seconds. Still watching? defaults to Never. Choose 1–4 episodes to require confirmation after that many consecutive episodes. Play now starts a fresh count. Cancel or Back dismisses the prompt. The count follows automatic transitions through Quick Play and offline playback.
+
+In the player, Sleep timer → Stop after this title ends playback without starting another episode. This does not change your autoplay preference.
+
+## TV 3.3.0
+
+In Downloads & storage, enable Smart Downloads per profile to queue the following episode after the first frame. Requires a connected MediaForge account. The lookup sends the series ID to Cinemeta. The queue respects existing size and storage settings. Unmetered by default, checked at lookup and transfer start. A network change during transfer does not stop it.
+
+Cleanup is separately opt-in. Finish a Smart offline episode and exit the player to remove that copy. Manual downloads and other profiles’ Smart copies are retained. Downloads are shared across profiles.
+
+## TV 3.4.0
+
+Search → Voice input opens the installed device speech service. Review its text before submitting. Use the keyboard if the device has no compatible service. A PIN-protected profile may lock when an external recogniser opens.
+
+On a title page, choose Explore cast or Browse by genre when supplied by Cinemeta. Cast results use a name search within the same media type and can include documentaries about the person. These shortcuts do not add to recent searches.
+
+## TV 3.5.0
+
+During playback open Menu → Audio sync. If speech trails the picture, choose Earlier. If speech comes first, choose Later. Adjust by 25 or 100 ms up to 500 ms either way. This shifts the video clock while audio and subtitle timing remain independent. Switching sources resets the offset.
+
+Subtitle height offers 20 bottom margins from 4% to 80% per profile. Explicitly positioned cues may override this preference. Jump to percentage seeks in 5% steps on seekable titles with a known duration.
+
+## TV 3.6.0
+
+Focus the timeline and use Left or Right to see a time preview. Offline files use the nearest available keyframe on Android 8.1 and later. Streaming previews use up to 48 in-memory snapshots sampled every five seconds during playback on Android 7 and later. Missing or unsupported frames show time only. No extra stream requests are made. Changing source or leaving the player clears the snapshots.
+
+## TV 3.7.0
+
+Press Menu → Scene bookmarks during playback. Save the time shown when the list opened, or select a saved time to jump or remove it. Teal marks indicate saved scenes. Each profile can keep 50 positions per title or episode, rounded down to seconds. Streamed and downloaded copies with the same IMDb and episode ID share positions. Different edits of a film may have different timings.
+
+## TV 3.8.0
+
+Library → Collections lets each profile create up to 30 named watchlists. Open a movie or series and choose Collections to add or remove it. The same title can belong to several lists. Rename or delete a collection from its page. Deleting a collection leaves other lists and downloads intact. Collections are encrypted on this device and do not sync to Trakt.
+
+Select All shelves to filter the Library by viewing progress, favourites, My List or completed titles.
+
+## TV 3.9.0
+
+Open Library → Collections, then select a collection. Pin to Home shows it after the personal rows. Up to four collections can be pinned per profile. Empty rows stay hidden. Cover selects a title for the card and the first position on Home. The remaining items appear alphabetically up to 16 total. The complete list stays in Library.
+
+Artwork requests send the displayed IMDb IDs to images.metahub.space. Collection names and profile names stay on the device.
+
+## TV 4.0.0
+
+Episode cards show available stills, air dates, descriptions and profile progress. Browse 12 episodes at a time and use Previous or Next for longer seasons. Download season still covers the whole season. Devices reporting low RAM use a smaller artwork cache and fewer concurrent image requests.
+
+## TV 4.1.0
+
+Series pages offer Resume for the most recent in-progress regular streaming episode or Up next after the last completed one. Show in season focuses that episode without starting Quick Play. This uses the current profile’s IMDb episode history. Offline job IDs are separate. Specials are excluded and future calendar dates are checked against UTC. On seasons longer than 12 episodes, Jump to opens the episode picker.
+
+## TV 4.2.0
+
+Title pages identify complete downloads by exact IMDb and episode ID. Select a Saved episode to play the local file or view online sources. Series shortcuts now include offline progress when the matching copy is present. Movies have a Play saved copy button. Browsing online title metadata still needs a connection. Use Downloads when fully offline.
+
+### Episode filters (4.3.0)
+
+Choose Filter above the season controls to show all, unwatched, in-progress or saved episodes. Unwatched excludes episodes with resume progress. The filter carries across seasons. Jump and paging use the filtered list. Download season still covers the entire season.
+
+### Filtered downloads (4.4.0)
+
+Choose Unwatched or In progress in a season. The filtered download button includes matching episodes across all pages and excludes saved copies. Review the count and free space before confirming. Existing jobs are skipped when queued. Download season still requests the full season.
+
+### Appearance (4.5.0)
+
+Open Settings → Appearance to choose poster size, square, rounded or soft corners, and shelf spacing. AMOLED uses black for the sidebar and main background. Controls keep their contrast. Preferences are shared across profiles. Movies and Series use the Home trailer blend. Embedded black bars within a trailer remain to preserve captions.
+
+### Poster preview (4.6.0)
+
+Appearance shows three sample posters at Home shelf size. The centre card shows the focus outline. Restore appearance defaults resets only the shared appearance preferences after confirmation.
+
+### Poster focus (4.7.0)
+
+Settings → Appearance → Focus colour changes the selected poster on shelves and in grids. Shelf outline adjusts the border width on Home, Movies and Series. The centre preview shows both choices. Restore appearance defaults returns to gold with a standard outline.
+
+### Reduce poster motion (4.8.0)
+
+Settings → Appearance → Reduce poster motion keeps posters stationary on focus across Home, Movies and Series. Focus outlines remain visible. Autoplay trailers have their own setting. Restore appearance defaults re-enables poster motion.
+
+### Catalogue titles (4.9.0)
+
+Settings → Appearance → Always show catalogue poster titles adds up to two lines over a dark fade on Home catalogue shelves, Movies and Series. The setting is off by default. Continue Watching and offline cards retain their own labels.
+
+### Catalogue title size (4.10.0)
+
+Settings → Appearance → Catalogue title size changes the live preview and Home catalogue captions without changing poster dimensions. Choose Standard, Large or Extra large. Enable Always show catalogue poster titles for captions on Movies and Series. Long titles still use up to two lines.
+
+### Hide episode spoilers (4.11.0)
+
+Under Playback & source quality, enable Hide episode spoilers for the current profile. The series browser hides names, stills and descriptions for episodes outside completed history, including partially watched episodes. Hold Select for a temporary reveal. This setting does not filter provider names, filenames, downloads, trailers or player metadata.
+
+### Quick Play recovery (4.12.0)
+
+In Playback & source quality, enable alternatives and choose a continuous buffering timeout of 10, 15, 20 (default), 30 or 45 seconds. Optional repeated buffering recovery switches at the current position after three separate stalls lasting at least three seconds within a rolling minute of playback. Startup is excluded from the repeated count. Pausing, seeking or changing source resets it. Requires an available backup. Offline playback is unchanged.
+
+### Playback panel (4.13.0)
+
+Press Menu during playback or select Controls in the player header. Use Up and Down to navigate and Back to dismiss. Replay last 15 seconds seeks back and starts playback. The end time estimate uses playback speed and excludes future interruptions. Audio sync, subtitle preferences and seeking have grouped menus. Next source appears when Quick Play has alternatives. No system overlay permission is required.

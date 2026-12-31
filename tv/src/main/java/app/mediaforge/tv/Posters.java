@@ -14,11 +14,25 @@ final class Posters {
     private final LruCache<String,Bitmap> images=new LruCache<String,Bitmap>(12*1024*1024){
         protected int sizeOf(String k,Bitmap b){return b.getByteCount();}
     };
-    void reset(){tiles.getQueue().clear();hero.getQueue().clear();}
-    void close(){tiles.shutdownNow();hero.shutdownNow();images.evictAll();}
+    private int sequence;
+    private boolean lean;
+    void configure(boolean lowRam){
+        lean=lowRam;
+        if(lowRam){
+            images.resize(6*1024*1024);
+            tiles.setCorePoolSize(2);tiles.setMaximumPoolSize(2);
+            hero.setCorePoolSize(1);hero.setMaximumPoolSize(1);
+        }
+    }
+    void trim(int level){
+        if(level>=20)images.evictAll();
+        else if(level>=10)images.trimToSize(images.maxSize()/2);
+    }
+    void reset(){sequence++;tiles.getQueue().clear();hero.getQueue().clear();}
+    void close(){reset();tiles.shutdownNow();hero.shutdownNow();images.evictAll();}
     void fetch(ImageView view,String url){load(view,url,false);}
     void backdrop(ImageView view,String url){
-        hero.getQueue().clear();load(view,url,true);
+        load(view,url,true);
     }
     private void load(ImageView view,String url,boolean wide){
         if(!Addons.https(url)){view.setTag(null);view.setImageDrawable(null);return;}
@@ -28,26 +42,33 @@ final class Posters {
         Bitmap hit=images.get(key);
         if(hit!=null){view.animate().cancel();view.setAlpha(1f);view.setImageBitmap(hit);return;}
         if(wide){view.animate().cancel();view.setAlpha(.35f);}
-        (wide?hero:tiles).execute(()->{
-            try{
-                byte[] data=read(url);
-                BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
-                BitmapFactory.decodeByteArray(data,0,data.length,o);
-                if(o.outWidth<=0||o.outHeight<=0||o.outWidth>8192||o.outHeight>8192)throw new IOException();
-                o.inJustDecodeBounds=false;o.inSampleSize=1;
-                while(o.outWidth/o.inSampleSize>(wide?1600:320)||o.outHeight/o.inSampleSize>(wide?1000:480))o.inSampleSize*=2;
-                Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length,o);
-                if(b==null)throw new IOException();
-                images.put(key,b);
-                view.post(()->{
-                    if(view.isAttachedToWindow()&&key.equals(view.getTag())){
-                        view.setImageBitmap(b);view.setAlpha(.15f);view.animate().alpha(1).setDuration(wide?300:160).start();
-                    }
-                });
-            }catch(Exception ignored){
-                view.post(()->{if(key.equals(view.getTag())){view.setImageDrawable(null);view.setTag(null);}});
-            }
-        });
+        int ticket=wide?++sequence:0;
+        if(wide)hero.getQueue().clear();
+        Runnable submit=()->{
+                if(wide&&(sequence!=ticket||!key.equals(view.getTag())))return;
+                (wide?hero:tiles).execute(()->{
+                try{
+                    byte[] data=read(url);
+                    BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+                    BitmapFactory.decodeByteArray(data,0,data.length,o);
+                    if(o.outWidth<=0||o.outHeight<=0||o.outWidth>8192||o.outHeight>8192)throw new IOException();
+                    o.inJustDecodeBounds=false;o.inSampleSize=1;
+                    while(o.outWidth/o.inSampleSize>(wide?(lean?960:1600):(lean?240:320))||o.outHeight/o.inSampleSize>(wide?(lean?600:1000):(lean?360:480)))o.inSampleSize*=2;
+                    Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length,o);
+                    if(b==null)throw new IOException();
+                    images.put(key,b);
+                    view.post(()->{
+                        if(view.isAttachedToWindow()&&key.equals(view.getTag())){
+                            view.setImageBitmap(b);view.setAlpha(.15f);view.animate().alpha(1).setDuration(wide?300:160).start();
+                        }
+                    });
+                }catch(Exception ignored){
+                    view.post(()->{if(key.equals(view.getTag())){view.setImageDrawable(null);view.setTag(null);}});
+                }
+            });
+        };
+        // Let rapid D-pad moves settle before downloading a large backdrop.
+        if(wide)view.postDelayed(submit,150);else submit.run();
     }
     private byte[] read(String url)throws Exception{
         for(int i=0;i<3;i++){
