@@ -174,3 +174,7 @@ Under Playback & source quality, enable Hide episode spoilers for the current pr
 ### Quick Play recovery (4.12.0)
 
 In Playback & source quality, enable alternatives and choose a continuous buffering timeout of 10, 15, 20 (default), 30 or 45 seconds. Optional repeated buffering recovery switches at the current position after three separate stalls lasting at least three seconds within a rolling minute of playback. Startup is excluded from the repeated count. Pausing, seeking or changing source resets it. Requires an available backup. Offline playback is unchanged.
+
+### Playback panel (4.13.0)
+
+Press Menu during playback or select Controls in the player header. Use Up and Down to navigate and Back to dismiss. Replay last 15 seconds seeks back and starts playback. The end time estimate uses playback speed and excludes future interruptions. Audio sync, subtitle preferences and seeking have grouped menus. Next source appears when Quick Play has alternatives. No system overlay permission is required.

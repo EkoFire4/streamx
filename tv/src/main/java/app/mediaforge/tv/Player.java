@@ -56,6 +56,7 @@ public final class Player extends Activity {
     }
     private long position;
     private String key,title;
+    String playbackTitle(){return title==null?getString(R.string.app_name):title;}
     private boolean rendered,ended,smartChecked;
     String media;
     PlaybackMenu menu;
@@ -193,17 +194,19 @@ public final class Player extends Activity {
         logo.setImageResource(R.drawable.mark);
         header.addView(logo,unit*2,unit*3/2);
         android.widget.TextView heading=new android.widget.TextView(this);
-        heading.setText(title==null?"MediaForge":title);heading.setTextColor(Home.WHITE);
+        heading.setText(playbackTitle());heading.setTextColor(Home.WHITE);
         heading.setTextSize(20);heading.setSingleLine();heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
         heading.setPadding(unit/2,0,unit,0);
         header.addView(heading,new android.widget.LinearLayout.LayoutParams(0,-2,1));
         android.widget.TextView hint=new android.widget.TextView(this);
-        hint.setText("☰   Playback");hint.setTextColor(Home.BG);hint.setTextSize(14);
+        hint.setText("☰   Controls");hint.setTextColor(Home.BG);hint.setTextSize(14);
         hint.setPadding(unit/2,unit/3,unit/2,unit/3);
         android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();
         pill.setColor(Home.GOLD);pill.setCornerRadius(unit);hint.setBackground(pill);
         header.addView(hint);view.addView(header,new android.widget.FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         header.setVisibility(View.INVISIBLE);
+        hint.setFocusable(true);
+        hint.setOnFocusChangeListener((v,f)->pill.setColor(f?Home.WHITE:Home.GOLD));
         hint.setOnClickListener(v->{if(menu!=null)menu.show();});
         view.setShowSubtitleButton(true);
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)header::setVisibility);
