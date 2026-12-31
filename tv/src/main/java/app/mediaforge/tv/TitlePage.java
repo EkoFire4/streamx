@@ -244,15 +244,23 @@ final class TitlePage {
         }
         return null;
     }
+    static String spoilerKey(){return Profiles.shelf(Profiles.active,"hideEpisodeSpoilers");}
+    boolean hideSpoilers(){return h.getSharedPreferences("prefs",0).getBoolean(spoilerKey(),false);}
+    static String synopsis(JSONObject row){
+        String overview=value(row,"overview");
+        return overview.isEmpty()?value(row,"description"):overview;
+    }
     void continueSeries(Runnable back){
         try{
             java.text.SimpleDateFormat day=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US);
             day.setTimeZone(TimeZone.getTimeZone("UTC"));
             JSONArray watching=history(Library.WATCH);
-            Suggestion pick=suggest(watching,history(Library.DONE),day.format(new Date()));
+            JSONArray finished=history(Library.DONE);
+            Suggestion pick=suggest(watching,finished,day.format(new Date()));
             if(pick==null)return;
             String key=id+":"+pick.season+":"+pick.number;
-            String label="S"+pick.season+" E"+pick.number+"   "+Api.episodeName(seasons.get(pick.season).get(pick.number));
+            String label="S"+pick.season+" E"+pick.number+
+                (hideSpoilers()&&!byKey(finished).containsKey(key)?"":"   "+Api.episodeName(seasons.get(pick.season).get(pick.number)));
             String action=pick.position>0?"Resume at "+Library.clock(pick.position):"Up next";
             JSONObject progress=byKey(watching).get(key);
             boolean localFirst=downloads.containsKey(key)&&(progress==null||progress.optBoolean("localCopy"));
@@ -305,6 +313,8 @@ final class TitlePage {
             progress=byKey(history(Library.WATCH));
             done=byKey(history(Library.DONE));
         }catch(Exception e){h.problem(e);}
+        Set<String> completed=done.keySet();
+        boolean protect=hideSpoilers();
         List<Integer> numbers=visibleEpisodes(progress.keySet(),done.keySet());
         int start=Math.max(0,numbers.indexOf(focus))/PAGE*PAGE;
         int end=Math.min(start+PAGE,numbers.size());
@@ -343,7 +353,7 @@ final class TitlePage {
             String[] labels=new String[numbers.size()];
             for(int i=0;i<numbers.size();i++){
                 int n=numbers.get(i);
-                labels[i]="E"+n+"   "+Api.episodeName(rows.get(n));
+                labels[i]="E"+n+(protect&&!completed.contains(id+":"+selected+":"+n)?"":"   "+Api.episodeName(rows.get(n)));
             }
             new AlertDialog.Builder(h).setTitle(seasonName(selected)).setSingleChoiceItems(labels,
                 Math.max(0,numbers.indexOf(focus)),(d,i)->{d.dismiss();episodes(numbers.get(i));}).show();
@@ -354,7 +364,8 @@ final class TitlePage {
             int n=numbers.get(i);
             String key=id+":"+selected+":"+n;
             JSONObject e=rows.get(n),resume=progress.get(key);
-            String name=Api.episodeName(e);
+            boolean hidden=protect&&!completed.contains(key);
+            String name=hidden?"":Api.episodeName(e);
             String label=(downloads.containsKey(key)?"↓ Saved   ·   ":"")+"S"+selected+" E"+n;
             String date=value(e,"released");
             if(date.length()>=10)label+="   ·   "+date.substring(0,10);
@@ -371,7 +382,7 @@ final class TitlePage {
             card.addView(still,new LinearLayout.LayoutParams(h.dp(184),-1));
             TextView number=h.text("E"+n,24,GOLD);number.setGravity(Gravity.CENTER);still.addView(number);
             ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            still.addView(image);h.posters.fetch(image,value(e,"thumbnail"));
+            if(!hidden){still.addView(image);h.posters.fetch(image,value(e,"thumbnail"));}
             if(resume!=null&&resume.optLong("duration")>0){
                 ProgressBar bar=new ProgressBar(h,null,android.R.attr.progressBarStyleHorizontal);
                 bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
@@ -383,8 +394,15 @@ final class TitlePage {
             TextView info=h.text(label,12,GOLD);info.setSingleLine();copy.addView(info);
             TextView heading=h.text(name.isEmpty()?"Episode "+n:name,17,WHITE);
             heading.setTypeface(Typeface.DEFAULT_BOLD);heading.setSingleLine();heading.setEllipsize(TextUtils.TruncateAt.END);copy.addView(heading);
-            String summary=value(e,"overview");
-            if(summary.isEmpty())summary=value(e,"description");
+            String summary=hidden?"Hold Select to reveal episode details":synopsis(e);
+            if(hidden)card.setOnLongClickListener(v->{
+                String actual=Api.episodeName(e);
+                String plot=synopsis(e);
+                new AlertDialog.Builder(h).setTitle(actual.isEmpty()?"Episode "+n:actual)
+                    .setMessage(plot.isEmpty()?"No synopsis available.":plot)
+                    .setPositiveButton("Close",null).show();
+                return true;
+            });
             if(!summary.isEmpty()){
                 TextView plot=h.text(summary,13,MUTED);plot.setMaxLines(2);plot.setEllipsize(TextUtils.TruncateAt.END);copy.addView(plot);
             }

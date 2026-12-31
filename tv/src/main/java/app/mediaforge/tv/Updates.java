@@ -44,8 +44,8 @@ final class Updates {
                     if(h.isDestroyed()||h.isFinishing()||!Profiles.unlocked||manual&&page!=h.revision)return;
                     if(!manual&&newer&&!h.hasWindowFocus())return;
                     h.getSharedPreferences("prefs",0).edit().putLong("checked",System.currentTimeMillis()).apply();
-                    if(manual)h.status.setText(newer?"Update available":"MediaForge TV is up to date.");
-                    if(newer)new AlertDialog.Builder(h).setTitle("MediaForge TV "+version)
+                    if(manual)h.status.setText(newer?"Update available":h.getString(R.string.app_name)+" TV is up to date.");
+                    if(newer)new AlertDialog.Builder(h).setTitle(h.getString(R.string.app_name)+" TV "+version)
                         .setMessage("Download and verify this update? Your TV will ask before installation.")
                         .setNegativeButton("Later",null).setPositiveButton("Download",(d,w)->download(h,code,hash)).show();
                 });
@@ -59,7 +59,7 @@ final class Updates {
             Toast.makeText(h,"Pause your download queue before updating.",Toast.LENGTH_LONG).show();return;
         }
         h.go(h::settings,()->{
-            h.screen("MediaForge TV","Downloading and verifying the signed APK…");
+            h.screen(h.getString(R.string.app_name)+" TV","Downloading and verifying the signed APK…");
             h.work(()->fetch(h,code,hash),file->{
                 h.status.setText("Verified. Follow the TV installation prompt.");
                 h.button(h.content,"Install verified update",()->install(h,file)).requestFocus();
@@ -95,7 +95,7 @@ final class Updates {
     static void install(Home h,File file){
         try{
             if(Build.VERSION.SDK_INT>=26&&!h.getPackageManager().canRequestPackageInstalls()){
-                h.status.setText("Allow installations from MediaForge, then return and select Install.");
+                h.status.setText("Allow installations from "+h.getString(R.string.app_name)+", then return and select Install.");
                 h.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+h.getPackageName())));
                 return;
             }

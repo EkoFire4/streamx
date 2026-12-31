@@ -633,7 +633,7 @@ public final class Home extends Activity {
     void settings(){settings(-1,0);}
     private void settings(int expanded,int focus){
         sidebar.select(4);
-        screen("Settings","Select a section to expand it. Back closes the section. Home rows are personal. Other settings are shared.");
+        screen("Settings","Select a section to expand it. Back closes the section. Home rows and settings marked Current profile are personal.");
         openSection=expanded;
         for(int n=0;n<groups.length;n++){
             final int index=n;
@@ -684,6 +684,8 @@ public final class Home extends Activity {
             choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
             content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));
             toggle("fallback","Quick Play   ·   Try up to 3 alternatives",true);
+            toggle(TitlePage.spoilerKey(),"Hide episode spoilers   ·   Current profile",false);
+            content.addView(text("Hide unfinished episode details in the series browser. Hold Select on an episode to reveal its synopsis.",14,MUTED));
             toggle("autoNext","Autoplay next episode",true);
             Timing.NEXT_DELAY.show(this);
             choice("watchLimit","Still watching?   ·   Ask after",NextEpisode.LIMITS);

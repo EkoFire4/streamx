@@ -97,6 +97,33 @@ public class TitlePageTest {
             });
         }
     }
+    @Test public void spoilerProtectionHidesUnfinishedDetails()throws Exception{
+        JSONArray videos=new JSONArray("[{season:1,episode:1,title:'Secret',description:'Twist'}]");
+        JSONObject data=new JSONObject().put("videos",videos);
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                android.content.SharedPreferences prefs=h.getSharedPreferences("prefs",0);
+                String key=TitlePage.spoilerKey();
+                boolean old=prefs.getBoolean(key,false);
+                try{
+                    prefs.edit().putBoolean(key,true).apply();
+                    TitlePage page=new TitlePage(h,"tt987654321","series","Test");
+                    page.meta=data;
+                    page.index(videos);
+                    page.episodes(1);
+                    android.view.View row=h.content.findViewWithTag("tt987654321:1:1");
+                    assertTrue(contains(row,"Hold Select"));
+                    assertTrue(row.isLongClickable());
+                    assertFalse(contains(row,"Secret"));
+                    assertFalse(contains(row,"Twist"));
+                    prefs.edit().putBoolean(key,false).apply();
+                    page.episodes(1);
+                    assertTrue(contains(h.content,"Secret"));
+                    assertTrue(contains(h.content,"Twist"));
+                }finally{prefs.edit().putBoolean(key,old).apply();}
+            });
+        }
+    }
     @Test public void episodeNavigationAndNames()throws Exception{
         JSONArray episodes=new JSONArray("[{season:2,number:2,name:'Return',overview:'Back again'},"
             +"{season:0,episode:1,title:'Extra'},{season:2,episode:1,title:'Pilot'},{season:2}]");

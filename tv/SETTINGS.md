@@ -166,3 +166,7 @@ Settings → Appearance → Always show catalogue poster titles adds up to two l
 ### Catalogue title size (4.10.0)
 
 Settings → Appearance → Catalogue title size changes the live preview and Home catalogue captions without changing poster dimensions. Choose Standard, Large or Extra large. Enable Always show catalogue poster titles for captions on Movies and Series. Long titles still use up to two lines.
+
+### Hide episode spoilers (4.11.0)
+
+Under Playback & source quality, enable Hide episode spoilers for the current profile. The series browser hides names, stills and descriptions for episodes outside completed history, including partially watched episodes. Hold Select for a temporary reveal. This setting does not filter provider names, filenames, downloads, trailers or player metadata.
