@@ -217,6 +217,23 @@ public class PlaybackTest {
                 if(!focused[0])Thread.sleep(50);
             }
             assertTrue("Player did not regain focus",focused[0]);
+            screen.onActivity(a->a.view.hideController());
+            boolean[] hidden={false};
+            for(int i=0;i<60&&!hidden[0];i++){
+                screen.onActivity(a->hidden[0]=a.view.findViewById(androidx.media3.ui.R.id.exo_controller)
+                    .getVisibility()!=android.view.View.VISIBLE);
+                if(!hidden[0])Thread.sleep(50);
+            }
+            assertTrue("Transport did not hide",hidden[0]);
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue("Down must open controls",a.menu.dialog.isShowing()));
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();
+            focused[0]=false;
+            for(int i=0;i<100&&!focused[0];i++){
+                screen.onActivity(a->focused[0]=a.hasWindowFocus()&&!a.menu.dialog.isShowing());
+                if(!focused[0])Thread.sleep(50);
+            }
+            assertTrue("Back must return to the player",focused[0]);
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);inst.waitForIdleSync();
             screen.onActivity(a->{
                 assertTrue("Playback menu did not open",a.menu.dialog.isShowing());
