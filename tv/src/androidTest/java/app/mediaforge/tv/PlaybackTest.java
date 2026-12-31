@@ -294,6 +294,12 @@ public class PlaybackTest {
                 a.menu.dialog.cancel();
             });
             inst.waitForIdleSync();
+            focused[0]=false;
+            for(int i=0;i<100&&!focused[0];i++){
+                screen.onActivity(a->focused[0]=a.hasWindowFocus()&&!a.menu.dialog.isShowing());
+                if(!focused[0])Thread.sleep(50);
+            }
+            assertTrue("Exit prompt did not return focus to the player",focused[0]);
             screen.onActivity(a->{assertFalse(a.menu.player.getPlayWhenReady());a.view.hideController();});
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);inst.waitForIdleSync();
             screen.onActivity(a->assertTrue("Down must open controls",a.menu.dialog.isShowing()));
