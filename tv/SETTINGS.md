@@ -210,3 +210,5 @@ Press Up when the controls are hidden to focus Play/Pause without changing playb
 ### Remote seeking (4.21.0)
 
 With controls hidden, tap Left or Right once per skip. Skip forward and back defaults to 10 seconds and supports 5, 10, 15, 30 or 60 seconds. The TV remote guide shows the current interval. With controls visible, the arrows navigate as usual.
+
+Movies and Series use the same poster dimensions and horizontal spacing as Home. Short screens can shrink posters to keep the title controls visible.

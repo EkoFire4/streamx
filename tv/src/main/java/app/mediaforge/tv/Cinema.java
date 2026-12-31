@@ -73,7 +73,8 @@ final class Cinema {
         boolean inMenu=h.sidebar.hasFocus();
         LinearLayout stage=h.stage;stage.removeAllViews();stage.setVisibility(View.VISIBLE);h.scroll.setVisibility(View.GONE);
         int height=h.getResources().getConfiguration().screenHeightDp;
-        int railHeight=Math.min(Math.max(110,height-315),h.posterSize(Math.max(122,Math.min(205,(int)(height*.337f)))));
+        int maxHeight=Math.max(110,height-315);
+        int railHeight=Math.min(maxHeight,h.posterSize(148));
         FrameLayout frame=new FrameLayout(h);
         stage.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
         frame.setBackground(new GradientDrawable(GradientDrawable.Orientation.BL_TR,new int[]{BG,0xff273549,0xff765842}));
@@ -119,8 +120,7 @@ final class Cinema {
         for(int i=0;i<films.size();i++){
             final int idx=i;JSONObject m=films.get(i);
             FrameLayout card=new FrameLayout(h);card.setClipToOutline(true);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(h.dp(railHeight*2/3),h.dp(railHeight));
-            lp.setMargins(h.posterGap(7),h.dp(8),h.posterGap(7),h.dp(11));strip.addView(card,lp);
+            strip.addView(card,h.posterLayout(maxHeight,8,11));
             card.setBackground(h.posterBg(PANEL));
             TextView fallback=label(m.optString("name"),13,WHITE,4);fallback.setGravity(Gravity.CENTER);
             card.addView(fallback,new FrameLayout.LayoutParams(-1,-1));

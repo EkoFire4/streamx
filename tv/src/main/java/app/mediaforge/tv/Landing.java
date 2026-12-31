@@ -271,8 +271,9 @@ final class Landing {
             int x=cards.size();
             FrameLayout card=new FrameLayout(h);card.setFocusableInTouchMode(true);card.setClickable(true);
             card.setTag(a.id);card.setContentDescription(a.name);card.setClipToOutline(true);card.setBackground(h.posterBg(PANEL));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(h.dp(resume||a.offline?168:h.posterSize(99)),h.dp(resume||a.offline?95:h.posterSize(148)));
-            lp.setMargins(h.posterGap(5),h.dp(4),h.posterGap(5),h.dp(10));strip.addView(card,lp);cards.add(card);
+            LinearLayout.LayoutParams lp=h.posterLayout(Integer.MAX_VALUE,4,10);
+            if(resume||a.offline){lp.width=h.dp(168);lp.height=h.dp(95);}
+            strip.addView(card,lp);cards.add(card);
             ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(image);
             TextView name=label(a.name,resume||a.savedTitle||a.offline?12:h.posterTitleSize(),WHITE,2);name.setPadding(h.dp(8),h.dp(8),h.dp(8),h.dp(10));
             name.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xff090d15,0x00000000}));
