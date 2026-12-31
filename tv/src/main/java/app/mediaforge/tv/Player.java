@@ -60,6 +60,7 @@ public final class Player extends Activity {
     private boolean rendered,ended,smartChecked;
     String media;
     PlaybackMenu menu;
+    private PlaybackBar playbackBar;
     android.app.AlertDialog countdown;
     private android.os.CountDownTimer timer;
     private int generation;
@@ -197,41 +198,8 @@ public final class Player extends Activity {
         applyPicture();
         applyCaptions();
         setContentView(view);
-        int unit=Math.round(24*getResources().getDisplayMetrics().density);
-        android.widget.LinearLayout header=new android.widget.LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(unit,unit,unit,unit*2);
-        header.setBackground(new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfa090d15,0xad090d15,0}));
-        android.widget.ImageView logo=new android.widget.ImageView(this);
-        logo.setImageResource(R.drawable.mark);
-        header.addView(logo,unit*2,unit*3/2);
-        android.widget.TextView heading=new android.widget.TextView(this);
-        heading.setText(playbackTitle());heading.setTextColor(Home.WHITE);
-        heading.setTextSize(20);heading.setSingleLine();heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        heading.setPadding(unit/2,0,unit,0);
-        header.addView(heading,new android.widget.LinearLayout.LayoutParams(0,-2,1));
-        android.widget.TextView hint=new android.widget.TextView(this);
-        hint.setText("☰   Controls");hint.setTextColor(Home.BG);hint.setTextSize(14);
-        hint.setPadding(unit/2,unit/3,unit/2,unit/3);
-        android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();
-        pill.setColor(Home.GOLD);pill.setCornerRadius(unit);hint.setBackground(pill);
-        android.widget.TextView shortcut=new android.widget.TextView(this);
-        shortcut.setText("When hidden, press ↓");
-        shortcut.setTextColor(Home.WHITE);
-        shortcut.setTextSize(13);
-        shortcut.setPadding(0,0,unit/2,0);
-        if(getResources().getConfiguration().screenWidthDp>=760)header.addView(shortcut);
-        header.addView(hint);view.addView(header,new android.widget.FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
-        header.setVisibility(View.INVISIBLE);
-        hint.setFocusable(true);
-        hint.setOnFocusChangeListener((v,f)->{
-            pill.setColor(f?Home.WHITE:Home.GOLD);
-            shortcut.setText(f?"Press OK to open":"When hidden, press ↓");
-        });
-        hint.setOnClickListener(v->{if(menu!=null)menu.show();});
+        playbackBar=new PlaybackBar(this);
         view.setShowSubtitleButton(true);
-        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)header::setVisibility);
         view.setShowNextButton(false);view.setShowPreviousButton(false);
         View controls=view.findViewById(androidx.media3.ui.R.id.exo_controls_background);
         if(controls!=null)controls.setBackground(new android.graphics.drawable.GradientDrawable(
@@ -268,6 +236,7 @@ public final class Player extends Activity {
             menu.applySubtitlePreference();
             view.setPlayer(engine);view.requestFocus();
             menu.markers();
+            playbackBar.start();
             View progress=view.findViewById(androidx.media3.ui.R.id.exo_progress);
             if(progress instanceof androidx.media3.ui.DefaultTimeBar)
                 preview=new SeekPreview(this,(androidx.media3.ui.DefaultTimeBar)progress,id==null?null:uri.getPath());
@@ -335,6 +304,7 @@ public final class Player extends Activity {
         if(recovery!=null){recovery.close();recovery=null;}
         if(view==null){super.onStop();return;}
         if(preview!=null){preview.close();preview=null;}
+        playbackBar.stop();
         sleepAfter(0);menu=null;view.removeCallbacks(tick);checkpoint();
         boolean finishedOffline=engine!=null&&rendered&&ended&&isFinishing();
         if(engine!=null){position=engine.getCurrentPosition();view.setPlayer(null);engine.release();engine=null;}

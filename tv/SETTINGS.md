@@ -182,3 +182,7 @@ Press Menu during playback or select Controls in the player header. Use Up and D
 ### TV remote shortcut (4.14.0)
 
 With the playback bar hidden, press Down once to open Controls. Use Up and Down to choose an action, OK to select and Back to dismiss. When the bar is visible, Down retains its normal navigation behaviour. You can also highlight Controls at the top right and press OK, or use Menu on a Fire TV remote. HDMI-CEC must forward the key to Fire TV.
+
+### Playback shortcuts (4.15.0)
+
+Open the player controls and move Up to the header. Use Left and Right to choose Controls, Replay 15s, Audio or Subtitles, then press OK. On displays under 720 dp wide the full Controls panel holds these actions. The status line shows available video height, speed and estimated remaining minutes. Down still opens the panel while controls are hidden.

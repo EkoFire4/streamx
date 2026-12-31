@@ -144,6 +144,10 @@ public class PlaybackTest {
                 if(g.isTrackSelected(i)&&language.equals(g.getTrackFormat(i).language))return true;
         return false;
     }
+    @Test public void barOmitsUnknownVideoDetails(){
+        assertEquals("1.0×",PlaybackBar.details(-1,1f,-1));
+        assertEquals("1080p   ·   1.5×   ·   2 min left",PlaybackBar.details(1080,1.5f,60001));
+    }
     @Test public void playbackEstimateRespectsSpeed(){
         assertEquals(30000,PlaybackMenu.remaining(75000,15000,2f));
         assertEquals(120000,PlaybackMenu.remaining(75000,15000,.5f));
@@ -245,7 +249,17 @@ public class PlaybackTest {
             inst.waitForIdleSync();
             screen.onActivity(a->{assertEquals(3,a.menu.dialog.getListView().getCount());choose(a,2);});
             inst.waitForIdleSync();
-            screen.onActivity(a->a.menu.tracks(C.TRACK_TYPE_TEXT));
+            screen.onActivity(a->{
+                a.view.showController();
+                assertTrue(a.view.findViewWithTag("bar-Controls").requestFocus());
+            });
+            inst.waitForIdleSync();
+            for(String label:new String[]{"Replay 15s","Audio","Subtitles"}){
+                inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+                inst.waitForIdleSync();
+                screen.onActivity(a->assertTrue(label,a.view.findViewWithTag("bar-"+label).hasFocus()));
+            }
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
             inst.waitForIdleSync();
             screen.onActivity(a->choose(a,1));
             boolean[] tracksReady={false};
