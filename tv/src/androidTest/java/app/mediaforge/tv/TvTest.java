@@ -10,6 +10,31 @@ public class TvTest {
         assertEquals("abc-123_XYZ",Trailer.video(new org.json.JSONObject("{trailerStreams:[{ytId:'abc-123_XYZ'}]}")));
         assertEquals("cdx31ak4KbQ",Trailer.video(new org.json.JSONObject("{trailers:[{source:'cdx31ak4KbQ',type:'Trailer'}]}")));
     }
+    @Test public void reducedPosterMotionKeepsOutline(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                boolean old=prefs.getBoolean("stillPosters",false);
+                try{
+                    prefs.edit().putBoolean("stillPosters",true).apply();
+                    android.view.View card=new android.view.View(a);
+                    android.graphics.drawable.GradientDrawable ring=a.posterBg(0);
+                    a.focusRing(ring);
+                    card.setForeground(ring);
+                    for(boolean zoom:new boolean[]{true,false}){
+                        card.setTranslationY(-10);
+                        card.setScaleX(1.05f);
+                        card.setScaleY(1.05f);
+                        a.movePoster(card,true,zoom);
+                        assertEquals(0f,card.getTranslationY(),0f);
+                        assertEquals(1f,card.getScaleX(),0f);
+                        assertEquals(1f,card.getScaleY(),0f);
+                        assertSame(ring,card.getForeground());
+                    }
+                }finally{prefs.edit().putBoolean("stillPosters",old).apply();}
+            });
+        }
+    }
     @Test public void focusRingRendersChosenColourAndWidth(){
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(a->{

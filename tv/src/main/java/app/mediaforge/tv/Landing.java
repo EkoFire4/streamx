@@ -302,7 +302,7 @@ final class Landing {
             card.setOnFocusChangeListener((v,f)->{
                 GradientDrawable ring=h.posterBg(Color.TRANSPARENT);if(f)h.focusRing(ring);
                 card.setForeground(ring);
-                card.animate().translationY(f?-h.dp(3):0).setDuration(130).start();
+                h.movePoster(card,f,false);
                 if(f&&!resume)name.bringToFront();else if(!a.savedTitle&&!a.offline&&!resume)image.bringToFront();
                 if(!f){preview.stop();return;}
                 show(a,v);preview.schedule(a.details(),v);

@@ -154,3 +154,7 @@ Appearance shows three sample posters at Home shelf size. The centre card shows 
 ### Poster focus (4.7.0)
 
 Settings → Appearance → Focus colour changes the selected poster on shelves and in grids. Shelf outline adjusts the border width on Home, Movies and Series. The centre preview shows both choices. Restore appearance defaults returns to gold with a standard outline.
+
+### Reduce poster motion (4.8.0)
+
+Settings → Appearance → Reduce poster motion keeps posters stationary on focus across Home, Movies and Series. Focus outlines remain visible. Autoplay trailers have their own setting. Restore appearance defaults re-enables poster motion.
