@@ -317,6 +317,20 @@ public class PlaybackTest {
             screen.onActivity(a->{assertFalse(a.menu.player.getPlayWhenReady());a.view.hideController();});
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);inst.waitForIdleSync();
             screen.onActivity(a->assertTrue("Down must open controls",a.menu.dialog.isShowing()));
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);inst.waitForIdleSync();
+            screen.onActivity(a->{
+                ListView list=a.menu.dialog.findViewById(android.R.id.list);
+                assertEquals("TV remote guide",list.getSelectedItem());
+                android.widget.TextView counter=a.menu.dialog.getWindow().getDecorView().findViewWithTag("panel-position");
+                assertEquals(list.getCount()+" / "+list.getCount(),counter.getText().toString());
+                a.menu.dialog.dispatchKeyEvent(new KeyEvent(0,0,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_DOWN,1));
+                assertEquals("TV remote guide",list.getSelectedItem());
+            });
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);inst.waitForIdleSync();
+            screen.onActivity(a->{
+                ListView list=a.menu.dialog.findViewById(android.R.id.list);
+                assertEquals("Resume",list.getSelectedItem());
+            });
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);inst.waitForIdleSync();
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);inst.waitForIdleSync();
             screen.onActivity(a->{

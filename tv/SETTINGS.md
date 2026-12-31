@@ -224,3 +224,7 @@ The floating panel keeps the title and progress visible above a scrolling list. 
 ### Playback panel position (4.24.0)
 
 Press Down from fullscreen to open options. Left and Right place the panel on that side without changing the selected row. Each profile remembers its own side. With the controls hidden, Left and Right still seek.
+
+### Playback options navigation (4.25.0)
+
+The counter shows the current row and total options. Tap Up from the first row to jump to TV remote guide. Tap Down from the last row to return to the first. Holding an arrow stops at the edge until you release and press again.

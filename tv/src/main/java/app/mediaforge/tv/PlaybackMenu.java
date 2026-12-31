@@ -78,7 +78,7 @@ final class PlaybackMenu {
         actions.put("Playback statistics",this::statistics);
         actions.put("TV remote guide",()->dialog=new AlertDialog.Builder(host)
             .setTitle("TV remote guide")
-            .setMessage("When the controls are hidden\n\nOK    Pause or resume\nUp    Show the playback bar\nDown    Open playback options\nLeft / Right    Skip back or forward "+player.getSeekForwardIncrement()/1000+" seconds\n\nWith playback options open, Left and Right move the panel. Up and Down select a row. Press OK to choose. Back closes controls or asks before leaving fullscreen.")
+            .setMessage("When the controls are hidden\n\nOK    Pause or resume\nUp    Show the playback bar\nDown    Open playback options\nLeft / Right    Skip back or forward "+player.getSeekForwardIncrement()/1000+" seconds\n\nWith playback options open, Left and Right move the panel. Up and Down select a row. Tap Up at the top or Down at the bottom to wrap around. Press OK to choose. Back closes controls or asks before leaving fullscreen.")
             .setPositiveButton("Done",null).show());
 
         LinearLayout header=new LinearLayout(host);
@@ -137,6 +137,17 @@ final class PlaybackMenu {
             commands.get(index).run();
         });
         card.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+        TextView position=line("1 / "+adapter.getCount(),12,Home.MUTED);
+        position.setTag("panel-position");
+        position.setGravity(Gravity.CENTER);
+        position.setPadding(0,dp(2),0,dp(7));
+        card.addView(position,-1,-2);
+        list.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> parent,View row,int index,long id){
+                position.setText((index+1)+" / "+adapter.getCount());
+            }
+            public void onNothingSelected(AdapterView<?> parent){position.setText("");}
+        });
         panel.setContentView(card);
         android.util.DisplayMetrics screen=host.getResources().getDisplayMetrics();
         WindowManager.LayoutParams bounds=window.getAttributes();
@@ -146,6 +157,14 @@ final class PlaybackMenu {
         window.setAttributes(bounds);
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         panel.setOnKeyListener((d,key,event)->{
+            if(event.getAction()==KeyEvent.ACTION_DOWN&&list.hasFocus()){
+                int index=list.getSelectedItemPosition(),last=adapter.getCount()-1;
+                boolean up=key==KeyEvent.KEYCODE_DPAD_UP;
+                if((up&&index==0)||(key==KeyEvent.KEYCODE_DPAD_DOWN&&index==last)){
+                    if(event.getRepeatCount()==0)list.setSelection(up?last:0);
+                    return true;
+                }
+            }
             if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){
                 if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0){
                     boolean left=key==KeyEvent.KEYCODE_DPAD_LEFT;
