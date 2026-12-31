@@ -53,6 +53,19 @@ public final class Home extends Activity {
             card.animate().scaleX(scale).scaleY(scale).setDuration(140).start();
         }else card.animate().translationY(focused?-dp(3):0).setDuration(130).start();
     }
+    boolean posterTitles(){
+        return getSharedPreferences("prefs",0).getBoolean("posterTitles",false);
+    }
+    void addPosterTitle(FrameLayout card,String title){
+        TextView label=text(title,12,WHITE);
+        label.setMaxLines(2);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setPadding(dp(8),dp(18),dp(8),dp(10));
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        label.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+            new int[]{0xfa000000,0xcb000000,0x00000000}));
+        card.addView(label,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+    }
     int posterFocus(){
         switch(getSharedPreferences("prefs",0).getString("posterFocus","Gold")){
             case "Ice blue":return 0xff83d5ff;
@@ -697,14 +710,15 @@ public final class Home extends Activity {
             content.addView(preview,new LinearLayout.LayoutParams(-1,dp(182)));
             choice("posterStroke","Shelf outline",new String[]{"Standard","Thin","Bold"},preview::render);
             choice("posterGap","Poster spacing",new String[]{"Standard","Compact","Wide"},preview::render);
+            toggle("posterTitles","Always show catalogue poster titles",false);
             toggle("stillPosters","Reduce poster motion",false);
             toggle("amoled","AMOLED black background",false);
             button(content,"Restore appearance defaults",()->new AlertDialog.Builder(this)
                 .setTitle("Restore appearance defaults?")
-                .setMessage("Reset poster size, corners, spacing, motion and focus styling, and turn off AMOLED black for all profiles.")
+                .setMessage("Reset poster titles, size, corners, spacing, motion and focus styling, and turn off AMOLED black for all profiles.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Restore",(dialog,which)->{
                     getSharedPreferences("prefs",0).edit().remove("posterSize").remove("posterEdge")
-                        .remove("posterGap").remove("posterFocus").remove("posterStroke").remove("stillPosters").remove("amoled").apply();
+                        .remove("posterGap").remove("posterFocus").remove("posterStroke").remove("posterTitles").remove("stillPosters").remove("amoled").apply();
                     applyAppearance();
                     restore.run();
                 }).show());
