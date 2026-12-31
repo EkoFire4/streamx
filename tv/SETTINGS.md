@@ -146,3 +146,7 @@ Choose Unwatched or In progress in a season. The filtered download button includ
 ### Appearance (4.5.0)
 
 Open Settings → Appearance to choose poster size, square, rounded or soft corners, and shelf spacing. AMOLED uses black for the sidebar and main background. Controls keep their contrast. Preferences are shared across profiles. Movies and Series use the Home trailer blend. Embedded black bars within a trailer remain to preserve captions.
+
+### Poster preview (4.6.0)
+
+Appearance shows three sample posters at Home shelf size. The centre card shows the focus outline. Restore appearance defaults resets only the four shared appearance preferences after confirmation.
