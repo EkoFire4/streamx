@@ -217,7 +217,20 @@ public class PlaybackTest {
                 if(!focused[0])Thread.sleep(50);
             }
             assertTrue("Player did not regain focus",focused[0]);
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);inst.waitForIdleSync();
+            screen.onActivity(a->a.view.hideController());
+            Thread.sleep(600);
+            boolean[] controls={false};
+            for(int i=1;i<=6;i++){
+                inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+                inst.waitForIdleSync();
+                screen.onActivity(a->{
+                    android.view.View focus=a.getCurrentFocus();
+                    controls[0]=focus instanceof android.widget.TextView&&((android.widget.TextView)focus).getText().toString().contains("Controls");
+                });
+                if(controls[0]){android.util.Log.i("TrailerSmoke","Controls after Up x"+i);break;}
+            }
+            assertTrue("Cannot focus Controls using Up",controls[0]);
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);inst.waitForIdleSync();
             screen.onActivity(a->{
                 assertTrue("Playback menu did not open",a.menu.dialog.isShowing());
                 ListView panel=a.menu.dialog.getListView();
