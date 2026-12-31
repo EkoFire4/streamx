@@ -78,7 +78,7 @@ final class PlaybackMenu {
         actions.put("Playback statistics",this::statistics);
         actions.put("TV remote guide",()->dialog=new AlertDialog.Builder(host)
             .setTitle("TV remote guide")
-            .setMessage("When the controls are hidden\n\nOK    Pause or resume\nUp    Show the playback bar\nDown    Open playback options\nLeft / Right    Skip back or forward "+player.getSeekForwardIncrement()/1000+" seconds\n\nUse the arrows to move and OK to select. Back closes controls or asks before leaving fullscreen.")
+            .setMessage("When the controls are hidden\n\nOK    Pause or resume\nUp    Show the playback bar\nDown    Open playback options\nLeft / Right    Skip back or forward "+player.getSeekForwardIncrement()/1000+" seconds\n\nWith playback options open, Left and Right move the panel. Up and Down select a row. Press OK to choose. Back closes controls or asks before leaving fullscreen.")
             .setPositiveButton("Done",null).show());
 
         LinearLayout header=new LinearLayout(host);
@@ -118,7 +118,7 @@ final class PlaybackMenu {
         panel.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog=panel;
         Window window=panel.getWindow();
-        window.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        window.setGravity((host.preference("panelSide",2)==1?Gravity.LEFT:Gravity.RIGHT)|Gravity.CENTER_VERTICAL);
         window.setBackgroundDrawable(new ColorDrawable(0));
         window.setDimAmount(0);
         LinearLayout card=new LinearLayout(host);
@@ -146,6 +146,14 @@ final class PlaybackMenu {
         window.setAttributes(bounds);
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         panel.setOnKeyListener((d,key,event)->{
+            if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){
+                if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0){
+                    boolean left=key==KeyEvent.KEYCODE_DPAD_LEFT;
+                    window.setGravity((left?Gravity.LEFT:Gravity.RIGHT)|Gravity.CENTER_VERTICAL);
+                    host.remember("panelSide",left?1:0);
+                }
+                return true;
+            }
             if(key!=KeyEvent.KEYCODE_MENU)return false;
             if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)d.dismiss();
             return true;

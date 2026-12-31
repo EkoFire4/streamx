@@ -317,6 +317,14 @@ public class PlaybackTest {
             screen.onActivity(a->{assertFalse(a.menu.player.getPlayWhenReady());a.view.hideController();});
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);inst.waitForIdleSync();
             screen.onActivity(a->assertTrue("Down must open controls",a.menu.dialog.isShowing()));
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);inst.waitForIdleSync();
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);inst.waitForIdleSync();
+            screen.onActivity(a->{
+                ListView list=a.menu.dialog.findViewById(android.R.id.list);
+                assertEquals(1,list.getSelectedItemPosition());
+                assertEquals(1,a.preference("panelSide",2));
+                assertFalse(a.menu.player.getPlayWhenReady());
+            });
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();
             focused[0]=false;
             for(int i=0;i<100&&!focused[0];i++){
@@ -325,6 +333,9 @@ public class PlaybackTest {
             }
             assertTrue("Back must return to the player",focused[0]);
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);inst.waitForIdleSync();
+            screen.onActivity(a->assertEquals(android.view.Gravity.LEFT,
+                a.menu.dialog.getWindow().getAttributes().gravity&android.view.Gravity.HORIZONTAL_GRAVITY_MASK));
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);inst.waitForIdleSync();
             screen.onActivity(a->{
                 assertTrue("Playback menu did not open",a.menu.dialog.isShowing());
                 ListView panel=a.menu.dialog.findViewById(android.R.id.list);
