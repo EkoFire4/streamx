@@ -170,3 +170,7 @@ Settings → Appearance → Catalogue title size changes the live preview and Ho
 ### Hide episode spoilers (4.11.0)
 
 Under Playback & source quality, enable Hide episode spoilers for the current profile. The series browser hides names, stills and descriptions for episodes outside completed history, including partially watched episodes. Hold Select for a temporary reveal. This setting does not filter provider names, filenames, downloads, trailers or player metadata.
+
+### Quick Play recovery (4.12.0)
+
+In Playback & source quality, enable alternatives and choose a continuous buffering timeout of 10, 15, 20 (default), 30 or 45 seconds. Optional repeated buffering recovery switches at the current position after three separate stalls lasting at least three seconds within a rolling minute of playback. Startup is excluded from the repeated count. Pausing, seeking or changing source resets it. Requires an available backup. Offline playback is unchanged.

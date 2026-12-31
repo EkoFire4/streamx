@@ -686,6 +686,9 @@ public final class Home extends Activity {
             toggle("fallback","Quick Play   ·   Try up to 3 alternatives",true);
             toggle(TitlePage.spoilerKey(),"Hide episode spoilers   ·   Current profile",false);
             content.addView(text("Hide unfinished episode details in the series browser. Hold Select on an episode to reveal its synopsis.",14,MUTED));
+            Timing.STALL.show(this);
+            toggle("repeatStalls","Quick Play   ·   Switch after repeated buffering",false);
+            content.addView(text("With alternatives enabled, switch after three stalls of at least 3 seconds within a minute. Pausing or seeking resets the count.",14,MUTED));
             toggle("autoNext","Autoplay next episode",true);
             Timing.NEXT_DELAY.show(this);
             choice("watchLimit","Still watching?   ·   Ask after",NextEpisode.LIMITS);
