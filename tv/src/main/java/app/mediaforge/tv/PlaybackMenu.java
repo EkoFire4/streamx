@@ -55,6 +55,8 @@ final class PlaybackMenu {
         if(host.isFinishing()||dialog!=null&&dialog.isShowing())return;
         int backups=host.recovery==null?0:host.recovery.available();
         LinkedHashMap<String,Runnable> actions=new LinkedHashMap<>();
+        actions.put(player.getPlaybackState()==androidx.media3.common.Player.STATE_ENDED?"Play again":
+            player.getPlayWhenReady()?"Pause":"Resume",host::togglePlayback);
         actions.put(PlaybackBar.audioLabel(player.getCurrentTracks(),false),()->tracks(C.TRACK_TYPE_AUDIO));
         actions.put(PlaybackBar.subtitleLabel(player.getCurrentTracks(),host.external.isActive(),false),()->tracks(C.TRACK_TYPE_TEXT));
         actions.put("Replay last 15 seconds",this::replay);
@@ -77,13 +79,13 @@ final class PlaybackMenu {
 
         LinearLayout header=new LinearLayout(host);
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(22),dp(18),dp(22),dp(10));
+        header.setPadding(dp(16),dp(14),dp(16),dp(6));
         TextView tag=line("P L A Y B A C K",11,Home.GOLD);
         header.addView(tag);
         TextView name=line(host.playbackTitle(),20,Home.WHITE);
         name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         name.setPadding(0,dp(5),0,dp(4));header.addView(name);
-        TextView status=line("",13,Home.MUTED);header.addView(status);
+        TextView status=line("",12,Home.MUTED);status.setSingleLine(false);status.setMaxLines(2);header.addView(status);
         ProgressBar progress=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
         progress.setMax(1000);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Home.GOLD));
@@ -92,9 +94,9 @@ final class PlaybackMenu {
         ArrayList<Runnable> commands=new ArrayList<>(actions.values());
         ArrayAdapter<String> adapter=new ArrayAdapter<String>(host,android.R.layout.simple_list_item_1,new ArrayList<>(actions.keySet())){
             @Override public View getView(int index,View recycled,ViewGroup parent){
-                TextView row=line(getItem(index),15,Home.WHITE);
-                row.setMinHeight(dp(44));row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(14),0,dp(10),0);
+                TextView row=line(getItem(index),14,Home.WHITE);
+                row.setMinHeight(dp(40));row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(10),0,dp(8),0);
                 int[] selected={android.R.attr.state_selected};
                 int[] normal={};
                 StateListDrawable bg=new StateListDrawable();
@@ -113,7 +115,7 @@ final class PlaybackMenu {
         window.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
         window.setBackgroundDrawable(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
             new int[]{0xf4101825,Home.BG}));
-        window.setDimAmount(.18f);
+        window.setDimAmount(.06f);
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         panel.setOnKeyListener((d,key,event)->{
             if(key!=KeyEvent.KEYCODE_MENU)return false;
@@ -122,7 +124,7 @@ final class PlaybackMenu {
         });
         host.view.hideController();
         panel.show();
-        window.setLayout(Math.min(dp(352),host.getResources().getDisplayMetrics().widthPixels),-1);
+        window.setLayout(Math.min(dp(268),Math.max(dp(218),host.getResources().getDisplayMetrics().widthPixels*28/100)),-1);
         ListView list=panel.getListView();
         list.setPadding(dp(10),0,dp(10),dp(12));
         list.setSelector(new ColorDrawable(0));list.setDivider(null);
@@ -174,19 +176,30 @@ final class PlaybackMenu {
             }).show();
     }
     private static final String[] AUDIO={"","en","fr","es","de","it","pt","nl","ar","hi","ja","ko","zh","tr","pl","sv","ru","ta","te","yo","ha","ig"};
+    static String subtitleKey(){return Profiles.shelf(Profiles.active,"subtitleLanguage");}
+    static int subtitleIndex(android.content.SharedPreferences prefs){
+        int index=prefs.getInt(subtitleKey(),0);
+        return index==-1?AUDIO.length:index>=0&&index<AUDIO.length?index:0;
+    }
+    static String[] subtitleChoices(){
+        String[] choices=Arrays.copyOf(audioChoices(),AUDIO.length+1);
+        choices[AUDIO.length]="Off";
+        return choices;
+    }
+    static int subtitleValue(int index){return index==AUDIO.length?-1:index;}
+    boolean subtitlesOff(){return subtitleIndex(host.getSharedPreferences("prefs",0))==AUDIO.length;}
     String subtitleLanguage(){return AUDIO[host.preference("subtitleLanguage",AUDIO.length)];}
     void applySubtitlePreference(){
         String tag=subtitleLanguage();
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-            .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT,false)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT,subtitlesOff())
             .setPreferredTextLanguage(tag.isEmpty()?null:tag).build());
     }
     void subtitlePreference(){
-        String[] labels=new String[AUDIO.length];labels[0]="Automatic";
-        for(int i=1;i<labels.length;i++)labels[i]=Locale.forLanguageTag(AUDIO[i]).getDisplayLanguage();
+        String[] labels=subtitleChoices();
         dialog=new AlertDialog.Builder(host).setTitle("Subtitle language for this profile")
             .setSingleChoiceItems(labels,host.preference("subtitleLanguage",labels.length),(d,i)->{
-                host.remember("subtitleLanguage",i);applySubtitlePreference();d.dismiss();
+                host.remember("subtitleLanguage",subtitleValue(i));host.external.off();applySubtitlePreference();d.dismiss();
             }).show();
     }
     void captionHeight(){

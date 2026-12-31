@@ -198,3 +198,7 @@ The Audio shortcut displays the current track language code. Press Down while th
 ### Subtitle status (4.18.0)
 
 The playback bar shows Off, a language code, On for an unlabelled active track, or EXT for external captions. Press Down when the bar is hidden, then select Subtitles. External subtitles is available even without embedded tracks. Selecting Off disables both embedded and external captions for the current playback.
+
+### Remote controls and subtitles (4.19.0)
+
+When controls are hidden, centre OK toggles playback. Down opens a narrower panel with Pause or Resume first. Back closes visible controls. From fullscreen, Back asks before exiting. Keep watching preserves the prior play or pause state. Settings → Playback & source quality → Preferred subtitles stores a language, Automatic or Off for the current profile. Off also skips automatic external lookup.

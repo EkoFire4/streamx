@@ -689,6 +689,15 @@ public final class Home extends Activity {
                         dialog.dismiss();
                         restore.run();
                     }).show());
+            String[] subtitles=PlaybackMenu.subtitleChoices();
+            int subtitleIndex=PlaybackMenu.subtitleIndex(getSharedPreferences("prefs",0));
+            button(content,"Preferred subtitles   ·   Current profile   ·   "+subtitles[subtitleIndex],()->
+                new AlertDialog.Builder(this).setTitle("Preferred subtitles for this profile")
+                    .setSingleChoiceItems(subtitles,subtitleIndex,(dialog,index)->{
+                        getSharedPreferences("prefs",0).edit().putInt(PlaybackMenu.subtitleKey(),PlaybackMenu.subtitleValue(index)).apply();
+                        dialog.dismiss();
+                        restore.run();
+                    }).show());
             choice("resolution","Preferred resolution",SourcePolicy.RES);
             choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
             content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));
