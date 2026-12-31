@@ -10,6 +10,27 @@ public class TvTest {
         assertEquals("abc-123_XYZ",Trailer.video(new org.json.JSONObject("{trailerStreams:[{ytId:'abc-123_XYZ'}]}")));
         assertEquals("cdx31ak4KbQ",Trailer.video(new org.json.JSONObject("{trailers:[{source:'cdx31ak4KbQ',type:'Trailer'}]}")));
     }
+    @Test public void focusRingRendersChosenColourAndWidth(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                String color=prefs.getString("posterFocus",null),stroke=prefs.getString("posterStroke",null);
+                try{
+                    prefs.edit().putString("posterFocus","Mint").putString("posterStroke","Bold").apply();
+                    Home.PosterPreview preview=a.new PosterPreview();
+                    android.graphics.drawable.Drawable card=preview.getChildAt(1).getBackground();
+                    android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(200,300,android.graphics.Bitmap.Config.ARGB_8888);
+                    card.setBounds(0,0,200,300);
+                    card.draw(new android.graphics.Canvas(bitmap));
+                    assertEquals(0xff70f5c4,bitmap.getPixel(100,a.dp(5)-2));
+                    assertNotEquals(0xff70f5c4,bitmap.getPixel(100,a.dp(5)+2));
+                    prefs.edit().remove("posterFocus").remove("posterStroke").apply();
+                    assertEquals(Home.GOLD,a.posterFocus());
+                    assertEquals(a.dp(3),a.posterStroke());
+                }finally{prefs.edit().putString("posterFocus",color).putString("posterStroke",stroke).apply();}
+            });
+        }
+    }
     @Test public void posterPreviewUpdatesInPlace(){
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(a->{
