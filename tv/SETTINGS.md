@@ -178,3 +178,7 @@ In Playback & source quality, enable alternatives and choose a continuous buffer
 ### Playback panel (4.13.0)
 
 Press Menu during playback or select Controls in the player header. Use Up and Down to navigate and Back to dismiss. Replay last 15 seconds seeks back and starts playback. The end time estimate uses playback speed and excludes future interruptions. Audio sync, subtitle preferences and seeking have grouped menus. Next source appears when Quick Play has alternatives. No system overlay permission is required.
+
+### TV remote shortcut (4.14.0)
+
+With the playback bar hidden, press Down once to open Controls. Use Up and Down to choose an action, OK to select and Back to dismiss. When the bar is visible, Down retains its normal navigation behaviour. You can also highlight Controls at the top right and press OK, or use Menu on a Fire TV remote. HDMI-CEC must forward the key to Fire TV.

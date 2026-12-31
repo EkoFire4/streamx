@@ -64,6 +64,19 @@ public final class Player extends Activity {
     private android.os.CountDownTimer timer;
     private int generation;
 
+    // TV remotes often forward only the directional pad through HDMI-CEC.
+    // Leave all navigation to Media3 while the transport controls are visible.
+    @Override public boolean dispatchKeyEvent(KeyEvent event){
+        if(event.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN&&event.getAction()==KeyEvent.ACTION_DOWN
+                &&event.getRepeatCount()==0&&menu!=null&&view!=null&&hasWindowFocus()){
+            View transport=view.findViewById(androidx.media3.ui.R.id.exo_controller);
+            if(transport!=null&&transport.getVisibility()!=View.VISIBLE){
+                menu.show();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
     @Override public boolean onKeyDown(int code,KeyEvent event){
         if(code==KeyEvent.KEYCODE_MENU&&menu!=null){
             if(event.getRepeatCount()==0)menu.show();
@@ -203,10 +216,19 @@ public final class Player extends Activity {
         hint.setPadding(unit/2,unit/3,unit/2,unit/3);
         android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();
         pill.setColor(Home.GOLD);pill.setCornerRadius(unit);hint.setBackground(pill);
+        android.widget.TextView shortcut=new android.widget.TextView(this);
+        shortcut.setText("When hidden, press ↓");
+        shortcut.setTextColor(Home.WHITE);
+        shortcut.setTextSize(13);
+        shortcut.setPadding(0,0,unit/2,0);
+        if(getResources().getConfiguration().screenWidthDp>=760)header.addView(shortcut);
         header.addView(hint);view.addView(header,new android.widget.FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         header.setVisibility(View.INVISIBLE);
         hint.setFocusable(true);
-        hint.setOnFocusChangeListener((v,f)->pill.setColor(f?Home.WHITE:Home.GOLD));
+        hint.setOnFocusChangeListener((v,f)->{
+            pill.setColor(f?Home.WHITE:Home.GOLD);
+            shortcut.setText(f?"Press OK to open":"When hidden, press ↓");
+        });
         hint.setOnClickListener(v->{if(menu!=null)menu.show();});
         view.setShowSubtitleButton(true);
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)header::setVisibility);
