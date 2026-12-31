@@ -56,7 +56,7 @@ final class PlaybackMenu {
         int backups=host.recovery==null?0:host.recovery.available();
         LinkedHashMap<String,Runnable> actions=new LinkedHashMap<>();
         actions.put(PlaybackBar.audioLabel(player.getCurrentTracks(),false),()->tracks(C.TRACK_TYPE_AUDIO));
-        actions.put("Subtitles",()->tracks(C.TRACK_TYPE_TEXT));
+        actions.put(PlaybackBar.subtitleLabel(player.getCurrentTracks(),host.external.isActive(),false),()->tracks(C.TRACK_TYPE_TEXT));
         actions.put("Replay last 15 seconds",this::replay);
         actions.put("Scene bookmarks",this::scenes);
         actions.put("Playback speed   ·   "+player.getPlaybackParameters().speed+"×",this::speed);
@@ -368,12 +368,20 @@ final class PlaybackMenu {
                 options.add(new TrackSelectionOverride(group.getMediaTrackGroup(),i));
             }
         }
-        if(options.isEmpty()){
-            Toast.makeText(host,text?"No supported embedded subtitles":"No supported audio tracks",Toast.LENGTH_SHORT).show();
+        if(text){
+            if(host.external.isActive())selected=names.size();
+            names.add(host.external.isActive()?"External subtitles · Active":"External subtitles…");
+        }else if(options.isEmpty()){
+            Toast.makeText(host,"No supported audio tracks",Toast.LENGTH_SHORT).show();
             return;
         }
         dialog=new AlertDialog.Builder(host).setTitle(text?"Subtitles":"Audio track")
             .setSingleChoiceItems(names.toArray(new String[0]),selected,(d,i)->{
+                if(text&&i==names.size()-1){
+                    d.dismiss();
+                    host.external.menu();
+                    return;
+                }
                 if(text)host.external.off();
                 var builder=player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(type)
                     .setTrackTypeDisabled(type,text&&i==0);
