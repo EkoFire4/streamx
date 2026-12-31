@@ -227,18 +227,27 @@ final class PlaybackMenu {
             .setSingleChoiceItems(labels,(int)Math.min(19,player.getCurrentPosition()*20/duration),
                 (d,i)->{player.seekTo(duration*i/20);d.dismiss();}).show();
     }
+    static String audioKey(){return Profiles.shelf(Profiles.active,"audioLanguage");}
+    static int audioIndex(android.content.SharedPreferences prefs){
+        int index=prefs.getInt(audioKey(),1);
+        return index>=0&&index<AUDIO.length?index:1;
+    }
+    static String[] audioChoices(){
+        String[] labels=new String[AUDIO.length];
+        labels[0]="Automatic";
+        for(int i=1;i<labels.length;i++)labels[i]=Locale.forLanguageTag(AUDIO[i]).getDisplayLanguage();
+        return labels;
+    }
     void applyAudioPreference(){
-        int index=host.preference("audioLanguage",AUDIO.length);
+        int index=audioIndex(host.getSharedPreferences("prefs",0));
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
             .setPreferredAudioLanguage(index==0?null:AUDIO[index]).build());
     }
     void audioPreference(){
-        String[] labels=new String[AUDIO.length];
-        labels[0]="Automatic";
-        for(int i=1;i<labels.length;i++)labels[i]=Locale.forLanguageTag(AUDIO[i]).getDisplayLanguage();
+        String[] labels=audioChoices();
         dialog=new AlertDialog.Builder(host).setTitle("Preferred audio for this profile")
-            .setSingleChoiceItems(labels,host.preference("audioLanguage",AUDIO.length),(d,i)->{
+            .setSingleChoiceItems(labels,audioIndex(host.getSharedPreferences("prefs",0)),(d,i)->{
                 host.remember("audioLanguage",i);
                 applyAudioPreference();
                 d.dismiss();

@@ -9,12 +9,20 @@ final class SourcePolicy {
     static final String[] RES={"1080p","720p","2160p","480p","Provider order"};
     static final String[] CAPS={"Unlimited","1 GB","2 GB","3 GB","5 GB","8 GB","12 GB","20 GB","40 GB"};
     private static final Pattern PIXELS=Pattern.compile("(?i)(?<![0-9])(2160|1080|720|480)[pi]?\\b|\\b(4k|uhd)\\b");
+    // Require an audio marker. English subtitles alone do not indicate an English soundtrack.
+    private static final Pattern ENGLISH_AUDIO=Pattern.compile(
+        "(?i)\\b(?:eng(?:lish)?[ ._:-]+(?:audio|dub(?:bed)?|aac|ac3|eac3|dts|ddp?|truehd)|(?:audio|dubbed)[ ._:-]+(?:en|eng|english))\\b");
+    final boolean english;
     final int preferred;
     final long cap;
     SourcePolicy(SharedPreferences prefs){
-        this(prefs.getString("resolution",RES[0]),prefs.getString("sizeCap",CAPS[0]));
+        this(prefs.getString("resolution",RES[0]),prefs.getString("sizeCap",CAPS[0]),PlaybackMenu.audioIndex(prefs)==1);
     }
     SourcePolicy(String resolution,String limit){
+        this(resolution,limit,false);
+    }
+    SourcePolicy(String resolution,String limit,boolean english){
+        this.english=english;
         preferred=height(resolution);
         cap=limit.endsWith(" GB")?Long.parseLong(limit.split(" ")[0])*1000000000L:0;
     }
@@ -29,7 +37,8 @@ final class SourcePolicy {
         int tier=h==preferred?0:h==0?4000:h<preferred?preferred-h:5000+h;
         int codec=label.contains("av1")||label.contains("dolby vision")?2:
             label.contains("264")||label.contains("avc")?0:1;
-        return tier*10+codec;
+        int audio=english&&ENGLISH_AUDIO.matcher(label.replace('_',' ')).find()?0:3;
+        return tier*10+audio+codec;
     }
     JSONArray rank(JSONArray raw){
         List<JSONObject> rows=new ArrayList<>();
