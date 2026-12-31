@@ -40,6 +40,20 @@ public final class Home extends Activity {
         String gap=getSharedPreferences("prefs",0).getString("posterGap","Standard");
         return dp(normal+("Compact".equals(gap)?-2:"Wide".equals(gap)?4:0));
     }
+    int posterFocus(){
+        switch(getSharedPreferences("prefs",0).getString("posterFocus","Gold")){
+            case "Ice blue":return 0xff83d5ff;
+            case "Mint":return 0xff70f5c4;
+            case "Lavender":return 0xffd1b5ff;
+            case "White":return Color.WHITE;
+            default:return GOLD;
+        }
+    }
+    int posterStroke(){
+        String width=getSharedPreferences("prefs",0).getString("posterStroke","Standard");
+        return dp("Bold".equals(width)?5:"Thin".equals(width)?2:3);
+    }
+    void focusRing(GradientDrawable shape){shape.setStroke(posterStroke(),posterFocus());}
     GradientDrawable posterBg(int color){
         String edge=getSharedPreferences("prefs",0).getString("posterEdge","Rounded");
         GradientDrawable shape=bg(color);
@@ -249,7 +263,7 @@ public final class Home extends Activity {
             card.setContentDescription(details);
             card.setOnClickListener(v->go(()->parent.restore(id),()->openTitle(id,type,title)));
             card.setOnFocusChangeListener((v,focus)->{
-                v.setBackground(posterBg(focus?GOLD:PANEL));label.setTextColor(focus?BG:WHITE);
+                v.setBackground(posterBg(focus?posterFocus():PANEL));label.setTextColor(focus?BG:WHITE);
                 if(focus)status.setText(details);
             });
             if(count++==0||id.equals(selected))card.requestFocus();
@@ -454,7 +468,7 @@ public final class Home extends Activity {
                     tile.setContentDescription(name);tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
                     tile.setPadding(dp(3),dp(3),dp(3),dp(3));tile.setFocusable(true);
                     tile.setClipToOutline(true);tile.setBackground(posterBg(PANEL));
-                    tile.setOnFocusChangeListener((v,f)->{v.setBackground(posterBg(f?GOLD:PANEL));if(f)status.setText(name);});
+                    tile.setOnFocusChangeListener((v,f)->{v.setBackground(posterBg(f?posterFocus():PANEL));if(f)status.setText(name);});
                     tile.setOnClickListener(v->go(parent,()->openTitle(key,type,name)));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(posterSize(95)),dp(posterSize(142)));
                     lp.setMargins(posterGap(4),0,posterGap(4),0);strip.addView(tile,lp);
@@ -533,7 +547,7 @@ public final class Home extends Activity {
                 GradientDrawable shape=posterBg(colors[i]);
                 shape.setColors(new int[]{colors[i],0xff101522});
                 shape.setOrientation(GradientDrawable.Orientation.TL_BR);
-                if(i==1)shape.setStroke(dp(3),GOLD);
+                if(i==1)focusRing(shape);
                 card.setBackground(shape);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(posterSize(99)),dp(posterSize(148)));
                 lp.setMargins(posterGap(5),dp(4),posterGap(5),dp(4));
@@ -666,15 +680,17 @@ public final class Home extends Activity {
             PosterPreview preview=new PosterPreview();
             choice("posterSize","Poster size",new String[]{"Standard","Small","Large"},preview::render);
             choice("posterEdge","Poster corners",new String[]{"Rounded","Square","Soft"},preview::render);
+            choice("posterFocus","Focus colour",new String[]{"Gold","Ice blue","Mint","Lavender","White"},preview::render);
             content.addView(preview,new LinearLayout.LayoutParams(-1,dp(182)));
+            choice("posterStroke","Shelf outline",new String[]{"Standard","Thin","Bold"},preview::render);
             choice("posterGap","Poster spacing",new String[]{"Standard","Compact","Wide"},preview::render);
             toggle("amoled","AMOLED black background",false);
             button(content,"Restore appearance defaults",()->new AlertDialog.Builder(this)
                 .setTitle("Restore appearance defaults?")
-                .setMessage("Reset poster size, corners and spacing, and turn off AMOLED black for all profiles.")
+                .setMessage("Reset poster size, corners, spacing and focus styling, and turn off AMOLED black for all profiles.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Restore",(dialog,which)->{
                     getSharedPreferences("prefs",0).edit().remove("posterSize").remove("posterEdge")
-                        .remove("posterGap").remove("amoled").apply();
+                        .remove("posterGap").remove("posterFocus").remove("posterStroke").remove("amoled").apply();
                     applyAppearance();
                     restore.run();
                 }).show());

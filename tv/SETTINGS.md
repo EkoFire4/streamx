@@ -149,4 +149,8 @@ Open Settings → Appearance to choose poster size, square, rounded or soft corn
 
 ### Poster preview (4.6.0)
 
-Appearance shows three sample posters at Home shelf size. The centre card shows the focus outline. Restore appearance defaults resets only the four shared appearance preferences after confirmation.
+Appearance shows three sample posters at Home shelf size. The centre card shows the focus outline. Restore appearance defaults resets only the shared appearance preferences after confirmation.
+
+### Poster focus (4.7.0)
+
+Settings → Appearance → Focus colour changes the selected poster on shelves and in grids. Shelf outline adjusts the border width on Home, Movies and Series. The centre preview shows both choices. Restore appearance defaults returns to gold with a standard outline.

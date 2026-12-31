@@ -300,7 +300,7 @@ final class Landing {
             });
             card.setOnClickListener(v->{if(resume||a.offline)launch();else details();});
             card.setOnFocusChangeListener((v,f)->{
-                GradientDrawable ring=h.posterBg(Color.TRANSPARENT);if(f)ring.setStroke(h.dp(3),GOLD);
+                GradientDrawable ring=h.posterBg(Color.TRANSPARENT);if(f)h.focusRing(ring);
                 card.setForeground(ring);
                 card.animate().translationY(f?-h.dp(3):0).setDuration(130).start();
                 if(f&&!resume)name.bringToFront();else if(!a.savedTitle&&!a.offline&&!resume)image.bringToFront();
