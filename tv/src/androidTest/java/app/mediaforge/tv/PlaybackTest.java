@@ -144,6 +144,12 @@ public class PlaybackTest {
                 if(g.isTrackSelected(i)&&language.equals(g.getTrackFormat(i).language))return true;
         return false;
     }
+    @Test public void playbackEstimateRespectsSpeed(){
+        assertEquals(30000,PlaybackMenu.remaining(75000,15000,2f));
+        assertEquals(120000,PlaybackMenu.remaining(75000,15000,.5f));
+        assertEquals(-1,PlaybackMenu.remaining(C.TIME_UNSET,0,1f));
+        assertEquals(0,PlaybackMenu.remaining(60000,61000,1f));
+    }
     @Test public void remoteTracksAndCountdown()throws Exception{
         android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
         Context c=inst.getTargetContext();
@@ -212,7 +218,13 @@ public class PlaybackTest {
             }
             assertTrue("Player did not regain focus",focused[0]);
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);inst.waitForIdleSync();
-            screen.onActivity(a->{assertTrue("Playback menu did not open",a.menu.dialog.isShowing());choose(a,0);});
+            screen.onActivity(a->{
+                assertTrue("Playback menu did not open",a.menu.dialog.isShowing());
+                ListView panel=a.menu.dialog.getListView();
+                assertEquals("Replay last 15 seconds",panel.getItemAtPosition(2));
+                assertEquals(android.view.Gravity.RIGHT,a.menu.dialog.getWindow().getAttributes().gravity&android.view.Gravity.HORIZONTAL_GRAVITY_MASK);
+                choose(a,0);
+            });
             inst.waitForIdleSync();
             screen.onActivity(a->{assertEquals(3,a.menu.dialog.getListView().getCount());choose(a,2);});
             inst.waitForIdleSync();

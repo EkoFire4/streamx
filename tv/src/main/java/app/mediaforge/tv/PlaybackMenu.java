@@ -1,7 +1,9 @@
 package app.mediaforge.tv;
 
 import android.app.AlertDialog;
-import android.widget.Toast;
+import android.widget.*;
+import android.view.*;
+import android.graphics.drawable.*;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.TrackSelectionOverride;
@@ -15,36 +17,125 @@ final class PlaybackMenu {
     AlertDialog dialog;
     PlaybackMenu(Player host,ExoPlayer player){this.host=host;this.player=player;}
     void close(){if(dialog!=null)dialog.dismiss();}
+    static long remaining(long duration,long position,float speed){
+        if(duration<=0||speed<=0)return -1;
+        return Math.round(Math.max(0,duration-Math.max(0,position))/(double)speed);
+    }
+    void replay(){
+        if(!player.isCurrentMediaItemSeekable()){notice("Replay unavailable for this source");return;}
+        player.seekTo(Math.max(0,player.getCurrentPosition()-15000));
+        player.play();
+    }
+    private void options(String title,String[] labels,Runnable... actions){
+        dialog=new AlertDialog.Builder(host).setTitle(title)
+            .setItems(labels,(d,i)->actions[i].run()).show();
+    }
+    private int dp(int value){return Math.round(value*host.getResources().getDisplayMetrics().density);}
+    private TextView line(String text,int size,int color){
+        TextView v=new TextView(host);
+        v.setText(text);v.setTextColor(color);v.setTextSize(size);
+        v.setSingleLine();v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return v;
+    }
+    private void update(TextView status,ProgressBar progress){
+        long duration=player.getDuration(),position=player.getCurrentPosition();
+        float speed=player.getPlaybackParameters().speed;
+        long left=remaining(duration,position,speed);
+        progress.setVisibility(left<0?View.GONE:View.VISIBLE);
+        if(left>=0)progress.setProgress((int)(1000d*position/duration));
+        String state=player.getPlaybackState()==androidx.media3.common.Player.STATE_ENDED?"Ended":
+            !player.getPlayWhenReady()?"Paused":player.isPlaying()?"Playing":"Loading";
+        if(left>0&&player.isPlaying()){
+            state="Ends around "+android.text.format.DateFormat.getTimeFormat(host)
+                .format(new Date(System.currentTimeMillis()+left));
+        }
+        status.setText(state+(left>0?"   ·   "+Library.clock(left)+" left":"")+"   ·   "+speed+"×");
+    }
     void show(){
+        if(host.isFinishing()||dialog!=null&&dialog.isShowing())return;
         int backups=host.recovery==null?0:host.recovery.available();
-        dialog=new AlertDialog.Builder(host).setTitle("Playback")
-            .setItems(new String[]{"Audio track","Subtitles","Scene bookmarks","Playback speed","Start over","Picture size","Subtitle size","Subtitle style",
-                "Sleep timer   ·   "+(host.stopAtEnd?"End of title":host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off"),
-                "Subtitle timing   ·   "+offset(),"Preferred audio language","Playback statistics",
-                "Next source   ·   "+backups+" available","External subtitles","Preferred subtitle language","Subtitle height",
-                "Audio sync   ·   "+audioLabel(),"Jump to percentage"},(d,i)->{
-                if(i==2){scenes();return;}
-                if(i>2)i--;
-                if(i==15)audioSync();
-                if(i==16)jump();
-                if(i==12)host.external.menu();
-                if(i==13)subtitlePreference();
-                if(i==14)captionHeight();
-                if(i==8)sync();
-                if(i==9)audioPreference();
-                if(i==10)statistics();
-                if(i==11){
-                    if(host.recovery!=null&&host.recovery.available()>0)host.recovery.next();
-                    else Toast.makeText(host,"No Quick Play backups left. Choose a source from the title page.",Toast.LENGTH_LONG).show();
-                }
-                if(i==0)tracks(C.TRACK_TYPE_AUDIO);
-                if(i==1)tracks(C.TRACK_TYPE_TEXT);
-                if(i==2)speed();
-                if(i==7)sleepTimer();
-                if(i==5||i==6)captions(i==5);
-                if(i==4)picture();
-                if(i==3){player.seekTo(0);player.play();}
-            }).show();
+        LinkedHashMap<String,Runnable> actions=new LinkedHashMap<>();
+        actions.put("Audio track",()->tracks(C.TRACK_TYPE_AUDIO));
+        actions.put("Subtitles",()->tracks(C.TRACK_TYPE_TEXT));
+        actions.put("Replay last 15 seconds",this::replay);
+        actions.put("Scene bookmarks",this::scenes);
+        actions.put("Playback speed   ·   "+player.getPlaybackParameters().speed+"×",this::speed);
+        if(backups>0)actions.put("Next source   ·   "+backups+" available",()->{
+            if(host.recovery!=null&&host.recovery.available()>0)host.recovery.next();
+            else notice("No backups left");
+        });
+        actions.put("Seek & restart   ›",()->options("Seek & restart",
+            new String[]{"Jump to percentage","Start over"},this::jump,()->{player.seekTo(0);player.play();}));
+        actions.put("Picture size",this::picture);
+        actions.put("Audio & sync   ›",()->options("Audio & sync",
+            new String[]{"Audio sync   ·   "+audioLabel(),"Preferred audio language"},this::audioSync,this::audioPreference));
+        actions.put("Subtitle settings   ›",()->options("Subtitle settings",
+            new String[]{"External subtitles","Timing   ·   "+offset(),"Size","Style","Height","Preferred subtitle language"},
+            ()->host.external.menu(),this::sync,()->captions(true),()->captions(false),this::captionHeight,this::subtitlePreference));
+        actions.put("Sleep timer   ·   "+(host.stopAtEnd?"End of title":host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off"),this::sleepTimer);
+        actions.put("Playback statistics",this::statistics);
+
+        LinearLayout header=new LinearLayout(host);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setPadding(dp(22),dp(18),dp(22),dp(10));
+        TextView tag=line("P L A Y B A C K",11,Home.GOLD);
+        header.addView(tag);
+        TextView name=line(host.playbackTitle(),20,Home.WHITE);
+        name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        name.setPadding(0,dp(5),0,dp(4));header.addView(name);
+        TextView status=line("",13,Home.MUTED);header.addView(status);
+        ProgressBar progress=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(1000);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Home.GOLD));
+        header.addView(progress,-1,dp(16));
+        update(status,progress);
+        ArrayList<Runnable> commands=new ArrayList<>(actions.values());
+        ArrayAdapter<String> adapter=new ArrayAdapter<String>(host,android.R.layout.simple_list_item_1,new ArrayList<>(actions.keySet())){
+            @Override public View getView(int index,View recycled,ViewGroup parent){
+                TextView row=line(getItem(index),15,Home.WHITE);
+                row.setMinHeight(dp(44));row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(14),0,dp(10),0);
+                int[] selected={android.R.attr.state_selected};
+                int[] normal={};
+                StateListDrawable bg=new StateListDrawable();
+                GradientDrawable active=new GradientDrawable();
+                active.setCornerRadius(dp(9));active.setColor(Home.GOLD);
+                bg.addState(selected,active);bg.addState(normal,new ColorDrawable(0));
+                row.setBackground(bg);
+                row.setTextColor(new android.content.res.ColorStateList(new int[][]{selected,normal},new int[]{Home.BG,Home.WHITE}));
+                return row;
+            }
+        };
+        AlertDialog panel=new AlertDialog.Builder(host).setCustomTitle(header)
+            .setAdapter(adapter,(d,i)->commands.get(i).run()).create();
+        dialog=panel;
+        Window window=panel.getWindow();
+        window.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        window.setBackgroundDrawable(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{0xf4101825,Home.BG}));
+        window.setDimAmount(.18f);
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        panel.setOnKeyListener((d,key,event)->{
+            if(key!=KeyEvent.KEYCODE_MENU)return false;
+            if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)d.dismiss();
+            return true;
+        });
+        host.view.hideController();
+        panel.show();
+        window.setLayout(Math.min(dp(352),host.getResources().getDisplayMetrics().widthPixels),-1);
+        ListView list=panel.getListView();
+        list.setPadding(dp(10),0,dp(10),dp(12));
+        list.setSelector(new ColorDrawable(0));list.setDivider(null);
+        list.requestFocus();list.setSelection(0);
+        Runnable refresh=new Runnable(){
+            public void run(){
+                if(!panel.isShowing()||dialog!=panel)return;
+                update(status,progress);
+                status.postDelayed(this,1000);
+            }
+        };
+        panel.setOnDismissListener(d->status.removeCallbacks(refresh));
+        status.postDelayed(refresh,1000);
     }
     void markers(){
         if(host.media==null||!Rules.id(host.media))return;
