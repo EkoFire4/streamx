@@ -135,7 +135,7 @@ public class PlaybackTest {
         assertNull(NextEpisode.select("tt1234567:1:1","Series",new JSONArray("[{season:1,episode:3}]")));
     }
     private void choose(Player a,int index){
-        ListView list=a.menu.dialog.getListView();
+        ListView list=a.menu.dialog instanceof android.app.AlertDialog?((android.app.AlertDialog)a.menu.dialog).getListView():a.menu.dialog.findViewById(android.R.id.list);
         list.performItemClick(list.getChildAt(index),index,index);
     }
     private boolean selected(Player a,int type,String language){
@@ -190,7 +190,7 @@ public class PlaybackTest {
         Context c=inst.getTargetContext();
         String id=UUID.randomUUID().toString();
         JSONObject job=new JSONObject().put("dir",c.getFilesDir().getAbsolutePath()).put("job",id)
-            .put("title","Test").put("media","tt1234567:1:2");
+            .put("title","A Long Movie Title With Several Words").put("media","tt1234567:1:2");
         File file=Transfers.file(c,job,true);
         try(InputStream in=inst.getContext().getAssets().open("tracks.mp4");FileOutputStream out=new FileOutputStream(file)){
             byte[] bytes=new byte[8192];int n;
@@ -327,15 +327,26 @@ public class PlaybackTest {
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);inst.waitForIdleSync();
             screen.onActivity(a->{
                 assertTrue("Playback menu did not open",a.menu.dialog.isShowing());
-                ListView panel=a.menu.dialog.getListView();
+                ListView panel=a.menu.dialog.findViewById(android.R.id.list);
                 assertEquals("Resume",panel.getItemAtPosition(0));
                 assertEquals("Replay last 15 seconds",panel.getItemAtPosition(3));
-                assertTrue(a.menu.dialog.getWindow().getAttributes().width<=a.getResources().getDisplayMetrics().widthPixels*.30);
+                var decor=a.menu.dialog.getWindow().getDecorView();
+                var metrics=a.getResources().getDisplayMetrics();
+                assertTrue(decor.getWidth()<=metrics.widthPixels*.23);
+                assertTrue(decor.getHeight()<=metrics.heightPixels*.69);
+                android.widget.TextView heading=decor.findViewWithTag("panel-title");
+                android.graphics.Rect visible=new android.graphics.Rect();
+                assertTrue(heading.getLocalVisibleRect(visible));
+                assertEquals(0,visible.left);
+                assertEquals(heading.getWidth(),visible.width());
+                assertEquals(2,heading.getLineCount());
+                assertFalse(a.view.getUseController());
+                assertTrue(panel.canScrollVertically(1));
                 assertEquals(android.view.Gravity.RIGHT,a.menu.dialog.getWindow().getAttributes().gravity&android.view.Gravity.HORIZONTAL_GRAVITY_MASK);
                 choose(a,1);
             });
             inst.waitForIdleSync();
-            screen.onActivity(a->{assertEquals(3,a.menu.dialog.getListView().getCount());choose(a,2);});
+            screen.onActivity(a->{assertEquals(3,((android.app.AlertDialog)a.menu.dialog).getListView().getCount());choose(a,2);});
             inst.waitForIdleSync();
             screen.onActivity(a->{
                 a.view.showController();
