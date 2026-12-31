@@ -220,3 +220,7 @@ Hold OK on a poster to save or remove it. If your remote does not send a long pr
 ### Compact playback panel (4.23.0)
 
 The floating panel keeps the title and progress visible above a scrolling list. Up and Down move between options. Back closes the panel.
+
+### Playback panel position (4.24.0)
+
+Press Down from fullscreen to open options. Left and Right place the panel on that side without changing the selected row. Each profile remembers its own side. With the controls hidden, Left and Right still seek.
