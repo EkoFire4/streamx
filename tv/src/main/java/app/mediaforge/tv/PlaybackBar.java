@@ -14,6 +14,7 @@ import java.util.Locale;
 final class PlaybackBar extends LinearLayout {
     private final Player host;
     private final TextView status;
+    private TextView audio;
     private final Runnable refresh=this::update;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
 
@@ -41,7 +42,7 @@ final class PlaybackBar extends LinearLayout {
         action("Controls",()->host.menu.show());
         if(getResources().getConfiguration().screenWidthDp>=720){
             action("Replay 15s",()->host.menu.replay());
-            action("Audio",()->host.menu.tracks(C.TRACK_TYPE_AUDIO));
+            audio=action("Audio",()->host.menu.tracks(C.TRACK_TYPE_AUDIO));
             action("Subtitles",()->host.menu.tracks(C.TRACK_TYPE_TEXT));
         }
         setVisibility(INVISIBLE);
@@ -58,7 +59,7 @@ final class PlaybackBar extends LinearLayout {
         v.setSingleLine();v.setEllipsize(TextUtils.TruncateAt.END);
         return v;
     }
-    private void action(String name,Runnable run){
+    private TextView action(String name,Runnable run){
         TextView v=label(name,14);
         v.setTag("bar-"+name);
         v.setGravity(Gravity.CENTER);
@@ -76,15 +77,43 @@ final class PlaybackBar extends LinearLayout {
         LayoutParams params=new LayoutParams(-2,dp(42));
         params.leftMargin=dp(7);
         addView(v,params);
+        return v;
     }
     static String details(int height,float speed,long left){
         String resolution=height>0?height+"p   ·   ":"";
         String time=left<0?"":String.format(Locale.ROOT,"   ·   %d min left",(left+59999)/60000);
         return resolution+speed+"×"+time;
     }
+    static String languageCode(String tag){
+        if(tag==null)return "";
+        String code=Locale.forLanguageTag(tag.replace('_','-')).getLanguage();
+        if(!code.matches("[a-z]{2,3}")||code.equals("und")||code.equals("mul")||code.equals("zxx"))return "";
+        return code.equals("eng")?"en":code;
+    }
+    static String audioLabel(androidx.media3.common.Tracks tracks,boolean compact){
+        String base=compact?"Audio":"Audio track";
+        for(androidx.media3.common.Tracks.Group group:tracks.getGroups()){
+            if(group.getType()!=C.TRACK_TYPE_AUDIO)continue;
+            for(int i=0;i<group.length;i++){
+                if(!group.isTrackSelected(i))continue;
+                String code=languageCode(group.getTrackFormat(i).language);
+                if(code.isEmpty())return base;
+                String name=compact?code.toUpperCase(Locale.ROOT):Locale.forLanguageTag(code).getDisplayLanguage();
+                return base+" · "+name;
+            }
+        }
+        return base;
+    }
     private void update(){
         if(getVisibility()!=VISIBLE||host.menu==null)return;
         androidx.media3.exoplayer.ExoPlayer player=host.menu.player;
+        if(audio!=null){
+            String label=audioLabel(player.getCurrentTracks(),true);
+            if(!TextUtils.equals(audio.getText(),label)){
+                audio.setText(label);
+                audio.setContentDescription(audioLabel(player.getCurrentTracks(),false));
+            }
+        }
         Format video=player.getVideoFormat();
         float speed=player.getPlaybackParameters().speed;
         long left=PlaybackMenu.remaining(player.getDuration(),player.getCurrentPosition(),speed);

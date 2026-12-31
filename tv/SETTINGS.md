@@ -190,3 +190,7 @@ Open the player controls and move Up to the header. Use Left and Right to choose
 ### English audio (4.16.0)
 
 Settings → Playback & source quality → Preferred audio applies per profile. English is the default unless you already chose a language or Automatic. Streaming and offline playback prefer supported tracks tagged with that language. English audio labels also improve ranking within the same resolution tier when English is preferred. Provider order, size limits and subtitle settings are preserved. Use Audio during playback to override a track.
+
+### Active audio (4.17.0)
+
+The Audio shortcut displays the current track language code. Press Down while the playback bar is hidden to see the language name and change tracks. Unlabelled tracks keep the plain Audio label. The language comes from the file metadata.

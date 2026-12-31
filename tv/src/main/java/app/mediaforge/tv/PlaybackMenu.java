@@ -55,7 +55,7 @@ final class PlaybackMenu {
         if(host.isFinishing()||dialog!=null&&dialog.isShowing())return;
         int backups=host.recovery==null?0:host.recovery.available();
         LinkedHashMap<String,Runnable> actions=new LinkedHashMap<>();
-        actions.put("Audio track",()->tracks(C.TRACK_TYPE_AUDIO));
+        actions.put(PlaybackBar.audioLabel(player.getCurrentTracks(),false),()->tracks(C.TRACK_TYPE_AUDIO));
         actions.put("Subtitles",()->tracks(C.TRACK_TYPE_TEXT));
         actions.put("Replay last 15 seconds",this::replay);
         actions.put("Scene bookmarks",this::scenes);
