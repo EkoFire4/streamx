@@ -78,7 +78,7 @@ final class PlaybackMenu {
         actions.put("Playback statistics",this::statistics);
         actions.put("TV remote guide",()->dialog=new AlertDialog.Builder(host)
             .setTitle("TV remote guide")
-            .setMessage("When the controls are hidden\n\nOK    Pause or resume\nUp    Show the playback bar\nDown    Open playback options\n\nUse the arrows to move and OK to select. Back closes controls or asks before leaving fullscreen.")
+            .setMessage("When the controls are hidden\n\nOK    Pause or resume\nUp    Show the playback bar\nDown    Open playback options\nLeft / Right    Skip back or forward "+player.getSeekForwardIncrement()/1000+" seconds\n\nUse the arrows to move and OK to select. Back closes controls or asks before leaving fullscreen.")
             .setPositiveButton("Done",null).show());
 
         LinearLayout header=new LinearLayout(host);
