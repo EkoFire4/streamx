@@ -144,6 +144,15 @@ public class PlaybackTest {
                 if(g.isTrackSelected(i)&&language.equals(g.getTrackFormat(i).language))return true;
         return false;
     }
+    @Test public void audioBadgeHandlesLanguageTags(){
+        assertEquals("en",PlaybackBar.languageCode("en-US"));
+        assertEquals("en",PlaybackBar.languageCode("eng"));
+        assertEquals("pt",PlaybackBar.languageCode("pt_BR"));
+        assertEquals("",PlaybackBar.languageCode(null));
+        assertEquals("",PlaybackBar.languageCode("und"));
+        assertEquals("",PlaybackBar.languageCode("mul"));
+        assertEquals("Audio",PlaybackBar.audioLabel(Tracks.EMPTY,true));
+    }
     @Test public void barOmitsUnknownVideoDetails(){
         assertEquals("1.0×",PlaybackBar.details(-1,1f,-1));
         assertEquals("1080p   ·   1.5×   ·   2 min left",PlaybackBar.details(1080,1.5f,60001));
@@ -189,6 +198,7 @@ public class PlaybackTest {
                 assertFalse(a.menu.report().contains(id));
                 assertEquals("en",a.menu.player.getTrackSelectionParameters().preferredAudioLanguages.get(0));
                 assertTrue("English soundtrack selected",selected(a,C.TRACK_TYPE_AUDIO,"en"));
+                assertEquals("Audio · EN",PlaybackBar.audioLabel(a.menu.player.getCurrentTracks(),true));
                 a.menu.audioPreference();
                 choose(a,2);
                 assertEquals("fr",a.menu.player.getTrackSelectionParameters().preferredAudioLanguages.get(0));
@@ -275,6 +285,7 @@ public class PlaybackTest {
                 if(!tracksReady[0])Thread.sleep(50);
             }
             screen.onActivity(a->{
+                assertEquals("Audio · FR",PlaybackBar.audioLabel(a.menu.player.getCurrentTracks(),true));
                 assertTrue("French audio",selected(a,C.TRACK_TYPE_AUDIO,"fr"));
                 assertTrue("English subtitles",selected(a,C.TRACK_TYPE_TEXT,"en"));
                 a.menu.captions(true);
