@@ -194,3 +194,7 @@ Settings → Playback & source quality → Preferred audio applies per profile. 
 ### Active audio (4.17.0)
 
 The Audio shortcut displays the current track language code. Press Down while the playback bar is hidden to see the language name and change tracks. Unlabelled tracks keep the plain Audio label. The language comes from the file metadata.
+
+### Subtitle status (4.18.0)
+
+The playback bar shows Off, a language code, On for an unlabelled active track, or EXT for external captions. Press Down when the bar is hidden, then select Subtitles. External subtitles is available even without embedded tracks. Selecting Off disables both embedded and external captions for the current playback.

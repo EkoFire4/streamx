@@ -14,7 +14,7 @@ import java.util.Locale;
 final class PlaybackBar extends LinearLayout {
     private final Player host;
     private final TextView status;
-    private TextView audio;
+    private TextView audio,subtitles;
     private final Runnable refresh=this::update;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
 
@@ -43,7 +43,7 @@ final class PlaybackBar extends LinearLayout {
         if(getResources().getConfiguration().screenWidthDp>=720){
             action("Replay 15s",()->host.menu.replay());
             audio=action("Audio",()->host.menu.tracks(C.TRACK_TYPE_AUDIO));
-            action("Subtitles",()->host.menu.tracks(C.TRACK_TYPE_TEXT));
+            subtitles=action("Subtitles",()->host.menu.tracks(C.TRACK_TYPE_TEXT));
         }
         setVisibility(INVISIBLE);
         host.view.addView(this,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
@@ -91,18 +91,26 @@ final class PlaybackBar extends LinearLayout {
         return code.equals("eng")?"en":code;
     }
     static String audioLabel(androidx.media3.common.Tracks tracks,boolean compact){
+        String name=selectedLanguage(tracks,C.TRACK_TYPE_AUDIO,compact);
         String base=compact?"Audio":"Audio track";
+        return name==null||name.isEmpty()?base:base+" · "+name;
+    }
+    static String subtitleLabel(androidx.media3.common.Tracks tracks,boolean external,boolean compact){
+        if(external)return compact?"Subtitles · EXT":"Subtitles · External";
+        String name=selectedLanguage(tracks,C.TRACK_TYPE_TEXT,compact);
+        return "Subtitles · "+(name==null?"Off":name.isEmpty()?"On":name);
+    }
+    private static String selectedLanguage(androidx.media3.common.Tracks tracks,int type,boolean compact){
         for(androidx.media3.common.Tracks.Group group:tracks.getGroups()){
-            if(group.getType()!=C.TRACK_TYPE_AUDIO)continue;
+            if(group.getType()!=type)continue;
             for(int i=0;i<group.length;i++){
                 if(!group.isTrackSelected(i))continue;
                 String code=languageCode(group.getTrackFormat(i).language);
-                if(code.isEmpty())return base;
-                String name=compact?code.toUpperCase(Locale.ROOT):Locale.forLanguageTag(code).getDisplayLanguage();
-                return base+" · "+name;
+                if(code.isEmpty())return "";
+                return compact?code.toUpperCase(Locale.ROOT):Locale.forLanguageTag(code).getDisplayLanguage();
             }
         }
-        return base;
+        return null;
     }
     private void update(){
         if(getVisibility()!=VISIBLE||host.menu==null)return;
@@ -112,6 +120,14 @@ final class PlaybackBar extends LinearLayout {
             if(!TextUtils.equals(audio.getText(),label)){
                 audio.setText(label);
                 audio.setContentDescription(audioLabel(player.getCurrentTracks(),false));
+            }
+        }
+        if(subtitles!=null){
+            boolean external=host.external.isActive();
+            String label=subtitleLabel(player.getCurrentTracks(),external,true);
+            if(!TextUtils.equals(subtitles.getText(),label)){
+                subtitles.setText(label);
+                subtitles.setContentDescription(subtitleLabel(player.getCurrentTracks(),external,false));
             }
         }
         Format video=player.getVideoFormat();

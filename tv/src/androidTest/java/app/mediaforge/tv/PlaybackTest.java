@@ -144,6 +144,11 @@ public class PlaybackTest {
                 if(g.isTrackSelected(i)&&language.equals(g.getTrackFormat(i).language))return true;
         return false;
     }
+    @Test public void subtitleStatusDistinguishesExternalAndOff(){
+        assertEquals("Subtitles · Off",PlaybackBar.subtitleLabel(Tracks.EMPTY,false,true));
+        assertEquals("Subtitles · EXT",PlaybackBar.subtitleLabel(Tracks.EMPTY,true,true));
+        assertEquals("Subtitles · External",PlaybackBar.subtitleLabel(Tracks.EMPTY,true,false));
+    }
     @Test public void audioBadgeHandlesLanguageTags(){
         assertEquals("en",PlaybackBar.languageCode("en-US"));
         assertEquals("en",PlaybackBar.languageCode("eng"));
@@ -287,6 +292,8 @@ public class PlaybackTest {
             screen.onActivity(a->{
                 assertEquals("Audio · FR",PlaybackBar.audioLabel(a.menu.player.getCurrentTracks(),true));
                 assertTrue("French audio",selected(a,C.TRACK_TYPE_AUDIO,"fr"));
+                assertEquals("Subtitles · EN",PlaybackBar.subtitleLabel(a.menu.player.getCurrentTracks(),false,true));
+                assertEquals("Subtitles · EXT",PlaybackBar.subtitleLabel(a.menu.player.getCurrentTracks(),true,true));
                 assertTrue("English subtitles",selected(a,C.TRACK_TYPE_TEXT,"en"));
                 a.menu.captions(true);
             });

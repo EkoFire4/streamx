@@ -179,6 +179,7 @@ final class ExternalCaptions {
             }finally{if(connection!=null)connection.disconnect();}
         });
     }
+    boolean isActive(){return track!=null&&overlay.getVisibility()==View.VISIBLE;}
     void display(){
         host.view.removeCallbacks(update);
         host.view.setShowSubtitleButton(false);
