@@ -65,18 +65,59 @@ public final class Player extends Activity {
     private android.os.CountDownTimer timer;
     private int generation;
 
-    // TV remotes often forward only the directional pad through HDMI-CEC.
-    // Leave all navigation to Media3 while the transport controls are visible.
+    private int capturedKey=KeyEvent.KEYCODE_UNKNOWN;
+    private boolean controlsVisible(){
+        View transport=view.findViewById(androidx.media3.ui.R.id.exo_controller);
+        return transport!=null&&transport.getVisibility()==View.VISIBLE;
+    }
+    void togglePlayback(){
+        if(engine==null)return;
+        if(ended)engine.seekTo(0);
+        else if(engine.getPlayWhenReady()){
+            engine.pause();
+            view.showController();
+            View play=view.findViewById(androidx.media3.ui.R.id.exo_play_pause);
+            if(play!=null)play.requestFocus();
+            return;
+        }
+        engine.play();
+        view.hideController();
+    }
     @Override public boolean dispatchKeyEvent(KeyEvent event){
-        if(event.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN&&event.getAction()==KeyEvent.ACTION_DOWN
-                &&event.getRepeatCount()==0&&menu!=null&&view!=null&&hasWindowFocus()){
-            View transport=view.findViewById(androidx.media3.ui.R.id.exo_controller);
-            if(transport!=null&&transport.getVisibility()!=View.VISIBLE){
-                menu.show();
-                return true;
+        int key=event.getKeyCode();
+        if(capturedKey!=KeyEvent.KEYCODE_UNKNOWN&&key==capturedKey&&event.getAction()==KeyEvent.ACTION_UP){
+            capturedKey=KeyEvent.KEYCODE_UNKNOWN;
+            if(!event.isCanceled()&&menu!=null&&hasWindowFocus()){
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN)menu.show();
+                else togglePlayback();
+            }
+            return true;
+        }
+        if(event.getAction()==KeyEvent.ACTION_DOWN&&menu!=null&&hasWindowFocus()){
+            if(event.getRepeatCount()>0&&key==capturedKey)return true;
+            if(event.getRepeatCount()==0){
+                capturedKey=KeyEvent.KEYCODE_UNKNOWN;
+                boolean ok=key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_NUMPAD_ENTER;
+                if((ok||key==KeyEvent.KEYCODE_DPAD_DOWN)&&!controlsVisible()){
+                    capturedKey=key;
+                    return true;
+                }
             }
         }
         return super.dispatchKeyEvent(event);
+    }
+    @Override public void onBackPressed(){
+        if(menu==null||engine==null){super.onBackPressed();return;}
+        if(controlsVisible()){view.hideController();return;}
+        boolean resume=engine.getPlayWhenReady()&&!ended;
+        engine.pause();
+        Runnable stay=()->{if(resume&&engine!=null&&!isFinishing())engine.play();};
+        menu.dialog=new android.app.AlertDialog.Builder(this)
+            .setTitle("Leave playback?")
+            .setNegativeButton("Keep watching",(d,i)->stay.run())
+            .setPositiveButton("Exit",(d,i)->finish())
+            .setOnCancelListener(d->stay.run()).show();
+        menu.dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).requestFocus();
     }
     @Override public boolean onKeyDown(int code,KeyEvent event){
         if(code==KeyEvent.KEYCODE_MENU&&menu!=null){
@@ -194,6 +235,7 @@ public final class Player extends Activity {
         if(b!=null)position=b.getLong("position");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         view=new PlayerView(this);
+        view.setControllerAnimationEnabled(false);
         external=new ExternalCaptions(this,media);
         applyPicture();
         applyCaptions();

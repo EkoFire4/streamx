@@ -144,6 +144,23 @@ public class PlaybackTest {
                 if(g.isTrackSelected(i)&&language.equals(g.getTrackFormat(i).language))return true;
         return false;
     }
+    @Test public void subtitlePreferenceRoundTrip(){
+        SharedPreferences prefs=InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("prefs",0);
+        String key=PlaybackMenu.subtitleKey();
+        boolean exists=prefs.contains(key);
+        int previous=prefs.getInt(key,0);
+        try{
+            String[] choices=PlaybackMenu.subtitleChoices();
+            for(int i=0;i<choices.length;i++){
+                prefs.edit().putInt(key,PlaybackMenu.subtitleValue(i)).apply();
+                assertEquals(i,PlaybackMenu.subtitleIndex(prefs));
+            }
+            assertEquals("Off",choices[PlaybackMenu.subtitleIndex(prefs)]);
+        }finally{
+            if(exists)prefs.edit().putInt(key,previous).apply();
+            else prefs.edit().remove(key).apply();
+        }
+    }
     @Test public void subtitleStatusDistinguishesExternalAndOff(){
         assertEquals("Subtitles · Off",PlaybackBar.subtitleLabel(Tracks.EMPTY,false,true));
         assertEquals("Subtitles · EXT",PlaybackBar.subtitleLabel(Tracks.EMPTY,true,true));
@@ -251,6 +268,26 @@ public class PlaybackTest {
                 if(!hidden[0])Thread.sleep(50);
             }
             assertTrue("Transport did not hide",hidden[0]);
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue("OK resumes",a.menu.player.getPlayWhenReady()));
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER);inst.waitForIdleSync();
+            screen.onActivity(a->{
+                assertFalse("Enter pauses",a.menu.player.getPlayWhenReady());
+                assertTrue(a.view.isControllerFullyVisible());
+            });
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();
+            screen.onActivity(a->{
+                assertFalse(a.isFinishing());
+                assertFalse(a.view.isControllerFullyVisible());
+            });
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();
+            screen.onActivity(a->{
+                assertFalse(a.isFinishing());
+                assertTrue(a.menu.dialog.isShowing());
+                a.menu.dialog.cancel();
+            });
+            inst.waitForIdleSync();
+            screen.onActivity(a->{assertFalse(a.menu.player.getPlayWhenReady());a.view.hideController();});
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);inst.waitForIdleSync();
             screen.onActivity(a->assertTrue("Down must open controls",a.menu.dialog.isShowing()));
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();
@@ -264,9 +301,11 @@ public class PlaybackTest {
             screen.onActivity(a->{
                 assertTrue("Playback menu did not open",a.menu.dialog.isShowing());
                 ListView panel=a.menu.dialog.getListView();
-                assertEquals("Replay last 15 seconds",panel.getItemAtPosition(2));
+                assertEquals("Resume",panel.getItemAtPosition(0));
+                assertEquals("Replay last 15 seconds",panel.getItemAtPosition(3));
+                assertTrue(a.menu.dialog.getWindow().getAttributes().width<=a.getResources().getDisplayMetrics().widthPixels*.30);
                 assertEquals(android.view.Gravity.RIGHT,a.menu.dialog.getWindow().getAttributes().gravity&android.view.Gravity.HORIZONTAL_GRAVITY_MASK);
-                choose(a,0);
+                choose(a,1);
             });
             inst.waitForIdleSync();
             screen.onActivity(a->{assertEquals(3,a.menu.dialog.getListView().getCount());choose(a,2);});

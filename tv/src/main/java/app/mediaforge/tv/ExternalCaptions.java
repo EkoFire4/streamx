@@ -91,7 +91,7 @@ final class ExternalCaptions {
     void toast(String text){Toast.makeText(host,text,Toast.LENGTH_LONG).show();}
     void start(){
         if(track!=null){display();return;}
-        if(media!=null&&Rules.id(media)&&host.preference("subtitleLookup",2)==1&&choices==null)
+        if(!host.menu.subtitlesOff()&&media!=null&&Rules.id(media)&&host.preference("subtitleLookup",2)==1&&choices==null)
             search(false);
     }
     void search(boolean manual){
