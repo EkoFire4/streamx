@@ -17,7 +17,7 @@ final class Sidebar extends LinearLayout {
     Sidebar(Home h){
         super(h);home=h;setOrientation(VERTICAL);
         setPadding(h.dp(14),h.dp(19),h.dp(12),h.dp(18));
-        brand=h.text("MediaForge",16,WHITE);
+        brand=h.text(h.getString(R.string.app_name),16,WHITE);
         brand.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brand.setLetterSpacing(-.04f);
         brand.setGravity(Gravity.CENTER_VERTICAL);brand.setSingleLine();
         Drawable mark=h.getDrawable(R.drawable.mark);mark.setBounds(0,0,h.dp(28),h.dp(21));
@@ -80,7 +80,7 @@ final class Sidebar extends LinearLayout {
         int width=home.dp(open?171:66);
         if(lp.width==width)return;
         lp.width=width;setLayoutParams(lp);
-        brand.setText(open?"MediaForge":"");
+        brand.setText(open?home.getString(R.string.app_name):"");
         account.setVisibility(open?VISIBLE:INVISIBLE);
         for(int i=0;i<entries.size();i++)entries.get(i).setText(open?labels[i]:"");
     }
