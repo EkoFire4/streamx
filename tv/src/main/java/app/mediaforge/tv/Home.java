@@ -40,6 +40,19 @@ public final class Home extends Activity {
         String gap=getSharedPreferences("prefs",0).getString("posterGap","Standard");
         return dp(normal+("Compact".equals(gap)?-2:"Wide".equals(gap)?4:0));
     }
+    void movePoster(View card,boolean focused,boolean zoom){
+        if(getSharedPreferences("prefs",0).getBoolean("stillPosters",false)){
+            card.animate().cancel();
+            card.setTranslationY(0);
+            card.setScaleX(1f);
+            card.setScaleY(1f);
+            return;
+        }
+        if(zoom){
+            float scale=focused?1.05f:1f;
+            card.animate().scaleX(scale).scaleY(scale).setDuration(140).start();
+        }else card.animate().translationY(focused?-dp(3):0).setDuration(130).start();
+    }
     int posterFocus(){
         switch(getSharedPreferences("prefs",0).getString("posterFocus","Gold")){
             case "Ice blue":return 0xff83d5ff;
@@ -684,13 +697,14 @@ public final class Home extends Activity {
             content.addView(preview,new LinearLayout.LayoutParams(-1,dp(182)));
             choice("posterStroke","Shelf outline",new String[]{"Standard","Thin","Bold"},preview::render);
             choice("posterGap","Poster spacing",new String[]{"Standard","Compact","Wide"},preview::render);
+            toggle("stillPosters","Reduce poster motion",false);
             toggle("amoled","AMOLED black background",false);
             button(content,"Restore appearance defaults",()->new AlertDialog.Builder(this)
                 .setTitle("Restore appearance defaults?")
-                .setMessage("Reset poster size, corners, spacing and focus styling, and turn off AMOLED black for all profiles.")
+                .setMessage("Reset poster size, corners, spacing, motion and focus styling, and turn off AMOLED black for all profiles.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Restore",(dialog,which)->{
                     getSharedPreferences("prefs",0).edit().remove("posterSize").remove("posterEdge")
-                        .remove("posterGap").remove("posterFocus").remove("posterStroke").remove("amoled").apply();
+                        .remove("posterGap").remove("posterFocus").remove("posterStroke").remove("stillPosters").remove("amoled").apply();
                     applyAppearance();
                     restore.run();
                 }).show());

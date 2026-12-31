@@ -133,8 +133,7 @@ final class Cinema {
                 GradientDrawable outline=h.posterBg(focus?Color.TRANSPARENT:0x26000000);
                 if(focus)h.focusRing(outline);
                 view.setBackground(outline);
-                float scale=focus?1.05f:1f;
-                card.animate().scaleX(scale).scaleY(scale).setDuration(140).start();
+                h.movePoster(card,focus,true);
                 if(focus)show(idx);
             });
             tile.setOnKeyListener((v,key,e)->{
