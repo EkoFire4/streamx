@@ -1,3 +1,5 @@
+import {requestLink} from './torbox-link.js';
+import {torBoxFile} from './files.js';
 import {checkTorBoxCache} from './torbox-cache.js';
 import {matchProviderFile} from './files.js';
 import {boundedJson,httpsUrl} from './security.js';
@@ -32,10 +34,12 @@ export async function resolveLibraryTorrent(token,hash,fileIdx,fetcher=fetch,exp
  if(!item)return null;
  const info=await get('torrents/info/'+item.id);
  if(!Array.isArray(info.files)||!Array.isArray(info.links)||info.files.length>10000)return null;
- // Only unambiguous single-file torrents: provider file IDs are not torrent indices.
- if(info.files.length!==1||fileIdx!==0||info.files[0].selected!==1||info.links.length!==1)return null;
- if(expected&&!matchProviderFile([{index:0,path:info.files[0].path?.replace(/^\//,''),sizeBytes:info.files[0].bytes}],expected))return null;
- const url=await realDebrid(token,fetcher).resolve(info.links[0]);
+ const file=info.files[fileIdx];
+ if(file?.selected!==1||(!expected&&info.files.length!==1))return null;
+ if(expected&&!matchProviderFile([{index:fileIdx,path:file.path?.replace(/^\//,''),sizeBytes:file.bytes}],expected))return null;
+ const selected=info.files.filter(f=>f.selected===1);
+ if(selected.length!==info.links.length)return null;
+ const url=await realDebrid(token,fetcher).resolve(info.links[selected.indexOf(file)]);
  if(url.includes(token)||decodeURIComponent(url).includes(token))return null;
  return url;
 }
@@ -53,17 +57,14 @@ export function allDebrid(token,fetcher=fetch){
 
  // Resolve an existing, explicitly selected TorBox library file; never expose API-key permalinks.
 export function torBox(token,fetcher=fetch){
- return {name:'TorBox',async resolve(asset){
- const m=/^torbox:(torrent|web):(\d{1,15}):(\d{1,15})$/.exec(asset);if(!m)throw Error('Invalid asset');
- const kind=m[1]==='torrent'?'torrents':'webdl';
+ return {name:'TorBox',resolve:asset=>resolve(asset,false),playback:asset=>resolve(asset,true)};
+ async function resolve(asset,privatePlayback){
+ const m=/^torbox:(torrent|web|usenet):(\d{1,15}):(\d{1,15})$/.exec(asset);if(!m)throw Error('Invalid asset');
+ const kind={torrent:'torrents',web:'webdl',usenet:'usenet'}[m[1]];
  const u=new URL('https://api.torbox.app/v1/api/'+kind+'/requestdl');
- u.searchParams.set('token',token);u.searchParams.set(m[1]==='torrent'?'torrent_id':'web_id',m[2]);u.searchParams.set('file_id',m[3]);u.searchParams.set('redirect','false');
- const r=await fetcher(u,{redirect:'error',signal:AbortSignal.timeout(2500)});
- if(!r.ok)throw Error('Provider unavailable');
- const data=await boundedJson(r,65536);if(data?.success!==true||typeof data.data!=='string')throw Error('Link unavailable');
- const link=httpsUrl(data.data);if(link.hostname==='api.torbox.app'||link.href.includes(token)||decodeURIComponent(link.href).includes(token))throw Error('Unsafe playback link');
- return link.href;
- }};
+ u.searchParams.set('token',token);u.searchParams.set(m[1]+'_id',m[2]);u.searchParams.set('file_id',m[3]);u.searchParams.set('redirect','false');
+ return requestLink(u,token,fetcher,privatePlayback);
+ }
 }
 
 export function premiumize(token,fetcher=fetch){
@@ -125,14 +126,14 @@ export function userProviders(credentials={},fetcher=fetch){
 }
 
 export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,expected=null){
- if(!/^[a-f0-9]{40}$/i.test(hash)||fileIdx!==0)return null;
+ if(!/^[a-f0-9]{40}$/i.test(hash)||!Number.isSafeInteger(fileIdx)||fileIdx<0||(expected&&expected.index!==fileIdx))return null;
  for(const [name,token] of Object.entries(credentials||{})){
  try{
  if(name==='realDebrid'){
  const url=await resolveLibraryTorrent(token,hash,fileIdx,fetcher,expected);
  if(url)return {url,provider:'Real-Debrid'};
  }
- if(name==='torBox'&&expected?.index===0){
+ if(name==='torBox'&&expected?.index===fileIdx){
  const result=await inspectTorBoxSource(token,hash,expected,fetcher);
  if(result.state==='playable')return {url:result.url,provider:'TorBox'};
  }
@@ -146,17 +147,22 @@ export async function resolveUserTorrent(credentials,hash,fileIdx,fetcher=fetch,
 }
 
 export async function resolveTorBoxLibrary(token,hash,expected,fetcher=fetch){
- if(!/^[a-f0-9]{40}$/i.test(hash)||expected?.index!==0)return null;
- const r=await fetcher('https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=false&limit=100',{headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(2500)});
+ if(!/^[a-f0-9]{40}$/i.test(hash)||!Number.isSafeInteger(expected?.index)||expected.index<0)return null;
+ const r=await fetcher('https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=false&limit=100',{headers:{authorization:'Bearer '+token},redirect:'manual',signal:AbortSignal.timeout(2500)});
  if(!r.ok)return null;
  const data=await boundedJson(r);
  if(data?.success!==true||!Array.isArray(data.data)||data.data.length>100)return null;
  const hits=data.data.filter(x=>typeof x?.hash==='string'&&x.hash.toLowerCase()===hash.toLowerCase()&&x.download_finished===true);
  if(hits.length!==1)return null;
  const item=hits[0];
- if(!Number.isSafeInteger(item.id)||item.id<0||!Array.isArray(item.files)||item.files.length!==1)return null;
- const f=item.files[0];
- if(!Number.isSafeInteger(f?.id)||f.id<0||!matchProviderFile([{index:0,path:f.name,sizeBytes:f.size}],expected))return null;
+ if(!Number.isSafeInteger(item.id)||item.id<0)return null;
+ // TorBox can omit non-video entries. Match sparse lists by unique name.
+ let f=torBoxFile(item.files,expected);
+ if(!f&&Array.isArray(item.files)&&expected.index>=item.files.length&&item.files.length<=10000){
+ const hits=item.files.filter(x=>typeof x?.name==='string'&&matchProviderFile([{index:expected.index,path:expected.path.includes('/')?x.name:x.name.split('/').pop(),sizeBytes:x.size}],expected));
+ if(hits.length===1&&Number.isSafeInteger(hits[0].id)&&hits[0].id>=0&&item.files.filter(x=>x?.id===hits[0].id).length===1)f=hits[0];
+ }
+ if(!f)return null;
  return torBox(token,fetcher).resolve('torbox:torrent:'+item.id+':'+f.id);
 }
 
@@ -179,7 +185,7 @@ export async function resolveTorBoxWebLibrary(token,source,expected,fetcher=fetc
 
 // Separate availability from playback; no account mutation on stream lookup.
 export async function inspectTorBoxSource(token,hash,expected,fetcher=fetch){
- if(!/^[a-f0-9]{40}$/i.test(hash)||expected?.index!==0||typeof expected.path!=='string')return {state:'unknown'};
+ if(!/^[a-f0-9]{40}$/i.test(hash)||(!Number.isSafeInteger(expected?.index)||expected.index<0)||typeof expected.path!=='string')return {state:'unknown'};
  try{const url=await resolveTorBoxLibrary(token,hash,expected,fetcher);if(url)return {state:'playable',url};}catch{}
  const cache=await checkTorBoxCache(token,[hash],fetcher);
  return {state:cache[hash.toLowerCase()]==='cached'?'cached-not-resolved':'unknown'};

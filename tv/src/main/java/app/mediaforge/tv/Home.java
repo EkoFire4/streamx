@@ -1,0 +1,361 @@
+package app.mediaforge.tv;
+
+import android.app.*;
+import android.net.Uri;
+import android.os.*;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.content.*;
+import android.view.*;
+import android.widget.*;
+import android.text.*;
+import org.json.*;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
+
+public final class Home extends Activity {
+    static final int BG=0xff090d15,PANEL=0xff1c2230,GOLD=0xffffcd79,WHITE=0xfffafafa,MUTED=0xffb3bbcc;
+    final ExecutorService pool=Executors.newFixedThreadPool(5);
+    final Handler ui=new Handler(Looper.getMainLooper());
+    final ArrayDeque<Runnable> history=new ArrayDeque<>();
+    LinearLayout content,stage;
+    Sidebar sidebar;
+    int returnIndex=-1;
+    TextView status;
+    ScrollView scroll;
+    int revision;
+    volatile String builtin;
+    final Posters posters=new Posters();
+    interface Work<T>{T get() throws Exception;}
+    interface Result<T>{void show(T data)throws Exception;}
+    int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
+    LinearLayout line(boolean horizontal){
+        LinearLayout l=new LinearLayout(this);l.setOrientation(horizontal?0:1);
+        l.setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.START);return l;
+    }
+    TextView text(String value,int size,int color){
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);
+        t.setPadding(dp(6),dp(4),dp(6),dp(4));return t;
+    }
+    GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setCornerRadius(dp(9));d.setColor(color);return d;}
+    void selectable(TextView v,Runnable action){
+        v.setFocusableInTouchMode(true);v.setFocusable(true);v.setClickable(true);v.setOnClickListener(x->action.run());
+        v.setBackground(bg(PANEL));v.setTextColor(WHITE);
+        v.setOnFocusChangeListener((x,f)->{v.setBackground(bg(f?GOLD:PANEL));v.setTextColor(f?BG:WHITE);});
+    }
+    TextView button(LinearLayout parent,String value,Runnable action){
+        TextView t=text(value,15,WHITE);selectable(t,action);
+        // ScrollView can consume vertical navigation when the next item is
+        // outside its viewport. Route adjacent menu rows explicitly.
+        if(parent==content)t.setOnKeyListener((view,key,event)->{
+            if(event.getAction()!=KeyEvent.ACTION_DOWN||
+                (key!=KeyEvent.KEYCODE_DPAD_DOWN&&key!=KeyEvent.KEYCODE_DPAD_UP))return false;
+            int step=key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1;
+            int index=parent.indexOfChild(view);
+            View next=parent.getChildAt(index+step);
+            if(!(next instanceof TextView)||!next.isFocusable())return false;
+            if(!next.requestFocus())return false;
+            next.requestRectangleOnScreen(new Rect(0,0,next.getWidth(),next.getHeight()));
+            return true;
+        });
+        t.setTypeface(Typeface.create("sans-serif-medium",0));t.setGravity(Gravity.CENTER_VERTICAL);t.setMinHeight(dp(43));
+        t.setPadding(dp(14),dp(8),dp(14),dp(8));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(parent.getOrientation()==0?-2:-1,-2);
+        p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(t,p);return t;
+    }
+    void screen(String title,String subtitle){
+        revision++;posters.reset();stage.setVisibility(View.GONE);stage.removeAllViews();
+        scroll.setVisibility(View.VISIBLE);content.removeAllViews();scroll.scrollTo(0,0);
+        TextView h=text(title,26,WHITE);h.setTypeface(Typeface.DEFAULT_BOLD);content.addView(h);
+        status=text(subtitle,14,MUTED);content.addView(status);
+    }
+    void go(Runnable parent,Runnable next){history.push(parent);next.run();}
+    public void onBackPressed(){if(!history.isEmpty())history.pop().run();else if(!sidebar.hasFocus())sidebar.focusActive();else finish();}
+    void problem(Exception e){status.setText(e instanceof Api.Failure?e.getMessage():"Could not complete this request. Check connection or add-on settings.");}
+    <T> void work(Work<T> job,Result<T> result){
+        int version=revision;
+        pool.execute(()->{
+            try{T data=job.get();ui.post(()->{if(version==revision)try{result.show(data);}catch(Exception e){problem(e);}});}
+            catch(Exception e){ui.post(()->{if(version==revision)problem(e);});}
+        });
+    }
+    public void onCreate(Bundle b){
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        LinearLayout root=line(true);root.setBackgroundColor(BG);
+        sidebar=new Sidebar(this);root.addView(sidebar,new LinearLayout.LayoutParams(dp(171),-1));
+        FrameLayout canvas=new FrameLayout(this);root.addView(canvas,new LinearLayout.LayoutParams(0,-1,1));
+        canvas.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff1b2332,BG,BG}));
+        scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setFocusable(false);
+        content=line(false);content.setPadding(dp(26),dp(25),dp(30),dp(30));scroll.addView(content);
+        canvas.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+        stage=line(false);canvas.addView(stage,new FrameLayout.LayoutParams(-1,-1));
+        setContentView(root);root("movie");sidebar.focusActive();
+    }
+    protected void onDestroy(){revision++;posters.close();pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
+    void root(String type){
+        history.clear();returnIndex=-1;sidebar.select(type.equals("movie")?0:1);
+        catalogs(type,true);
+    }
+    void catalogs(String type,boolean featured){
+        screen(featured?(type.equals("movie")?"Movies":"TV series"):"Collections","Loading catalogue…");
+        button(content,"Search by title or IMDb ID",()->go(()->catalogs(type,featured),this::search));
+        work(()->{
+            String custom=Vault.read(this,"catalog");
+            if(custom==null&&builtin==null)builtin=Addons.defaults();
+            String base=custom==null?builtin:custom;
+            return new Object[]{base,Api.get(base+"manifest.json")};
+        },data->{
+            String base=(String)data[0];JSONObject m=(JSONObject)data[1];JSONArray rows=m.getJSONArray("catalogs");
+            status.setText((base.startsWith(Addons.HONEY+"/")?"HoneyForge":m.optString("name","Catalogue"))+"   /   Choose a collection");
+            boolean first=true;
+            for(int i=0;i<rows.length();i++){
+                JSONObject row=rows.getJSONObject(i);if(!type.equals(row.optString("type")))continue;
+                String name=row.getString("name"),id=row.getString("id");
+                if(featured){collection(base,type,name,id,0);return;}
+                TextView b=button(content,name,()->go(()->catalogs(type,false),()->collection(base,type,name,id,0)));
+                if(first){b.requestFocus();first=false;}
+            }
+            if(first)status.setText("No collections of this type. Try Search.");
+        });
+    }
+    void collection(String base,String type,String name,String id,int skip){
+        screen(name,"Loading collection…");
+        Runnable restore=()->collection(base,type,name,id,skip);
+        Runnable browse=()->{history.clear();go(restore,()->catalogs(type,false));};
+        button(content,"Collections",browse);
+        work(()->Api.get(base+"catalog/"+type+"/"+android.net.Uri.encode(id)+(skip==0?"":"/skip="+skip)+".json").getJSONArray("metas"),
+            list->new Cinema(this,type,name,restore,browse).render(list,()->go(restore,()->collection(base,type,name,id,skip+list.length()))));
+    }
+    EditText input(String hint,boolean secret){
+        EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setHintTextColor(MUTED);e.setTextColor(WHITE);
+        e.setTextSize(17);e.setSaveEnabled(false);
+        if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        if(Build.VERSION.SDK_INT>=26)e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        content.addView(e,new LinearLayout.LayoutParams(-1,dp(55)));return e;
+    }
+    void search(){
+        screen("Search","Cinemeta   /   Pick Movies or Series. You can also enter a direct episode ID.");
+        EditText q=input("Title, tt2285752 or tt1234567:1:2",false);
+        LinearLayout row=line(true);content.addView(row);
+        for(String type:new String[]{"movie","series"})button(row,type.equals("movie")?"Movies":"Series",()->{
+            String value=q.getText().toString().trim();
+            if(value.isEmpty())return;
+            if(Rules.id(value))go(this::search,()->openTitle(value,type,value));
+            else go(this::search,()->results(type,value));
+        });
+        q.requestFocus();
+    }
+    void results(String type,String value){
+        screen(value,"Searching Cinemeta…");
+        work(()->Api.search(type,value),list->titles(list,type,()->results(type,value),null));
+    }
+    String clean(String s){return s.replaceAll("(?i)(?:https?|stremio)://\\S+","[link]").replaceAll("[\\p{Cntrl}]"," ");}
+    void titles(JSONArray list,String type,Runnable parent,Runnable more)throws Exception{
+        int count=0;LinearLayout strip=null;
+        int columns=5;
+        for(int i=0;i<list.length()&&count<150;i++){
+            JSONObject m=list.getJSONObject(i);
+            String id=m.optString("imdb_id",m.optString("id"));
+            if(!id.matches("tt[0-9]{7,12}"))continue;
+            String title=m.optString("name",id);
+            if(count%columns==0){strip=line(true);content.addView(strip,new LinearLayout.LayoutParams(-1,-2));}
+            LinearLayout card=line(false);
+            card.setFocusableInTouchMode(true);card.setFocusable(true);card.setClickable(true);card.setPadding(dp(5),dp(5),dp(5),dp(5));
+            card.setBackground(bg(PANEL));
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
+            params.setMargins(dp(4),dp(5),dp(4),dp(5));strip.addView(card,params);
+            ImageView art=new ImageView(this);art.setBackgroundColor(BG);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(art,new LinearLayout.LayoutParams(-1,dp(196)));
+            posters.fetch(art,m.optString("poster",""));
+            TextView label=text(title,14,WHITE);label.setLines(2);label.setEllipsize(TextUtils.TruncateAt.END);
+            card.addView(label);
+            String details=title+"   "+m.optString("releaseInfo","");
+            card.setContentDescription(details);
+            card.setOnClickListener(v->go(parent,()->openTitle(id,type,title)));
+            card.setOnFocusChangeListener((v,focus)->{
+                v.setBackground(bg(focus?GOLD:PANEL));label.setTextColor(focus?BG:WHITE);
+                if(focus)status.setText(details);
+            });
+            if(count++==0)card.requestFocus();
+        }
+        if(strip!=null)while(strip.getChildCount()<columns)strip.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        status.setText(count==0?"No matching titles with IMDb IDs.":count+" titles   /   Select to browse sources");
+        if(count>=20&&more!=null)button(content,"Next page  →",more);
+    }
+    void openTitle(String id,String type,String title){
+        if(type.equals("movie")||id.contains(":")){sources(id,title);return;}
+        screen(title,"Loading seasons…");
+        work(()->Api.episodes(id),episodes->{
+            TreeSet<Integer> seasons=new TreeSet<>();
+            for(int i=0;i<episodes.length();i++)seasons.add(episodes.getJSONObject(i).optInt("season",0));
+            status.setText(seasons.isEmpty()?"No episode information available.":"Choose season");
+            for(int season:seasons){
+                TextView v=button(content,season==0?"Specials":"Season "+season,()->go(()->openTitle(id,type,title),()->episodes(id,title,episodes,season)));
+                if(season==seasons.first())v.requestFocus();
+            }
+        });
+    }
+    void episodes(String id,String title,JSONArray episodes,int season){
+        screen(title,"Season "+season);
+        boolean first=true;
+        for(int i=0;i<episodes.length();i++){
+            JSONObject e=episodes.optJSONObject(i);if(e==null||season!=e.optInt("season",-1))continue;
+            int number=e.optInt("episode",-1);if(number<0)continue;
+            String label="S"+season+" E"+number+"   "+e.optString("title","");
+            TextView v=button(content,label,()->go(()->episodes(id,title,episodes,season),()->sources(id+":"+season+":"+number,title+" · "+label)));
+            if(first){v.requestFocus();first=false;}
+        }
+    }
+    void sources(String id,String title){
+        screen(title,"Choose a provider for media you are authorised to access.");
+        work(()->Addons.installed(this),addons->{
+            TextView b=button(content,"MediaForge   /   Play and download",()->go(()->sources(id,title),()->streams(id,title,null)));
+            b.requestFocus();
+            for(String base:addons)button(content,Uri.parse(base).getHost()+"   /   Play",()->go(()->sources(id,title),()->streams(id,title,base)));
+            button(content,"Connect account or install add-on",()->go(()->sources(id,title),this::settings));
+        });
+    }
+    void streams(String id,String title,String base){
+        screen(title,"Checking available sources…");
+        work(()->base==null?Api.sources(this,id):Addons.direct(base,id),list->{
+            status.setText(list.length()==0?"No compatible sources. Try another provider.":list.length()+" sources   /   Choose a file");
+            for(int i=0;i<list.length();i++){
+                JSONObject s=list.getJSONObject(i);
+                TextView b=button(content,clean(s.getString("label")),()->go(()->streams(id,title,base),()->actions(title,s)));
+                if(i==0)b.requestFocus();
+            }
+        });
+    }
+    void actions(String title,JSONObject s){
+        screen(title,clean(s.optString("label")));
+        button(content,"▶   Play now",()->startActivity(new Intent(this,Player.class).putExtra("url",s.optString("url")))).requestFocus();
+        if(s.optLong("size")>0&&Rules.ticket(s.optString("url"))){
+            button(content,"↓   Download for offline viewing",()->{
+                if(!Transfers.running.isEmpty()){status.setText("Pause your current download first.");return;}
+                try{
+                    String id=UUID.randomUUID().toString();
+                    JSONObject job=new JSONObject(s.toString()).put("job",id).put("title",title).put("dir",storage().getAbsolutePath());
+                    Vault.save(this,"job-"+id,job.toString());
+                    Transfers.launch(this,id);history.clear();downloads();
+                }catch(Exception e){problem(e);}
+            });
+            content.addView(text("Play or save adds the cached file to TorBox if needed. Storage is set in Settings.",14,MUTED));
+        }
+    }
+    File storage()throws Exception{
+        String saved=getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath());
+        for(File f:Transfers.locations(this))if(f.getAbsolutePath().equals(saved))return f;
+        throw new Api.Failure("Reconnect storage or select Internal in Settings.");
+    }
+    void settings(){
+        sidebar.select(4);
+        screen("Settings","Use your Fire TV phone keyboard to enter private links. Never share them.");
+        boolean connected=getSharedPreferences("secure",0).contains("account");
+        button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(this::settings,()->setup(0))).requestFocus();
+        if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
+        button(content,"Import HoneyForge or another catalogue",()->go(this::settings,()->setup(1)));
+        if(getSharedPreferences("secure",0).contains("catalog"))button(content,"Restore default HoneyForge rows",()->forget("catalog"));
+        button(content,"Add Stremio stream add-on",()->go(this::settings,()->setup(2)));
+        button(content,"Manage installed stream add-ons",()->go(this::settings,this::manage));
+        content.addView(text("Download location   /   App files are removed on uninstall",15,MUTED));
+        for(File dir:Transfers.locations(this)){
+            boolean active=dir.getAbsolutePath().equals(getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath()));
+            String label=(dir.equals(getFilesDir())?"Internal":"USB / removable")+"   ·   "+android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace())+" free";
+            button(content,(active?"✓   ":"")+label,()->{getSharedPreferences("prefs",0).edit().putString("storage",dir.getAbsolutePath()).apply();settings();});
+        }
+    }
+    void forget(String key){
+        try{Vault.save(this,key,null);settings();}catch(Exception e){problem(e);}
+    }
+    void manage(){
+        screen("Stream add-ons","Select an add-on to remove it.");
+        work(()->Addons.installed(this),list->{
+            if(list.isEmpty())status.setText("No extra add-ons installed.");
+            for(String base:list)button(content,"Remove  ·  "+Uri.parse(base).getHost(),()->{
+                try{list.remove(base);Vault.save(this,"addons",new JSONArray(list).toString());manage();}
+                catch(Exception e){problem(e);}
+            });
+        });
+    }
+    void setup(int mode){
+        screen(new String[]{"Connect MediaForge","Catalogue","Stream add-on"}[mode],
+            mode==0?"Paste your private MediaForge manifest URL or its 64-character installation token. Do not enter a debrid API key.":
+            "Only install trusted HTTPS add-ons. They receive requests directly from this device.");
+        EditText field=input("Private manifest link",true);
+        button(content,"Verify and save",()->{
+            String raw=field.getText().toString().trim();status.setText("Checking manifest…");
+            work(()->{
+                if(mode==0){
+                    String account;
+                    try{account=Rules.account(raw);}catch(Exception e){throw new Api.Failure("Use the private link from mediaforge.ekoile123.workers.dev");}
+                    Api.get(Rules.BASE+"/u-"+account+"/manifest.json").getString("id");
+                    Vault.save(this,"account",account);
+                }else{
+                    String base=Addons.base(raw);
+                    JSONObject m=Api.get(base+"manifest.json");
+                    if(mode==1){
+                        if(m.optJSONArray("catalogs")==null||m.getJSONArray("catalogs").length()==0)throw new Api.Failure("No catalogue rows in this manifest.");
+                        Vault.save(this,"catalog",base);
+                    }else{
+                        if(!Addons.streams(m))throw new Api.Failure("No stream resource. Try importing as a catalogue.");
+                        List<String> list=Addons.installed(this);
+                        if(!list.contains(base))list.add(base);
+                        Vault.save(this,"addons",new JSONArray(list).toString());
+                    }
+                }
+                return true;
+            },ok->{field.setText("");onBackPressed();status.setText("Saved securely on this device.");});
+        });
+        field.requestFocus();
+    }
+    void downloads(){
+        sidebar.select(3);
+        screen("Downloads",Transfers.message.isEmpty()?"Movies and episodes saved on this device":Transfers.message);
+        int version=revision;
+        boolean first=true;
+        for(String key:getSharedPreferences("secure",0).getAll().keySet()){
+            if(!key.startsWith("job-"))continue;
+            try{
+                String id=key.substring(4);
+                JSONObject job=Transfers.load(this,id);
+                File done=Transfers.file(this,job,true),part=Transfers.file(this,job,false);
+                boolean saved=done.isFile()&&done.length()==job.getLong("size");
+                boolean active=Transfers.running.equals(id);
+                content.addView(text(job.getString("title"),18,WHITE));
+                TextView info=text(saved?"Offline  ·  "+job.getString("file"):"Paused",14,MUTED);content.addView(info);
+                LinearLayout row=line(true);content.addView(row);
+                TextView primary;
+                if(saved)primary=button(row,"Play offline",()->startActivity(new Intent(this,Player.class).putExtra("job",id)));
+                else if(active)primary=button(row,"Pause",Transfers::pause);
+                else primary=button(row,"Resume",()->{
+                    if(Transfers.running.isEmpty()){Transfers.launch(this,id);ui.postDelayed(()->{if(revision==version)downloads();},400);}
+                    else status.setText("Pause your current download first.");
+                });
+                if(!active)button(row,saved?"Delete":"Cancel download",()->new AlertDialog.Builder(this).setMessage("Remove this file and download record?").setNegativeButton("Keep",null).setPositiveButton("Remove",(d,w)->{
+                    try{Transfers.remove(this,id);downloads();}catch(Exception e){problem(e);}
+                }).show());
+                if(first){primary.requestFocus();first=false;}
+                if(!saved){
+                    ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                    content.addView(bar,new LinearLayout.LayoutParams(-1,dp(14)));
+                    long size=job.getLong("size");
+                    Runnable update=new Runnable(){public void run(){
+                        if(version!=revision)return;
+                        if(active!=Transfers.running.equals(id)||(done.exists()&&done.length()==size)){downloads();return;}
+                        long bytes=active?Transfers.progress:part.length();
+                        bar.setProgress((int)(100.0*bytes/size));
+                        info.setText((active?Transfers.message:"Paused")+"  ·  "+bar.getProgress()+"%  ·  "+bytes/1000000+" / "+size/1000000+" MB");
+                        ui.postDelayed(this,750);
+                    }};
+                    ui.postDelayed(update,150);
+                }
+            }catch(Exception e){problem(e);}
+        }
+        if(first){
+            content.addView(text("No local files available. Choose a TorBox source to save a title.",16,MUTED));
+            button(content,"Browse movies",()->root("movie")).requestFocus();
+        }
+    }
+}

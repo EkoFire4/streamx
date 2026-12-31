@@ -8,7 +8,7 @@ export async function checkTorBoxCache(token,hashes,fetcher=fetch){
  try{
  const u=new URL('https://api.torbox.app/v1/api/torrents/checkcached');
  u.searchParams.set('hash',unique.join(','));u.searchParams.set('format','list');
- const r=await fetcher(u,{headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(2500)});
+ const r=await fetcher(u,{headers:{authorization:'Bearer '+token},redirect:'manual',signal:AbortSignal.timeout(2500)});
  if(!r.ok)return result;
  const d=await boundedJson(r,262144);
  if(d?.success!==true||!Array.isArray(d.data))return result;

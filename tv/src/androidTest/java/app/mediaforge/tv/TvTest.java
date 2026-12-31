@@ -1,0 +1,87 @@
+package app.mediaforge.tv;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.platform.app.InstrumentationRegistry;
+import android.content.Context;
+import org.junit.Test;
+import static org.junit.Assert.*;
+public class TvTest {
+    @Test public void cinemaRemote() throws Exception {
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        org.json.JSONArray titles=new org.json.JSONArray("[{id:'tt1234567',name:'First'},{id:'tt7654321',name:'Second'}]");
+        java.util.concurrent.CountDownLatch layout=new java.util.concurrent.CountDownLatch(1);
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                a.screen("Movies","Popular");
+                a.sidebar.focusActive();
+                a.stage.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->layout.countDown());
+                try{new Cinema(a,"movie","Popular",()->{},()->{}).render(titles,null);}
+                catch(Exception ex){throw new AssertionError(ex);}
+            });
+            assertTrue(layout.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            inst.waitForIdleSync();
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
+            screen.onActivity(a->assertTrue(((android.widget.TextView)a.getCurrentFocus()).getText().toString().contains("View sources")));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+            screen.onActivity(a->assertEquals("First",a.getCurrentFocus().getContentDescription()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
+            screen.onActivity(a->assertEquals("Second",a.getCurrentFocus().getContentDescription()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_LEFT);
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_LEFT);
+            screen.onActivity(a->assertTrue(a.sidebar.hasFocus()));
+        }
+    }
+    @Test public void offlinePlayback() throws Exception {
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Context c=inst.getTargetContext();
+        String id=java.util.UUID.randomUUID().toString();
+        org.json.JSONObject job=new org.json.JSONObject().put("dir",c.getFilesDir().getAbsolutePath()).put("job",id);
+        java.io.File file=Transfers.file(c,job,true);
+        try(java.io.InputStream in=inst.getContext().getAssets().open("probe.mp4");java.io.FileOutputStream out=new java.io.FileOutputStream(file)){
+            byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+        }
+        Vault.save(c,"job-"+id,job.put("size",file.length()).put("title","Test").toString());
+        try(ActivityScenario<Player> scenario=ActivityScenario.launch(new android.content.Intent(c,Player.class).putExtra("job",id))){
+            java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+            scenario.onActivity(a->{
+                androidx.media3.common.Player player=((androidx.media3.ui.PlayerView)((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0)).getPlayer();
+                if(player.getVideoSize().width>0&&player.isPlaying())latch.countDown();
+                player.addListener(new androidx.media3.common.Player.Listener(){
+                    public void onRenderedFirstFrame(){latch.countDown();}
+                });
+            });
+            assertTrue(latch.await(20,java.util.concurrent.TimeUnit.SECONDS));
+        }finally{Transfers.remove(c,id);}
+    }
+    @Test public void navigation() throws Exception {
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        java.util.concurrent.CountDownLatch layout=new java.util.concurrent.CountDownLatch(1);
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                assertNotNull("Launch must focus a navigation item",a.getCurrentFocus());
+                a.settings();
+                a.content.getChildAt(3).addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->layout.countDown());
+            });
+            assertTrue("Settings layout",layout.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue("Connect button must have focus",a.content.getChildAt(2).hasFocus()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+            inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue("D-pad must select the next action",a.content.getChildAt(3).hasFocus()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_UP);
+            inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue("D-pad must return to Connect",a.content.getChildAt(2).hasFocus()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+            inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue("Select opens account entry",a.getCurrentFocus() instanceof android.widget.EditText));
+        }
+    }
+    @Test public void manifestsAndSecrets() throws Exception{
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Vault.save(c,"test","private-fixture");
+        assertFalse(c.getSharedPreferences("secure",0).getString("test","").contains("private-fixture"));
+        assertEquals("private-fixture",Vault.read(c,"test"));
+        Vault.save(c,"test",null);
+        assertEquals("https://example.org/a/test/",Addons.base("stremio://example.org/a/test/manifest.json"));
+        assertFalse(Addons.https("http://example.org"));
+    }
+}
