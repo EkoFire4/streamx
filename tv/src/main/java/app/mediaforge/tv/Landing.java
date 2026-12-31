@@ -274,7 +274,7 @@ final class Landing {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(h.dp(resume||a.offline?168:h.posterSize(99)),h.dp(resume||a.offline?95:h.posterSize(148)));
             lp.setMargins(h.posterGap(5),h.dp(4),h.posterGap(5),h.dp(10));strip.addView(card,lp);cards.add(card);
             ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(image);
-            TextView name=label(a.name,12,WHITE,2);name.setPadding(h.dp(8),h.dp(8),h.dp(8),h.dp(10));
+            TextView name=label(a.name,resume||a.savedTitle||a.offline?12:h.posterTitleSize(),WHITE,2);name.setPadding(h.dp(8),h.dp(8),h.dp(8),h.dp(10));
             name.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xff090d15,0x00000000}));
             card.addView(name,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
             boolean pinned=h.posterTitles()&&!resume&&!a.savedTitle&&!a.offline;

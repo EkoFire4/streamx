@@ -162,3 +162,7 @@ Settings → Appearance → Reduce poster motion keeps posters stationary on foc
 ### Catalogue titles (4.9.0)
 
 Settings → Appearance → Always show catalogue poster titles adds up to two lines over a dark fade on Home catalogue shelves, Movies and Series. The setting is off by default. Continue Watching and offline cards retain their own labels.
+
+### Catalogue title size (4.10.0)
+
+Settings → Appearance → Catalogue title size changes the live preview and Home catalogue captions without changing poster dimensions. Choose Standard, Large or Extra large. Enable Always show catalogue poster titles for captions on Movies and Series. Long titles still use up to two lines.

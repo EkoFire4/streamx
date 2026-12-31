@@ -10,6 +10,30 @@ public class TvTest {
         assertEquals("abc-123_XYZ",Trailer.video(new org.json.JSONObject("{trailerStreams:[{ytId:'abc-123_XYZ'}]}")));
         assertEquals("cdx31ak4KbQ",Trailer.video(new org.json.JSONObject("{trailers:[{source:'cdx31ak4KbQ',type:'Trailer'}]}")));
     }
+    @Test public void catalogueTextScalesWithoutResizingPosters(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                String old=prefs.getString("posterTitleSize",null);
+                try{
+                    prefs.edit().remove("posterTitleSize").apply();
+                    Home.PosterPreview preview=a.new PosterPreview();
+                    android.widget.TextView original=(android.widget.TextView)preview.getChildAt(1);
+                    assertEquals(12,a.posterTitleSize());
+                    prefs.edit().putString("posterTitleSize","Large").apply();
+                    assertEquals(14,a.posterTitleSize());
+                    prefs.edit().putString("posterTitleSize","Extra large").apply();
+                    preview.render();
+                    android.widget.TextView sample=(android.widget.TextView)preview.getChildAt(1);
+                    assertTrue(sample.getTextSize()>original.getTextSize());
+                    assertEquals(original.getLayoutParams().height,sample.getLayoutParams().height);
+                    android.widget.FrameLayout card=new android.widget.FrameLayout(a);
+                    a.addPosterTitle(card,"Example");
+                    assertEquals(sample.getTextSize(),((android.widget.TextView)card.getChildAt(0)).getTextSize(),0f);
+                }finally{prefs.edit().putString("posterTitleSize",old).apply();}
+            });
+        }
+    }
     @Test public void catalogueTitleDoesNotTakeFocus(){
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(a->{

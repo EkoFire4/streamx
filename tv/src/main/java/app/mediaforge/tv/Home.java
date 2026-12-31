@@ -53,11 +53,18 @@ public final class Home extends Activity {
             card.animate().scaleX(scale).scaleY(scale).setDuration(140).start();
         }else card.animate().translationY(focused?-dp(3):0).setDuration(130).start();
     }
+    int posterTitleSize(){
+        switch(getSharedPreferences("prefs",0).getString("posterTitleSize","Standard")){
+            case "Large":return 14;
+            case "Extra large":return 16;
+            default:return 12;
+        }
+    }
     boolean posterTitles(){
         return getSharedPreferences("prefs",0).getBoolean("posterTitles",false);
     }
     void addPosterTitle(FrameLayout card,String title){
-        TextView label=text(title,12,WHITE);
+        TextView label=text(title,posterTitleSize(),WHITE);
         label.setMaxLines(2);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         label.setPadding(dp(8),dp(18),dp(8),dp(10));
@@ -566,7 +573,8 @@ public final class Home extends Activity {
             int[] colors={0xff285965,0xff884533,0xff414378};
             String[] titles={"TIDE","EMBER","ORBIT"};
             for(int i=0;i<titles.length;i++){
-                TextView card=text(titles[i],12,WHITE);
+                TextView card=text(titles[i],posterTitleSize(),WHITE);
+                card.setSingleLine();card.setEllipsize(TextUtils.TruncateAt.END);
                 card.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
                 card.setPadding(0,0,0,dp(14));
                 card.setLetterSpacing(.12f);
@@ -708,6 +716,7 @@ public final class Home extends Activity {
             choice("posterEdge","Poster corners",new String[]{"Rounded","Square","Soft"},preview::render);
             choice("posterFocus","Focus colour",new String[]{"Gold","Ice blue","Mint","Lavender","White"},preview::render);
             content.addView(preview,new LinearLayout.LayoutParams(-1,dp(182)));
+            choice("posterTitleSize","Catalogue title size",new String[]{"Standard","Large","Extra large"},preview::render);
             choice("posterStroke","Shelf outline",new String[]{"Standard","Thin","Bold"},preview::render);
             choice("posterGap","Poster spacing",new String[]{"Standard","Compact","Wide"},preview::render);
             toggle("posterTitles","Always show catalogue poster titles",false);
@@ -718,7 +727,7 @@ public final class Home extends Activity {
                 .setMessage("Reset poster titles, size, corners, spacing, motion and focus styling, and turn off AMOLED black for all profiles.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Restore",(dialog,which)->{
                     getSharedPreferences("prefs",0).edit().remove("posterSize").remove("posterEdge")
-                        .remove("posterGap").remove("posterFocus").remove("posterStroke").remove("posterTitles").remove("stillPosters").remove("amoled").apply();
+                        .remove("posterGap").remove("posterFocus").remove("posterStroke").remove("posterTitleSize").remove("posterTitles").remove("stillPosters").remove("amoled").apply();
                     applyAppearance();
                     restore.run();
                 }).show());
