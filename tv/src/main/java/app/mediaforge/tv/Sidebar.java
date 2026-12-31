@@ -1,0 +1,117 @@
+package app.mediaforge.tv;
+
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.view.*;
+import android.widget.*;
+import java.util.ArrayList;
+import static app.mediaforge.tv.Home.*;
+
+final class Sidebar extends LinearLayout {
+    private final Home home;
+    private final ArrayList<TextView> entries=new ArrayList<>();
+    private final String[] labels={"Movies","Series","Search","Downloads","Settings"};
+    private int active;
+    private final TextView account;
+
+    Sidebar(Home h){
+        super(h);home=h;setOrientation(VERTICAL);
+        setPadding(h.dp(14),h.dp(19),h.dp(12),h.dp(18));
+        setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff141822,0xff0d1018,0xff111520}));
+        TextView brand=h.text("MediaForge",16,WHITE);
+        brand.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brand.setLetterSpacing(-.04f);
+        brand.setGravity(Gravity.CENTER_VERTICAL);brand.setSingleLine();
+        Icon mark=new Icon(5);mark.setBounds(0,0,h.dp(25),h.dp(25));mark.tint=GOLD;
+        brand.setCompoundDrawables(mark,null,null,null);brand.setCompoundDrawablePadding(h.dp(7));
+        addView(brand,new LayoutParams(-1,h.dp(42)));
+        addView(new Space(h),new LayoutParams(-1,0,.45f));
+        for(int i=0;i<labels.length;i++){
+            final int index=i;
+            if(i==3){
+                View rule=new View(h);rule.setBackgroundColor(0x20ffffff);
+                LayoutParams rp=new LayoutParams(-1,1);rp.setMargins(h.dp(10),h.dp(14),h.dp(10),h.dp(14));addView(rule,rp);
+            }
+            TextView v=h.text(labels[i],14,WHITE);entries.add(v);
+            v.setId(View.generateViewId());
+            v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            v.setFocusableInTouchMode(true);v.setClickable(true);v.setSingleLine();
+            v.setGravity(Gravity.CENTER_VERTICAL);v.setPadding(h.dp(11),0,h.dp(4),0);
+            Icon icon=new Icon(i);icon.setBounds(0,0,h.dp(18),h.dp(18));
+            v.setCompoundDrawables(icon,null,null,null);v.setCompoundDrawablePadding(h.dp(10));
+            LayoutParams lp=new LayoutParams(-1,h.dp(42));lp.setMargins(0,h.dp(3),0,h.dp(3));addView(v,lp);
+            v.setOnFocusChangeListener((view,focus)->paint(index));
+            v.setOnClickListener(view->{
+                select(index);
+                h.history.clear();
+                switch(index){
+                    case 0:h.root("movie");break;
+                    case 1:h.root("series");break;
+                    case 2:h.search();break;
+                    case 3:h.downloads();break;
+                    case 4:h.settings();break;
+                }
+            });
+            v.setOnKeyListener((view,key,e)->{
+                if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                if(key==KeyEvent.KEYCODE_DPAD_RIGHT){
+                    View target=h.stage.getVisibility()==VISIBLE?h.stage:h.content;
+                    ArrayList<View> candidates=target.getFocusables(FOCUS_FORWARD);
+                    for(View child:candidates)if(child!=target&&child.isShown()&&child.isClickable()&&child.requestFocus())return true;
+                }
+                return false;
+            });
+        }
+        addView(new Space(h),new LayoutParams(-1,0,1f));
+        account=h.text("",11,MUTED);account.setSingleLine();addView(account);
+        select(0);
+    }
+    void select(int index){
+        active=index;
+        for(int i=0;i<entries.size();i++)paint(i);
+        boolean linked=home.getSharedPreferences("secure",0).contains("account");
+        account.setText(linked?"●   Connected":"○   Connect in Settings");
+        account.setTextColor(linked?0xff83d6ba:MUTED);
+    }
+    void focusActive(){entries.get(active).requestFocus();}
+    private void paint(int index){
+        TextView v=entries.get(index);
+        boolean focus=v.hasFocus(),chosen=active==index;
+        int ink=focus?BG:chosen?GOLD:MUTED;
+        v.setBackground(home.bg(focus?GOLD:chosen?0x22f5bf62:Color.TRANSPARENT));
+        v.setTextColor(ink);v.setSelected(chosen);
+        Icon icon=(Icon)v.getCompoundDrawables()[0];icon.tint=ink;icon.invalidateSelf();
+    }
+    static final class Icon extends Drawable {
+        final int id;int tint;
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Icon(int id){this.id=id;}
+        public void draw(Canvas c){
+            Rect r=getBounds();c.save();c.translate(r.left,r.top);c.scale(r.width()/24f,r.height()/24f);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setColor(tint);
+            switch(id){
+            case 0:
+                c.drawRoundRect(2,4,22,20,3,3,p);c.drawLine(3,9,21,9,p);
+                for(int x=5;x<21;x+=6)c.drawLine(x,4,x-3,9,p);break;
+            case 1:
+                c.drawRoundRect(2,4,22,17,3,3,p);c.drawLine(8,21,16,21,p);break;
+            case 2:
+                c.drawCircle(10,10,7.3f,p);c.drawLine(15.5f,15.5f,22,22,p);break;
+            case 3:
+                c.drawLine(12,2,12,15,p);c.drawLine(6,10,12,16,p);c.drawLine(12,16,18,10,p);
+                c.drawLine(4,21,20,21,p);break;
+            case 4:
+                for(int i=0;i<3;i++){int y=5+i*7,x=i==1?15:9;
+                    c.drawLine(3,y,x-2.5f,y,p);c.drawLine(x+2.5f,y,21,y,p);c.drawCircle(x,y,2.5f,p);}break;
+            case 5:
+                p.setStyle(Paint.Style.FILL);
+                Path path=new Path();path.moveTo(1,21);path.lineTo(1,3);path.lineTo(5,3);path.lineTo(12,11);
+                path.lineTo(19,3);path.lineTo(23,3);path.lineTo(23,21);path.lineTo(18,21);path.lineTo(18,11);
+                path.lineTo(12,18);path.lineTo(6,11);path.lineTo(6,21);path.close();c.drawPath(path,p);break;
+            }
+            c.restore();
+        }
+        public void setAlpha(int a){p.setAlpha(a);}
+        public void setColorFilter(ColorFilter f){p.setColorFilter(f);}
+        public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    }
+}

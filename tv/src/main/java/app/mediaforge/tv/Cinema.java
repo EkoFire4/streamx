@@ -1,0 +1,145 @@
+package app.mediaforge.tv;
+
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.text.TextUtils;
+import android.view.*;
+import android.widget.*;
+import org.json.*;
+import java.util.*;
+import static app.mediaforge.tv.Home.*;
+
+/** One collection, with a backdrop that follows the focused poster. */
+final class Cinema {
+    private final Home h;
+    private final String type,name;
+    private final ArrayList<JSONObject> films=new ArrayList<>();
+    private final ArrayList<TextView> tiles=new ArrayList<>();
+    private final Runnable restore,collections;
+    private TextView title,meta,summary,position,primary;
+    private ImageView art;
+    private int current;
+    private Runnable pending;
+    private final int generation;
+
+    Cinema(Home home,String type,String name,Runnable restore,Runnable collections){
+        this.h=home;this.type=type;this.name=name;this.restore=restore;this.collections=collections;generation=h.revision;
+    }
+    private TextView label(String s,int sp,int color,int lines){
+        TextView t=h.text(s,sp,color);t.setIncludeFontPadding(false);t.setMaxLines(lines);
+        t.setEllipsize(TextUtils.TruncateAt.END);t.setPadding(0,0,0,0);return t;
+    }
+    private void shade(FrameLayout frame,GradientDrawable.Orientation dir,int... colors){
+        View veil=new View(h);veil.setBackground(new GradientDrawable(dir,colors));frame.addView(veil,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void show(int index){
+        current=index;
+        JSONObject m=films.get(index);
+        String text=m.optString("name","Untitled");
+        title.setText(text);title.setTextSize(text.length()>32?26:34);
+        ArrayList<String> bits=new ArrayList<>();
+        String score=m.optString("imdbRating","");
+        if(score.matches("[0-9]+(\\.[0-9]+)?"))bits.add("★ "+score);
+        String year=m.optString("releaseInfo",m.optString("year",""));
+        if(!year.isEmpty())bits.add(year);
+        String runtime=m.optString("runtime","");
+        if(!runtime.isEmpty())bits.add(runtime);
+        JSONArray genres=m.optJSONArray("genres");
+        if(genres==null)genres=m.optJSONArray("genre");
+        if(genres!=null)for(int j=0;j<Math.min(2,genres.length());j++)bits.add(genres.optString(j));
+        meta.setText(TextUtils.join("    ·    ",bits));
+        summary.setText(m.optString("description",""));
+        position.setText((index+1)+"   /   "+films.size());
+        if(pending!=null)h.ui.removeCallbacks(pending);
+        pending=()->{if(generation==h.revision)h.posters.backdrop(art,m.optString("background",m.optString("poster","")));};
+        h.ui.postDelayed(pending,100);
+    }
+    private String id(JSONObject m){return m.optString("imdb_id",m.optString("id",""));}
+    private void open(){
+        JSONObject m=films.get(current);
+        int selected=current;
+        h.go(()->{h.returnIndex=selected;restore.run();},()->h.openTitle(id(m),type,m.optString("name",id(m))));
+    }
+    void render(JSONArray list,Runnable more)throws Exception{
+        for(int i=0;i<list.length()&&films.size()<80;i++){
+            JSONObject m=list.optJSONObject(i);
+            if(m!=null&&id(m).matches("tt[0-9]{7,12}"))films.add(m);
+        }
+        if(films.isEmpty()){h.status.setText("No IMDb titles here. Choose another collection.");return;}
+        boolean inMenu=h.sidebar.hasFocus();
+        LinearLayout stage=h.stage;stage.removeAllViews();stage.setVisibility(View.VISIBLE);h.scroll.setVisibility(View.GONE);
+        int height=h.getResources().getConfiguration().screenHeightDp;
+        int railHeight=Math.max(122,Math.min(205,(int)(height*.337f)));
+        FrameLayout frame=new FrameLayout(h);
+        stage.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
+        frame.setBackground(new GradientDrawable(GradientDrawable.Orientation.BL_TR,new int[]{BG,0xff273549,0xff765842}));
+        art=new ImageView(h);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        frame.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        shade(frame,GradientDrawable.Orientation.LEFT_RIGHT,BG,0xf5090d15,0xb8090d15,0x40090d15,0x08090d15);
+        shade(frame,GradientDrawable.Orientation.BOTTOM_TOP,BG,0x95090d15,0x09090d15,0x00090d15,0x28090d15);
+        LinearLayout details=h.line(false);
+        details.setPadding(h.dp(30),h.dp(15),0,h.dp(6));
+        details.setGravity(Gravity.CENTER_VERTICAL);
+        int width=h.getResources().getConfiguration().screenWidthDp;
+        frame.addView(details,new FrameLayout.LayoutParams(h.dp((int)(width*.48f)),-1));
+        TextView tag=label(type.equals("movie")?"M O V I E S":"T V   S E R I E S",11,GOLD,1);
+        tag.setTypeface(Typeface.DEFAULT_BOLD);details.addView(tag);
+        title=label("",34,WHITE,2);title.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL));
+        title.setLetterSpacing(-.035f);title.setPadding(0,h.dp(7),0,h.dp(6));details.addView(title);
+        meta=label("",13,GOLD,1);meta.setTypeface(Typeface.create("sans-serif-medium",0));details.addView(meta);
+        summary=label("",14,0xffd5d9e2,height<500?2:3);summary.setLineSpacing(h.dp(2),1);
+        summary.setPadding(0,h.dp(10),0,h.dp(8));details.addView(summary);
+        LinearLayout actions=h.line(true);actions.setTranslationX(-h.dp(4));details.addView(actions);
+        primary=h.button(actions,type.equals("movie")?"▶   View sources":"▶   Episodes",this::open);
+        TextView all=h.button(actions,"Collections",collections);
+        primary.setMinHeight(h.dp(38));all.setMinHeight(h.dp(38));
+        LinearLayout caption=h.line(true);caption.setPadding(h.dp(30),0,h.dp(28),0);
+        TextView heading=label(name,18,WHITE,1);heading.setTypeface(Typeface.DEFAULT_BOLD);
+        caption.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        position=label("",12,MUTED,1);caption.addView(position);
+        stage.addView(caption,new LinearLayout.LayoutParams(-1,h.dp(30)));
+        HorizontalScrollView rail=new HorizontalScrollView(h);rail.setHorizontalScrollBarEnabled(false);
+        rail.setClipToPadding(false);rail.setPadding(h.dp(22),0,h.dp(18),0);
+        rail.setFocusable(false);
+        LinearLayout strip=h.line(true);strip.setClipChildren(false);rail.addView(strip);
+        stage.addView(rail,new LinearLayout.LayoutParams(-1,h.dp(railHeight+19)));
+        for(int i=0;i<films.size();i++){
+            final int idx=i;JSONObject m=films.get(i);
+            FrameLayout card=new FrameLayout(h);card.setClipToOutline(true);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(h.dp(railHeight*2/3),h.dp(railHeight));
+            lp.setMargins(h.dp(7),h.dp(8),h.dp(7),h.dp(11));strip.addView(card,lp);
+            card.setBackground(h.bg(PANEL));
+            TextView fallback=label(m.optString("name"),13,WHITE,4);fallback.setGravity(Gravity.CENTER);
+            card.addView(fallback,new FrameLayout.LayoutParams(-1,-1));
+            ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(image,new FrameLayout.LayoutParams(-1,-1));h.posters.fetch(image,m.optString("poster",""));
+            TextView tile=label("",12,WHITE,1);tiles.add(tile);tile.setContentDescription(m.optString("name"));
+            tile.setFocusableInTouchMode(true);tile.setClickable(true);
+            tile.setOnClickListener(v->{current=idx;open();});
+            tile.setOnFocusChangeListener((view,focus)->{
+                GradientDrawable outline=h.bg(focus?Color.TRANSPARENT:0x26000000);
+                if(focus)outline.setStroke(h.dp(3),GOLD);
+                view.setBackground(outline);
+                float scale=focus?1.05f:1f;
+                card.animate().scaleX(scale).scaleY(scale).setDuration(140).start();
+                if(focus)show(idx);
+            });
+            tile.setOnKeyListener((v,key,e)->{
+                if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                if(key==KeyEvent.KEYCODE_DPAD_UP)return primary.requestFocus();
+                if(key==KeyEvent.KEYCODE_DPAD_LEFT&&idx==0){h.sidebar.focusActive();return true;}
+                int next=idx+(key==KeyEvent.KEYCODE_DPAD_RIGHT?1:key==KeyEvent.KEYCODE_DPAD_LEFT?-1:0);
+                return next!=idx&&next>=0&&next<tiles.size()&&tiles.get(next).requestFocus();
+            });
+            card.addView(tile,new FrameLayout.LayoutParams(-1,-1));
+        }
+        if(more!=null&&films.size()>=20)h.button(strip,"Next page  →",more);
+        View.OnKeyListener down=(v,k,e)->k==KeyEvent.KEYCODE_DPAD_DOWN&&e.getAction()==KeyEvent.ACTION_DOWN&&tiles.get(current).requestFocus();
+        primary.setOnKeyListener(down);all.setOnKeyListener(down);
+        int selected=Math.min(Math.max(0,h.returnIndex),films.size()-1);
+        boolean returning=h.returnIndex>=0;h.returnIndex=-1;
+        show(selected);
+        if(returning)tiles.get(selected).requestFocus();
+        else if(!inMenu)primary.requestFocus();
+    }
+}
