@@ -70,14 +70,17 @@ public final class Player extends Activity {
         View transport=view.findViewById(androidx.media3.ui.R.id.exo_controller);
         return transport!=null&&transport.getVisibility()==View.VISIBLE;
     }
+    private void showTransport(){
+        view.showController();
+        View play=view.findViewById(androidx.media3.ui.R.id.exo_play_pause);
+        if(play!=null)play.requestFocus();
+    }
     void togglePlayback(){
         if(engine==null)return;
         if(ended)engine.seekTo(0);
         else if(engine.getPlayWhenReady()){
             engine.pause();
-            view.showController();
-            View play=view.findViewById(androidx.media3.ui.R.id.exo_play_pause);
-            if(play!=null)play.requestFocus();
+            showTransport();
             return;
         }
         engine.play();
@@ -89,6 +92,7 @@ public final class Player extends Activity {
             capturedKey=KeyEvent.KEYCODE_UNKNOWN;
             if(!event.isCanceled()&&menu!=null&&hasWindowFocus()){
                 if(key==KeyEvent.KEYCODE_DPAD_DOWN)menu.show();
+                else if(key==KeyEvent.KEYCODE_DPAD_UP)showTransport();
                 else togglePlayback();
             }
             return true;
@@ -98,7 +102,7 @@ public final class Player extends Activity {
             if(event.getRepeatCount()==0){
                 capturedKey=KeyEvent.KEYCODE_UNKNOWN;
                 boolean ok=key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_NUMPAD_ENTER;
-                if((ok||key==KeyEvent.KEYCODE_DPAD_DOWN)&&!controlsVisible()){
+                if((ok||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_UP)&&!controlsVisible()){
                     capturedKey=key;
                     return true;
                 }
