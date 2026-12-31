@@ -209,6 +209,26 @@ public class TvTest {
             });
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
             screen.onActivity(a->assertEquals("Second",a.getCurrentFocus().getContentDescription()));
+            screen.onActivity(a->{
+                try{
+                    assertTrue(a.getCurrentFocus().performLongClick());
+                    var entry=Library.find(a,Library.LIST,"tt7654321");
+                    assertEquals("Second",entry.getString("title"));
+                    assertEquals("movie",entry.getString("type"));
+                }catch(Exception ex){throw new AssertionError(ex);}
+            });
+            for(int key:new int[]{android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+                    android.view.KeyEvent.KEYCODE_DPAD_RIGHT})inst.sendKeyDownUpSync(key);
+            screen.onActivity(a->assertEquals("Remove from My List",a.getCurrentFocus().getContentDescription()));
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+            inst.waitForIdleSync();
+            screen.onActivity(a->{
+                assertEquals("Add to My List",a.getCurrentFocus().getContentDescription());
+                try{assertNull(Library.find(a,Library.LIST,"tt7654321"));}
+                catch(Exception ex){throw new AssertionError(ex);}
+            });
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+            screen.onActivity(a->assertEquals("Second",a.getCurrentFocus().getContentDescription()));
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_LEFT);
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_LEFT);
             screen.onActivity(a->assertTrue(a.sidebar.hasFocus()));
