@@ -32,6 +32,13 @@ public final class Home extends Activity {
             sidebar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff202837,0xff101723,BG}));
         }
     }
+    LinearLayout.LayoutParams posterLayout(int maxHeight,int top,int bottom){
+        int height=Math.min(maxHeight,posterSize(148));
+        int width=height==posterSize(148)?posterSize(99):Math.round(height*2f/3);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(width),dp(height));
+        lp.setMargins(posterGap(5),dp(top),posterGap(5),dp(bottom));
+        return lp;
+    }
     int posterSize(int normal){
         String size=getSharedPreferences("prefs",0).getString("posterSize","Standard");
         return Math.round(normal*("Small".equals(size)?.82f:"Large".equals(size)?1.16f:1f));

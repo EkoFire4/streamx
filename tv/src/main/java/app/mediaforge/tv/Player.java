@@ -86,6 +86,19 @@ public final class Player extends Activity {
         engine.play();
         view.hideController();
     }
+    private Toast skipFeedback;
+    private void skip(boolean forward){
+        if(engine==null)return;
+        if(skipFeedback!=null)skipFeedback.cancel();
+        String message="Seeking unavailable for this source";
+        if(engine.isCurrentMediaItemSeekable()){
+            if(forward)engine.seekForward();
+            else engine.seekBack();
+            message=(forward?"Forward  ·  ":"Back  ·  ")+Library.clock(engine.getCurrentPosition());
+        }
+        skipFeedback=Toast.makeText(this,message,Toast.LENGTH_SHORT);
+        skipFeedback.show();
+    }
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         int key=event.getKeyCode();
         if(capturedKey!=KeyEvent.KEYCODE_UNKNOWN&&key==capturedKey&&event.getAction()==KeyEvent.ACTION_UP){
@@ -93,6 +106,8 @@ public final class Player extends Activity {
             if(!event.isCanceled()&&menu!=null&&hasWindowFocus()){
                 if(key==KeyEvent.KEYCODE_DPAD_DOWN)menu.show();
                 else if(key==KeyEvent.KEYCODE_DPAD_UP)showTransport();
+                else if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT)
+                    skip(key==KeyEvent.KEYCODE_DPAD_RIGHT);
                 else togglePlayback();
             }
             return true;
@@ -102,7 +117,8 @@ public final class Player extends Activity {
             if(event.getRepeatCount()==0){
                 capturedKey=KeyEvent.KEYCODE_UNKNOWN;
                 boolean ok=key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_NUMPAD_ENTER;
-                if((ok||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_UP)&&!controlsVisible()){
+                boolean horizontal=key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT;
+                if((horizontal||ok||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_UP)&&!controlsVisible()){
                     capturedKey=key;
                     return true;
                 }
@@ -205,6 +221,7 @@ public final class Player extends Activity {
         cancelNext();
         if(external!=null)external.pause();
         if(menu!=null)menu.close();
+        if(skipFeedback!=null)skipFeedback.cancel();
         super.onPause();
     }
     private void checkpoint(){

@@ -200,7 +200,13 @@ public class TvTest {
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
             screen.onActivity(a->assertTrue(((android.widget.TextView)a.getCurrentFocus()).getText().toString().contains("View sources")));
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
-            screen.onActivity(a->assertEquals("First",a.getCurrentFocus().getContentDescription()));
+            screen.onActivity(a->{
+                assertEquals("First",a.getCurrentFocus().getContentDescription());
+                var card=(android.widget.LinearLayout.LayoutParams)((android.view.View)a.getCurrentFocus().getParent()).getLayoutParams();
+                assertEquals(a.posterGap(5),card.leftMargin);
+                assertEquals(a.dp(Math.min(a.posterSize(148),Math.max(110,a.getResources().getConfiguration().screenHeightDp-315))),card.height);
+                if(card.height==a.dp(a.posterSize(148)))assertEquals(a.dp(a.posterSize(99)),card.width);
+            });
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
             screen.onActivity(a->assertEquals("Second",a.getCurrentFocus().getContentDescription()));
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_LEFT);

@@ -206,3 +206,9 @@ When controls are hidden, centre OK toggles playback. Down opens a narrower pane
 ### TV remote guide (4.20.0)
 
 Press Up when the controls are hidden to focus Play/Pause without changing playback. Press Down from fullscreen and select TV remote guide for a reminder of the shortcuts.
+
+### Remote seeking (4.21.0)
+
+With controls hidden, tap Left or Right once per skip. Skip forward and back defaults to 10 seconds and supports 5, 10, 15, 30 or 60 seconds. The TV remote guide shows the current interval. With controls visible, the arrows navigate as usual.
+
+Movies and Series use the same poster dimensions and horizontal spacing as Home. Short screens can shrink posters to keep the title controls visible.

@@ -199,6 +199,8 @@ public class PlaybackTest {
         Vault.save(c,"job-"+id,job.put("size",file.length()).toString());
         SharedPreferences prefs=c.getSharedPreferences("prefs",0);
         String audioKey=PlaybackMenu.audioKey();
+        String previousSkip=prefs.getString("SKIP",null);
+        prefs.edit().putString("SKIP","5 s").commit();
         int previousAudio=prefs.getInt(audioKey,-1);
         prefs.edit().remove(audioKey).commit();
         try(ActivityScenario<Player> screen=ActivityScenario.launch(new Intent(c,Player.class).putExtra("job",id))){
@@ -268,6 +270,18 @@ public class PlaybackTest {
                 if(!hidden[0])Thread.sleep(50);
             }
             assertTrue("Transport did not hide",hidden[0]);
+            screen.onActivity(a->{
+                var player=a.menu.player;
+                player.seekTo(0);
+                for(int key:new int[]{KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_LEFT}){
+                    a.view.hideController();
+                    a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,key));
+                    a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,key));
+                    assertEquals(key==KeyEvent.KEYCODE_DPAD_RIGHT?5000L:0L,player.getCurrentPosition());
+                    assertFalse(player.getPlayWhenReady());
+                }
+                a.view.hideController();
+            });
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);inst.waitForIdleSync();
             screen.onActivity(a->{
                 assertTrue(a.view.isControllerFullyVisible());
@@ -383,6 +397,7 @@ public class PlaybackTest {
             for(int i=0;i<50&&screen.getState()!=androidx.lifecycle.Lifecycle.State.DESTROYED;i++)Thread.sleep(100);
             assertEquals(androidx.lifecycle.Lifecycle.State.DESTROYED,screen.getState());
         }finally{
+            prefs.edit().putString("SKIP",previousSkip).commit();
             if(previousAudio<0)prefs.edit().remove(audioKey).apply();
             else prefs.edit().putInt(audioKey,previousAudio).apply();
             Transfers.remove(c,id);
