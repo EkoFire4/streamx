@@ -16,7 +16,8 @@ final class Cinema {
     private final ArrayList<JSONObject> films=new ArrayList<>();
     private final ArrayList<TextView> tiles=new ArrayList<>();
     private final Runnable restore,collections;
-    private TextView title,meta,summary,position,primary;
+    private TextView title,meta,summary,position,primary,save;
+    private final Set<String> saved=new HashSet<>();
     private ImageView art;
     private int current;
     private final int generation;
@@ -33,6 +34,7 @@ final class Cinema {
     }
     private void show(int index){
         current=index;
+        updateSaveButton();
         JSONObject m=films.get(index);
         String text=m.optString("name","Untitled");
         title.setText(text);title.setTextSize(text.length()>32?26:34);
@@ -52,6 +54,23 @@ final class Cinema {
         h.posters.backdrop(art,m.optString("background",m.optString("poster","")));
     }
     private String id(JSONObject m){return m.optString("imdb_id",m.optString("id",""));}
+    private void updateSaveButton(){
+        boolean listed=saved.contains(id(films.get(current)));
+        save.setText(listed?"✓":"+");
+        save.setContentDescription(listed?"Remove from My List":"Add to My List");
+    }
+    private void toggleSave(){
+        JSONObject film=films.get(current);
+        String key=id(film);
+        try{
+            boolean add=Library.find(h,Library.LIST,key)==null;
+            Library.update(h,Library.LIST,key,add?new JSONObject().put("type",type)
+                .put("title",film.optString("name",key)):null);
+            if(add)saved.add(key);else saved.remove(key);
+            updateSaveButton();
+            Toast.makeText(h,add?"Added to My List":"Removed from My List",Toast.LENGTH_SHORT).show();
+        }catch(Exception ex){Toast.makeText(h,"Unable to update My List",Toast.LENGTH_SHORT).show();}
+    }
     private void open(){
         JSONObject m=films.get(current);
         int selected=current;
@@ -102,7 +121,15 @@ final class Cinema {
         LinearLayout actions=h.line(true);actions.setTranslationX(-h.dp(4));details.addView(actions);
         primary=h.button(actions,type.equals("movie")?"▶   View sources":"▶   Episodes",this::open);
         TextView all=h.button(actions,"Collections",collections);
-        for(TextView action:new TextView[]{primary,all}){
+        save=h.button(actions,"+",this::toggleSave);
+        save.setMinHeight(h.dp(38));
+        save.setMinWidth(h.dp(38));
+        save.setGravity(Gravity.CENTER);
+        try{
+            JSONArray rows=Library.rows(h,Library.LIST);
+            for(int i=0;i<rows.length();i++)saved.add(rows.getJSONObject(i).getString("key"));
+        }catch(Exception ex){save.setVisibility(View.GONE);}
+        for(TextView action:new TextView[]{primary,all,save}){
             action.setSingleLine();
             action.setPadding(h.dp(10),h.dp(8),h.dp(10),h.dp(8));
         }
@@ -132,6 +159,10 @@ final class Cinema {
             }
             TextView tile=label("",12,WHITE,1);tiles.add(tile);tile.setContentDescription(m.optString("name"));
             tile.setFocusableInTouchMode(true);tile.setClickable(true);
+            tile.setOnLongClickListener(v->{
+                if(idx!=current)return false;
+                toggleSave();return true;
+            });
             tile.setOnClickListener(v->{current=idx;open();});
             tile.setOnFocusChangeListener((view,focus)->{
                 GradientDrawable outline=h.posterBg(focus?Color.TRANSPARENT:0x26000000);
@@ -155,7 +186,7 @@ final class Cinema {
         }
         if(more!=null&&films.size()>=20)h.button(strip,"Next page  →",more);
         View.OnKeyListener down=(v,k,e)->k==KeyEvent.KEYCODE_DPAD_DOWN&&e.getAction()==KeyEvent.ACTION_DOWN&&tiles.get(current).requestFocus();
-        primary.setOnKeyListener(down);all.setOnKeyListener(down);
+        primary.setOnKeyListener(down);all.setOnKeyListener(down);save.setOnKeyListener(down);
         int originalWidth=details.getLayoutParams().width;
         Trailer preview=new Trailer(h,frame,fit->{
             boolean playing=fit!=null;

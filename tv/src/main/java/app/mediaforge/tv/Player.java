@@ -137,7 +137,7 @@ public final class Player extends Activity {
             .setNegativeButton("Keep watching",(d,i)->stay.run())
             .setPositiveButton("Exit",(d,i)->finish())
             .setOnCancelListener(d->stay.run()).show();
-        menu.dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).requestFocus();
+        ((android.app.AlertDialog)menu.dialog).getButton(android.content.DialogInterface.BUTTON_NEGATIVE).requestFocus();
     }
     @Override public boolean onKeyDown(int code,KeyEvent event){
         if(code==KeyEvent.KEYCODE_MENU&&menu!=null){

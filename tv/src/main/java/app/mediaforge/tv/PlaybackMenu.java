@@ -14,7 +14,7 @@ import java.util.*;
 final class PlaybackMenu {
     final Player host;
     final ExoPlayer player;
-    AlertDialog dialog;
+    android.app.Dialog dialog;
     PlaybackMenu(Player host,ExoPlayer player){this.host=host;this.player=player;}
     void close(){if(dialog!=null)dialog.dismiss();}
     static long remaining(long duration,long position,float speed){
@@ -83,10 +83,11 @@ final class PlaybackMenu {
 
         LinearLayout header=new LinearLayout(host);
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(16),dp(14),dp(16),dp(6));
-        TextView tag=line("P L A Y B A C K",11,Home.GOLD);
-        header.addView(tag);
-        TextView name=line(host.playbackTitle(),20,Home.WHITE);
+        header.setPadding(dp(14),dp(10),dp(14),0);
+        TextView name=line(host.playbackTitle(),16,Home.WHITE);
+        name.setTag("panel-title");
+        name.setSingleLine(false);
+        name.setMaxLines(2);
         name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         name.setPadding(0,dp(5),0,dp(4));header.addView(name);
         TextView status=line("",12,Home.MUTED);status.setSingleLine(false);status.setMaxLines(2);header.addView(status);
@@ -99,7 +100,7 @@ final class PlaybackMenu {
         ArrayAdapter<String> adapter=new ArrayAdapter<String>(host,android.R.layout.simple_list_item_1,new ArrayList<>(actions.keySet())){
             @Override public View getView(int index,View recycled,ViewGroup parent){
                 TextView row=line(getItem(index),14,Home.WHITE);
-                row.setMinHeight(dp(40));row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setSingleLine(false);row.setMaxLines(2);row.setMinHeight(dp(38));row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(10),0,dp(8),0);
                 int[] selected={android.R.attr.state_selected};
                 int[] normal={};
@@ -112,25 +113,46 @@ final class PlaybackMenu {
                 return row;
             }
         };
-        AlertDialog panel=new AlertDialog.Builder(host).setCustomTitle(header)
-            .setAdapter(adapter,(d,i)->commands.get(i).run()).create();
+        // A TV alert theme can impose a minimum content width larger than the window.
+        android.app.Dialog panel=new android.app.Dialog(host);
+        panel.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog=panel;
         Window window=panel.getWindow();
         window.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        window.setBackgroundDrawable(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[]{0xf4101825,Home.BG}));
-        window.setDimAmount(.06f);
+        window.setBackgroundDrawable(new ColorDrawable(0));
+        window.setDimAmount(0);
+        LinearLayout card=new LinearLayout(host);
+        card.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable surface=new GradientDrawable();
+        surface.setColor(0xf2101825);
+        surface.setCornerRadius(dp(16));
+        card.setBackground(surface);
+        card.addView(header,-1,-2);
+        ListView list=new ListView(host);
+        list.setId(android.R.id.list);
+        list.setAdapter(adapter);
+        list.setOnItemClickListener((parent,row,index,id)->{
+            host.view.setUseController(true);
+            panel.dismiss();
+            commands.get(index).run();
+        });
+        card.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+        panel.setContentView(card);
+        android.util.DisplayMetrics screen=host.getResources().getDisplayMetrics();
+        WindowManager.LayoutParams bounds=window.getAttributes();
+        bounds.x=screen.widthPixels/40;
+        bounds.width=Math.min(dp(226),screen.widthPixels*22/100);
+        bounds.height=Math.min(dp(410),screen.heightPixels*68/100);
+        window.setAttributes(bounds);
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         panel.setOnKeyListener((d,key,event)->{
             if(key!=KeyEvent.KEYCODE_MENU)return false;
             if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)d.dismiss();
             return true;
         });
-        host.view.hideController();
+        host.view.setUseController(false);
         panel.show();
-        window.setLayout(Math.min(dp(268),Math.max(dp(218),host.getResources().getDisplayMetrics().widthPixels*28/100)),-1);
-        ListView list=panel.getListView();
-        list.setPadding(dp(10),0,dp(10),dp(12));
+        list.setPadding(dp(7),0,dp(7),dp(8));
         list.setSelector(new ColorDrawable(0));list.setDivider(null);
         list.requestFocus();list.setSelection(0);
         Runnable refresh=new Runnable(){
@@ -140,7 +162,10 @@ final class PlaybackMenu {
                 status.postDelayed(this,1000);
             }
         };
-        panel.setOnDismissListener(d->status.removeCallbacks(refresh));
+        panel.setOnDismissListener(d->{
+            status.removeCallbacks(refresh);
+            host.view.setUseController(true);
+        });
         status.postDelayed(refresh,1000);
     }
     void markers(){
@@ -227,7 +252,7 @@ final class PlaybackMenu {
         dialog=new AlertDialog.Builder(host).setTitle("Audio sync · "+audioLabel())
             .setItems(new String[]{"25 ms earlier","25 ms later","100 ms earlier","100 ms later","Reset"},null)
             .setPositiveButton("Done",null).show();
-        AlertDialog panel=dialog;
+        AlertDialog panel=(AlertDialog)dialog;
         panel.getListView().setOnItemClickListener((list,v,i,id)->{
             host.timing.audio(i==4?0:host.timing.audio()+changes[i]);
             panel.setTitle("Audio sync · "+audioLabel());
@@ -279,7 +304,7 @@ final class PlaybackMenu {
         dialog=new AlertDialog.Builder(host).setTitle("Subtitle timing · "+offset())
             .setItems(new String[]{"100 ms earlier","100 ms later","500 ms earlier","500 ms later","Reset for this source"},null)
             .setPositiveButton("Done",null).show();
-        AlertDialog panel=dialog;
+        AlertDialog panel=(AlertDialog)dialog;
         panel.getListView().setOnItemClickListener((list,v,i,id)->{
             host.timing.set(changes[i]==0?0:host.timing.delay()+changes[i]);
             panel.setTitle("Subtitle timing · "+offset());

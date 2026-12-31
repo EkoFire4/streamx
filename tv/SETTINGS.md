@@ -212,3 +212,11 @@ Press Up when the controls are hidden to focus Play/Pause without changing playb
 With controls hidden, tap Left or Right once per skip. Skip forward and back defaults to 10 seconds and supports 5, 10, 15, 30 or 60 seconds. The TV remote guide shows the current interval. With controls visible, the arrows navigate as usual.
 
 Movies and Series use the same poster dimensions and horizontal spacing as Home. Short screens can shrink posters to keep the title controls visible.
+
+### My List in Movies and Series (4.22.0)
+
+Hold OK on a poster to save or remove it. If your remote does not send a long press, press Up, then Right twice. Select + to save or ✓ to remove. Down returns to the same poster. My List is private to the active profile.
+
+### Compact playback panel (4.23.0)
+
+The floating panel keeps the title and progress visible above a scrolling list. Up and Down move between options. Back closes the panel.
