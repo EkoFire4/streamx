@@ -15,19 +15,103 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class Home extends Activity {
-    static final int BG=0xff090d15,PANEL=0xff1c2230,GOLD=0xffffcd79,WHITE=0xfffafafa,MUTED=0xffb3bbcc;
+    static final int BG=0xff090d15,PANEL=0xff192333,GOLD=0xffffcd79,WHITE=0xfffafafa,MUTED=0xffb3bbcc;
     final ExecutorService pool=Executors.newFixedThreadPool(5);
     final Handler ui=new Handler(Looper.getMainLooper());
     final ArrayDeque<Runnable> history=new ArrayDeque<>();
     LinearLayout content,stage;
+    FrameLayout canvas;
+    boolean amoled(){return getSharedPreferences("prefs",0).getBoolean("amoled",false);}
+    int surface(){return amoled()?Color.BLACK:BG;}
+    void applyAppearance(){
+        if(amoled()){
+            canvas.setBackgroundColor(Color.BLACK);
+            sidebar.setBackgroundColor(Color.BLACK);
+        }else{
+            canvas.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff243145,0xff101925,BG}));
+            sidebar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff202837,0xff101723,BG}));
+        }
+    }
+    int posterSize(int normal){
+        String size=getSharedPreferences("prefs",0).getString("posterSize","Standard");
+        return Math.round(normal*("Small".equals(size)?.82f:"Large".equals(size)?1.16f:1f));
+    }
+    int posterGap(int normal){
+        String gap=getSharedPreferences("prefs",0).getString("posterGap","Standard");
+        return dp(normal+("Compact".equals(gap)?-2:"Wide".equals(gap)?4:0));
+    }
+    void movePoster(View card,boolean focused,boolean zoom){
+        if(getSharedPreferences("prefs",0).getBoolean("stillPosters",false)){
+            card.animate().cancel();
+            card.setTranslationY(0);
+            card.setScaleX(1f);
+            card.setScaleY(1f);
+            return;
+        }
+        if(zoom){
+            float scale=focused?1.05f:1f;
+            card.animate().scaleX(scale).scaleY(scale).setDuration(140).start();
+        }else card.animate().translationY(focused?-dp(3):0).setDuration(130).start();
+    }
+    int posterTitleSize(){
+        switch(getSharedPreferences("prefs",0).getString("posterTitleSize","Standard")){
+            case "Large":return 14;
+            case "Extra large":return 16;
+            default:return 12;
+        }
+    }
+    boolean posterTitles(){
+        return getSharedPreferences("prefs",0).getBoolean("posterTitles",false);
+    }
+    void addPosterTitle(FrameLayout card,String title){
+        TextView label=text(title,posterTitleSize(),WHITE);
+        label.setMaxLines(2);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setPadding(dp(8),dp(18),dp(8),dp(10));
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        label.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+            new int[]{0xfa000000,0xcb000000,0x00000000}));
+        card.addView(label,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+    }
+    int posterFocus(){
+        switch(getSharedPreferences("prefs",0).getString("posterFocus","Gold")){
+            case "Ice blue":return 0xff83d5ff;
+            case "Mint":return 0xff70f5c4;
+            case "Lavender":return 0xffd1b5ff;
+            case "White":return Color.WHITE;
+            default:return GOLD;
+        }
+    }
+    int posterStroke(){
+        String width=getSharedPreferences("prefs",0).getString("posterStroke","Standard");
+        return dp("Bold".equals(width)?5:"Thin".equals(width)?2:3);
+    }
+    void focusRing(GradientDrawable shape){shape.setStroke(posterStroke(),posterFocus());}
+    GradientDrawable posterBg(int color){
+        String edge=getSharedPreferences("prefs",0).getString("posterEdge","Rounded");
+        GradientDrawable shape=bg(color);
+        shape.setCornerRadius(dp("Square".equals(edge)?0:"Soft".equals(edge)?18:9));
+        return shape;
+    }
     Sidebar sidebar;
+    final Profiles profiles=new Profiles(this);
+    private boolean playing;
+    @Override protected void onStop(){
+        if(!playing&&!isFinishing()&&Profiles.unlocked){
+            try{if(Profiles.current(this).has("pin"))profiles.choose();}
+            catch(Exception e){profiles.choose();}
+        }
+        super.onStop();
+    }
     Trailer trailer;
-    private AlertDialog pairingDialog;
+    AlertDialog pairingDialog;
+    final LinkedTV linkedTV=new LinkedTV(this);
     private void cancelPairing(){
-        if(pairingDialog!=null)pairingDialog.dismiss();
+        if(pairingDialog!=null&&pairingDialog.isShowing())pairingDialog.cancel();
         pairingDialog=null;
     }
     @Override protected void onPause(){
+        linkedTV.stop();
         cancelPairing();
         if(trailer!=null)trailer.stop();
         super.onPause();
@@ -39,7 +123,7 @@ public final class Home extends Activity {
     int returnIndex=-1;
     TextView status;
     ScrollView scroll;
-    int revision;
+    volatile int revision;
     volatile String builtin;
     final Posters posters=new Posters();
     interface Work<T>{T get() throws Exception;}
@@ -54,10 +138,14 @@ public final class Home extends Activity {
         t.setPadding(dp(6),dp(4),dp(6),dp(4));return t;
     }
     GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setCornerRadius(dp(9));d.setColor(color);return d;}
+    GradientDrawable highlight(){
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xffffe5ad,GOLD,0xfff5b85c});
+        d.setCornerRadius(dp(9));return d;
+    }
     void selectable(TextView v,Runnable action){
         v.setFocusableInTouchMode(true);v.setFocusable(true);v.setClickable(true);v.setOnClickListener(x->action.run());
         v.setBackground(bg(PANEL));v.setTextColor(WHITE);
-        v.setOnFocusChangeListener((x,f)->{v.setBackground(bg(f?GOLD:PANEL));v.setTextColor(f?BG:WHITE);});
+        v.setOnFocusChangeListener((x,f)->{v.setBackground(f?highlight():bg(PANEL));v.setTextColor(f?BG:WHITE);});
     }
     TextView button(LinearLayout parent,String value,Runnable action){
         TextView t=text(value,15,WHITE);selectable(t,action);
@@ -68,7 +156,8 @@ public final class Home extends Activity {
                 (key!=KeyEvent.KEYCODE_DPAD_DOWN&&key!=KeyEvent.KEYCODE_DPAD_UP))return false;
             int step=key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1;
             int index=parent.indexOfChild(view);
-            View next=parent.getChildAt(index+step);
+            View next=parent.getChildAt(index+=step);
+            while((next instanceof TextView&&!next.isFocusable())||next instanceof PosterPreview)next=parent.getChildAt(index+=step);
             if(!(next instanceof TextView)||!next.isFocusable())return false;
             if(!next.requestFocus())return false;
             next.requestRectangleOnScreen(new Rect(0,0,next.getWidth(),next.getHeight()));
@@ -79,16 +168,18 @@ public final class Home extends Activity {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(parent.getOrientation()==0?-2:-1,-2);
         p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(t,p);return t;
     }
+    Landing visibleLanding;
     void screen(String title,String subtitle){
+        visibleLanding=null;showingLibrary=false;openSection=-1;
         cancelPairing();
         if(trailer!=null){trailer.stop();trailer=null;}
         revision++;posters.reset();stage.setVisibility(View.GONE);stage.removeAllViews();
         scroll.setVisibility(View.VISIBLE);content.removeAllViews();scroll.scrollTo(0,0);
-        TextView h=text(title,26,WHITE);h.setTypeface(Typeface.DEFAULT_BOLD);content.addView(h);
+        TextView h=text(title,28,WHITE);h.setTypeface(Typeface.create("sans-serif-black",0));h.setLetterSpacing(-.025f);content.addView(h);
         status=text(subtitle,14,MUTED);content.addView(status);
     }
     void go(Runnable parent,Runnable next){history.push(parent);next.run();}
-    public void onBackPressed(){if(!history.isEmpty())history.pop().run();else if(!sidebar.hasFocus())sidebar.focusActive();else finish();}
+    public void onBackPressed(){if(openSection>=0){settings(-1,openSection);return;}if(!history.isEmpty())history.pop().run();else if(Profiles.unlocked&&!sidebar.hasFocus())sidebar.focusActive();else finish();}
     void problem(Exception e){status.setText(e instanceof Api.Failure?e.getMessage():"Could not complete this request. Check connection or add-on settings.");}
     <T> void work(Work<T> job,Result<T> result){
         int version=revision;
@@ -100,17 +191,43 @@ public final class Home extends Activity {
     public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        posters.configure(getSystemService(ActivityManager.class).isLowRamDevice());
         LinearLayout root=line(true);root.setBackgroundColor(BG);
         sidebar=new Sidebar(this);root.addView(sidebar,new LinearLayout.LayoutParams(dp(171),-1));
-        FrameLayout canvas=new FrameLayout(this);root.addView(canvas,new LinearLayout.LayoutParams(0,-1,1));
-        canvas.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff1b2332,BG,BG}));
+        canvas=new FrameLayout(this);root.addView(canvas,new LinearLayout.LayoutParams(0,-1,1));
+        applyAppearance();
         scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setFocusable(false);
         content=line(false);content.setPadding(dp(26),dp(25),dp(30),dp(30));scroll.addView(content);
         canvas.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
         stage=line(false);canvas.addView(stage,new FrameLayout.LayoutParams(-1,-1));
-        setContentView(root);root("movie");sidebar.focusActive();
+        setContentView(root);
+        try{
+            JSONArray people=Profiles.all(this);
+            if(people.length()>1||people.getJSONObject(0).has("pin"))profiles.choose();
+            else profiles.enter("owner");
+        }catch(Exception e){profiles.choose();}
+        if(b==null){
+            ImageView intro=new ImageView(this);
+            intro.setImageResource(R.drawable.splash);
+            intro.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            intro.setBackgroundColor(BG);
+            intro.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            addContentView(intro,new ViewGroup.LayoutParams(-1,-1));
+            intro.animate().scaleX(1.035f).scaleY(1.035f).alpha(0f)
+                .setStartDelay(550).setDuration(370).withEndAction(()->{
+                    if(intro.getParent() instanceof ViewGroup)((ViewGroup)intro.getParent()).removeView(intro);
+                }).start();
+        }
     }
-    protected void onDestroy(){revision++;posters.close();pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
+    @Override public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        posters.trim(level);
+    }
+    protected void onDestroy(){if(trailer!=null)trailer.stop();revision++;posters.close();pool.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();}
+    void landing(){
+        history.clear();returnIndex=-1;sidebar.select(6);
+        new Landing(this).start();
+    }
     void root(String type){
         history.clear();returnIndex=-1;sidebar.select(type.equals("movie")?0:1);
         catalogs(type,true);
@@ -126,12 +243,13 @@ public final class Home extends Activity {
         },data->{
             String base=(String)data[0];JSONObject m=(JSONObject)data[1];JSONArray rows=m.getJSONArray("catalogs");
             status.setText((base.startsWith(Addons.HONEY+"/")?"HoneyForge":m.optString("name","Catalogue"))+"   /   Choose a collection");
-            boolean first=true;
+            boolean first=true;int previews=0;
             for(int i=0;i<rows.length();i++){
                 JSONObject row=rows.getJSONObject(i);if(!type.equals(row.optString("type")))continue;
                 String name=row.getString("name"),id=row.getString("id");
                 if(featured){collection(base,type,name,id,0);return;}
                 TextView b=button(content,name,()->go(()->catalogs(type,false),()->collection(base,type,name,id,0)));
+                if(previews++<4)previewRow(base,type,id,()->catalogs(type,false));
                 if(first){b.requestFocus();first=false;}
             }
             if(first)status.setText("No collections of this type. Try Search.");
@@ -152,26 +270,12 @@ public final class Home extends Activity {
         if(Build.VERSION.SDK_INT>=26)e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         content.addView(e,new LinearLayout.LayoutParams(-1,dp(55)));return e;
     }
-    void search(){
-        screen("Search","Cinemeta   /   Pick Movies or Series. You can also enter a direct episode ID.");
-        EditText q=input("Title, tt2285752 or tt1234567:1:2",false);
-        LinearLayout row=line(true);content.addView(row);
-        for(String type:new String[]{"movie","series"})button(row,type.equals("movie")?"Movies":"Series",()->{
-            String value=q.getText().toString().trim();
-            if(value.isEmpty())return;
-            if(Rules.id(value))go(this::search,()->openTitle(value,type,value));
-            else go(this::search,()->results(type,value));
-        });
-        q.requestFocus();
-    }
-    void results(String type,String value){
-        screen(value,"Searching Cinemeta…");
-        work(()->Api.search(type,value),list->titles(list,type,()->results(type,value),null));
-    }
+    void search(){new Discover(this,false).show();}
     String clean(String s){return s.replaceAll("(?i)(?:https?|stremio)://\\S+","[link]").replaceAll("[\\p{Cntrl}]"," ");}
-    void titles(JSONArray list,String type,Runnable parent,Runnable more)throws Exception{
+    interface ReturnToGrid {void restore(String id);}
+    void titles(JSONArray list,String type,ReturnToGrid parent,String selected)throws Exception{
         int count=0;LinearLayout strip=null;
-        int columns=5;
+        int columns=Math.round(500f/posterSize(100));
         for(int i=0;i<list.length()&&count<150;i++){
             JSONObject m=list.getJSONObject(i);
             String id=m.optString("imdb_id",m.optString("id"));
@@ -180,92 +284,272 @@ public final class Home extends Activity {
             if(count%columns==0){strip=line(true);content.addView(strip,new LinearLayout.LayoutParams(-1,-2));}
             LinearLayout card=line(false);
             card.setFocusableInTouchMode(true);card.setFocusable(true);card.setClickable(true);card.setPadding(dp(5),dp(5),dp(5),dp(5));
-            card.setBackground(bg(PANEL));
+            card.setClipToOutline(true);card.setBackground(posterBg(PANEL));
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
-            params.setMargins(dp(4),dp(5),dp(4),dp(5));strip.addView(card,params);
+            params.setMargins(posterGap(4),dp(5),posterGap(4),dp(5));strip.addView(card,params);
             ImageView art=new ImageView(this);art.setBackgroundColor(BG);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            card.addView(art,new LinearLayout.LayoutParams(-1,dp(196)));
+            card.addView(art,new LinearLayout.LayoutParams(-1,dp(posterSize(196))));
             posters.fetch(art,m.optString("poster",""));
             TextView label=text(title,14,WHITE);label.setLines(2);label.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(label);
             String details=title+"   "+m.optString("releaseInfo","");
             card.setContentDescription(details);
-            card.setOnClickListener(v->go(parent,()->openTitle(id,type,title)));
+            card.setOnClickListener(v->go(()->parent.restore(id),()->openTitle(id,type,title)));
             card.setOnFocusChangeListener((v,focus)->{
-                v.setBackground(bg(focus?GOLD:PANEL));label.setTextColor(focus?BG:WHITE);
+                v.setBackground(posterBg(focus?posterFocus():PANEL));label.setTextColor(focus?BG:WHITE);
                 if(focus)status.setText(details);
             });
-            if(count++==0)card.requestFocus();
+            if(count++==0||id.equals(selected))card.requestFocus();
         }
         if(strip!=null)while(strip.getChildCount()<columns)strip.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         status.setText(count==0?"No matching titles with IMDb IDs.":count+" titles   /   Select to browse sources");
-        if(count>=20&&more!=null)button(content,"Next page  →",more);
+
     }
-    void openTitle(String id,String type,String title){
-        if(type.equals("movie")||id.contains(":")){sources(id,title);return;}
-        screen(title,"Loading seasons…");
-        work(()->Api.episodes(id),episodes->{
-            TreeSet<Integer> seasons=new TreeSet<>();
-            for(int i=0;i<episodes.length();i++)seasons.add(episodes.getJSONObject(i).optInt("season",0));
-            status.setText(seasons.isEmpty()?"No episode information available.":"Choose season");
-            for(int season:seasons){
-                TextView v=button(content,season==0?"Specials":"Season "+season,()->go(()->openTitle(id,type,title),()->episodes(id,title,episodes,season)));
-                if(season==seasons.first())v.requestFocus();
+    private boolean showingLibrary;
+    @Override protected void onResume(){
+        super.onResume();linkedTV.start();
+        if(showingLibrary)library();
+    }
+    void library(){library(0);}
+    private void library(int filter){
+        sidebar.select(5);
+        screen("Library","Saved privately on this device");
+        try{status.setText(Profiles.current(this).getString("name")+"   ·   My List and viewing progress on this TV");}catch(Exception e){problem(e);}
+        showingLibrary=true;
+        LinearLayout services=line(true);content.addView(services);
+        String[] labels={"All shelves","Continue Watching","Favourites","My List","Recently finished"};
+        button(services,labels[filter]+"   ▾",()->new AlertDialog.Builder(this).setTitle("Show shelf")
+            .setSingleChoiceItems(labels,filter,(d,i)->{d.dismiss();library(i);}).show());
+        button(services,"Collections",()->{
+            try{Watchlists lists=new Watchlists(this);go(()->library(filter),lists::show);}catch(Exception e){problem(e);}
+        });
+        button(services,"For You",()->go(()->library(filter),()->new ForYou(this).show()));
+        button(services,"Trakt",()->go(()->library(filter),()->new TraktPage(this).show()));
+        try{
+            boolean first=true;
+            int index=0;
+            for(String shelf:new String[]{Library.WATCH,Library.FAV,Library.LIST,Library.DONE}){
+                index++;
+                if(filter!=0&&index!=filter)continue;
+                boolean watch=shelf.equals(Library.WATCH);
+                boolean done=shelf.equals(Library.DONE);
+                JSONArray items=Library.rows(this,shelf);
+                TextView heading=text(labels[index]+"   ·   "+items.length(),18,GOLD);
+                heading.setPadding(dp(6),dp(16),0,dp(6));content.addView(heading);
+                if(items.length()==0)content.addView(text(watch?"Play a movie or episode to save your place.":done?"Completed movies and episodes appear here.":"Save titles from a movie or series page.",14,MUTED));
+                if((watch||done)&&items.length()>0){
+                    String label=watch?"Clear Continue Watching":"Clear finished history";
+                    button(content,label,()->new AlertDialog.Builder(this).setTitle(label+"?")
+                        .setMessage(watch?"Remove all resume positions for this profile? Downloads are kept.":
+                            "Remove finished titles for this profile? Resume positions and downloads are kept.")
+                        .setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,which)->{
+                            try{Vault.save(this,Profiles.shelf(Profiles.active,shelf),null);library(filter);}
+                            catch(Exception e){problem(e);}
+                        }).show());
+                }
+                for(int i=0;i<items.length();i++){
+                    JSONObject item=items.getJSONObject(i);
+                    String key=item.getString("key"),title=item.getString("title");
+                    boolean offline=key.startsWith("offline-");
+                    long ms=item.optLong("position"),duration=item.optLong("duration");
+                    String prefix=watch?(offline?"Offline  ·  ":"")+"▶  "+Library.clock(ms)+"   ":"";
+                    LinearLayout row=line(true);content.addView(row);
+                    TextView entry=button(row,prefix+title,()->{
+                        if(offline)launchPlayer(new Intent(this,Player.class).putExtra("job",key.substring(8)));
+                        else if(watch||done)go(()->library(filter),()->quick(key,title));
+                        else go(()->library(filter),()->openTitle(key,item.optString("type","movie"),title));
+                    });
+                    entry.setMaxLines(2);entry.setEllipsize(TextUtils.TruncateAt.END);
+                    entry.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+                    button(row,"Remove",()->{
+                        try{Library.update(this,shelf,key,null);library(filter);}catch(Exception e){problem(e);}
+                    });
+                    if(first){entry.requestFocus();first=false;}
+                    if(duration>0){
+                        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+                        bar.setProgress((int)(100.0*ms/duration));content.addView(bar,new LinearLayout.LayoutParams(-1,dp(9)));
+                    }
+                }
             }
+            if(first)button(content,"Browse movies",()->root("movie")).requestFocus();
+        }catch(Exception e){problem(e);}
+    }
+    void saveButton(String id,String type,String title){
+        shelfButton(id,type,title,Library.LIST,"+   Add to My List","✓   Remove from My List");
+        TraktPage account=new TraktPage(this);
+        if(account.api.linked())account.watchlist(id,type,title);
+        shelfButton(id,type,title,Library.FAV,"☆   Add to favourites","★   Remove from favourites");
+        button(content,"Collections   ·   Add or remove",()->{
+            try{new Watchlists(this).pick(id,type,title);}catch(Exception e){problem(e);}
         });
     }
-    void episodes(String id,String title,JSONArray episodes,int season){
-        screen(title,"Season "+season);
-        boolean first=true;
-        for(int i=0;i<episodes.length();i++){
-            JSONObject e=episodes.optJSONObject(i);if(e==null||season!=e.optInt("season",-1))continue;
-            int number=e.optInt("episode",-1);if(number<0)continue;
-            String label="S"+season+" E"+number+"   "+e.optString("title","");
-            TextView v=button(content,label,()->go(()->episodes(id,title,episodes,season),()->sources(id+":"+season+":"+number,title+" · "+label)));
-            if(first){v.requestFocus();first=false;}
+    private void shelfButton(String id,String type,String title,String shelf,String addText,String removeText){
+        try{
+            TextView v=button(content,Library.find(this,shelf,id)==null?addText:removeText,()->{});
+            v.setOnClickListener(view->{
+                try{
+                    boolean add=Library.find(this,shelf,id)==null;
+                    Library.update(this,shelf,id,add?new JSONObject().put("title",title).put("type",type):null);
+                    v.setText(add?removeText:addText);
+                }catch(Exception e){problem(e);}
+            });
+        }catch(Exception e){problem(e);}
+    }
+    private static final int PLAY_REQUEST=70,VOICE_REQUEST=71;
+    private int voiceScreen;
+    private EditText voiceTarget;
+    void dictate(EditText target){
+        Intent speech=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Say a title or actor’s name");
+        voiceScreen=revision;
+        voiceTarget=target;
+        try{startActivityForResult(speech,VOICE_REQUEST);}
+        catch(ActivityNotFoundException|SecurityException e){
+            voiceTarget=null;
+            status.setText("Speech recognition unavailable. Type a title or actor instead.");
+            target.requestFocus();
         }
+    }
+    void launchPlayer(Intent intent){
+        playing=true;
+        startActivityForResult(intent.putExtra("profile",Profiles.active),PLAY_REQUEST);
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==VOICE_REQUEST){
+            EditText target=voiceTarget;
+            voiceTarget=null;
+            if(target==null||voiceScreen!=revision||!Profiles.unlocked||result!=RESULT_OK)return;
+            String phrase=Discover.phrase(data==null?null:data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS));
+            if(phrase==null){status.setText("No usable speech. Try again or type a title.");return;}
+            target.setText(phrase);target.setSelection(target.length());target.requestFocus();
+            status.setText("Review the words, then choose Search.");
+            return;
+        }
+        if(request!=PLAY_REQUEST)return;
+        playing=false;
+        if(!Profiles.unlocked){profiles.choose();return;}
+        if(result!=RESULT_OK||data==null){
+            if(visibleLanding!=null)visibleLanding.restore();
+            return;
+        }
+        String job=data.getStringExtra("job"),id=data.getStringExtra("media");
+        int streak=data.getIntExtra("streak",0);
+        if(job!=null)launchPlayer(new Intent(this,Player.class).putExtra("job",job).putExtra("streak",streak));
+        else if(id!=null&&Rules.id(id)&&id.contains(":")){
+            String title=data.getStringExtra("title");
+            quick(id,title,streak);
+        }
+    }
+    void play(String id,String title,JSONObject stream){
+        launchPlayer(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title).putExtra("provider",stream.optString("provider")).putExtra("url",stream.optString("url")));
+    }
+    void quick(String id,String title){quick(id,title,0);}
+    private void quick(String id,String title,int streak){
+        screen(title,"Looking for a playable source…");
+        button(content,"Choose source manually",()->sources(id,title)).requestFocus();
+        button(content,"Retry Quick Play",()->quick(id,title,streak));
+        int generation=revision;
+        SharedPreferences prefs=getSharedPreferences("prefs",0);
+        SourcePolicy policy=new SourcePolicy(prefs);
+        button(content,"Provider health",()->go(()->sources(id,title),()->Providers.health(this)));
+        work(()->Providers.quick(this,id,generation,policy),list->{
+            status.setText("Select another source if playback fails.");
+            ArrayList<String> backups=new ArrayList<>(),providers=new ArrayList<>();
+            if(prefs.getBoolean("fallback",true)){
+                for(int i=1;i<Math.min(list.length(),4);i++){
+                    backups.add(list.getJSONObject(i).getString("url"));
+                    providers.add(list.getJSONObject(i).getString("provider"));
+                }
+            }
+            JSONObject first=list.getJSONObject(0);
+            launchPlayer(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title)
+                .putExtra("streak",streak).putExtra("url",first.getString("url")).putExtra("provider",first.getString("provider"))
+                .putStringArrayListExtra("backups",backups).putStringArrayListExtra("backupProviders",providers));
+        });
+    }
+    void previewRow(String base,String type,String id,Runnable parent){
+        posterRow(base+"catalog/"+type+"/"+Uri.encode(id)+".json",type,null,parent);
+    }
+    void posterRow(String url,String type,JSONObject seed,Runnable parent){
+        HorizontalScrollView rail=new HorizontalScrollView(this);
+        rail.setFocusable(false);rail.setHorizontalScrollBarEnabled(false);
+        LinearLayout strip=line(true);rail.addView(strip);
+        content.addView(rail,new LinearLayout.LayoutParams(-1,dp(posterSize(142)+11)));
+        TextView hint=text("Loading…",14,MUTED);strip.addView(hint);
+        int generation=revision;
+        Set<String> excluded;
+        try{excluded=seed==null?Collections.emptySet():ForYou.excluded(this,seed.optString("id"));}
+        catch(Exception e){hint.setText("Profile unavailable");return;}
+        pool.execute(()->{
+            JSONArray items;
+            try{
+                JSONArray rows=Api.get(url).getJSONArray("metas");
+                items=seed==null?rows:ForYou.rank(seed,rows,excluded);
+            }
+            catch(Exception e){ui.post(()->hint.setText("Preview unavailable"));return;}
+            ui.post(()->{
+                if(generation!=revision)return;
+                for(int i=0;i<items.length()&&strip.getChildCount()<=12;i++){
+                    JSONObject m=items.optJSONObject(i);if(m==null)continue;
+                    String key=m.optString("imdb_id",m.optString("id"));
+                    if(!key.matches("tt[0-9]{7,12}"))continue;
+                    String name=m.optString("name",key);
+                    ImageView tile=new ImageView(this);
+                    tile.setContentDescription(name);tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    tile.setPadding(dp(3),dp(3),dp(3),dp(3));tile.setFocusable(true);
+                    tile.setClipToOutline(true);tile.setBackground(posterBg(PANEL));
+                    tile.setOnFocusChangeListener((v,f)->{v.setBackground(posterBg(f?posterFocus():PANEL));if(f)status.setText(name);});
+                    tile.setOnClickListener(v->go(parent,()->openTitle(key,type,name)));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(posterSize(95)),dp(posterSize(142)));
+                    lp.setMargins(posterGap(4),0,posterGap(4),0);strip.addView(tile,lp);
+                    posters.fetch(tile,m.optString("poster",""));
+                }
+                if(strip.getChildCount()>1)strip.removeView(hint);else hint.setText(seed==null?"No previews":"No new matches for this profile");
+            });
+        });
+    }
+    void openTitle(String id,String type,String title){
+        if(id.contains(":")){sources(id,title);return;}
+        new TitlePage(this,id,type,title).show(new JSONObject());
     }
     void sources(String id,String title){
         screen(title,"Choose a provider for media you are authorised to access.");
+        button(content,"▶   Quick Play   ·   Best match",()->go(()->sources(id,title),()->quick(id,title))).requestFocus();
+        if(!id.contains(":"))saveButton(id,"movie",title);
         work(()->Addons.installed(this),addons->{
-            TextView b=button(content,"MediaForge   /   Play and download",()->go(()->sources(id,title),()->streams(id,title,null)));
-            b.requestFocus();
+            button(content,"MediaForge   /   Play and download",()->go(()->sources(id,title),()->streams(id,title,null)));
             for(String base:addons)button(content,Uri.parse(base).getHost()+"   /   Play",()->go(()->sources(id,title),()->streams(id,title,base)));
             button(content,"Connect account or install add-on",()->go(()->sources(id,title),this::settings));
         });
     }
     void streams(String id,String title,String base){
         screen(title,"Checking available sources…");
-        work(()->base==null?Api.sources(this,id):Addons.direct(base,id),list->{
-            status.setText(list.length()==0?"No compatible sources. Try another provider.":list.length()+" sources   /   Choose a file");
+        SourcePolicy policy=new SourcePolicy(getSharedPreferences("prefs",0));
+        work(()->Providers.choose(Providers.lookup(this,id,base,base==null?-1:Addons.installed(this).indexOf(base)),policy,
+            getSharedPreferences("prefs",0).getString("debrid","Automatic"),false),list->{
+            status.setText(list.length()==0?(policy.cap>0?"No known sizes within your limit. Check Settings.":"No compatible sources. Try another provider."):list.length()+" sources   /   Choose a file");
             for(int i=0;i<list.length();i++){
                 JSONObject s=list.getJSONObject(i);
-                TextView b=button(content,clean(s.getString("label")),()->go(()->streams(id,title,base),()->actions(title,s)));
+                TextView b=button(content,clean(s.getString("label")),()->go(()->streams(id,title,base),()->actions(id,title,s)));
                 if(i==0)b.requestFocus();
             }
         });
     }
-    void actions(String title,JSONObject s){
+    void actions(String media,String title,JSONObject s){
         screen(title,clean(s.optString("label")));
-        button(content,"▶   Play now",()->startActivity(new Intent(this,Player.class).putExtra("url",s.optString("url")))).requestFocus();
-        if(s.optLong("size")>0&&Rules.ticket(s.optString("url"))){
+        button(content,"▶   Play now",()->play(media,title,s)).requestFocus();
+        if(Providers.downloadable(s)){
             button(content,"↓   Download for offline viewing",()->{
-                if(!Transfers.running.isEmpty()){status.setText("Pause your current download first.");return;}
-                try{
-                    String id=UUID.randomUUID().toString();
-                    JSONObject job=new JSONObject(s.toString()).put("job",id).put("title",title).put("dir",storage().getAbsolutePath());
-                    Vault.save(this,"job-"+id,job.toString());
-                    Transfers.launch(this,id);history.clear();downloads();
-                }catch(Exception e){problem(e);}
+                try{enqueue(Collections.singletonList(new JSONObject(s.toString()).put("title",title)));}
+                catch(Exception e){problem(e);}
             });
             content.addView(text("Play or save adds the cached file to TorBox if needed. Storage is set in Settings.",14,MUTED));
         }
     }
-    File storage()throws Exception{
-        String saved=getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath());
-        for(File f:Transfers.locations(this))if(f.getAbsolutePath().equals(saved))return f;
-        throw new Api.Failure("Reconnect storage or select Internal in Settings.");
-    }
+    File storage()throws Exception{return SmartDownloads.storage(this);}
     void toggle(String key,String label,boolean initial){
         android.content.SharedPreferences prefs=getSharedPreferences("prefs",0);
         TextView row=button(content,"",()->{});
@@ -273,30 +557,195 @@ public final class Home extends Activity {
         refresh.run();
         row.setOnClickListener(v->{
             prefs.edit().putBoolean(key,!prefs.getBoolean(key,initial)).apply();
+            if(key.equals("amoled"))applyAppearance();
             refresh.run();
         });
     }
-    void settings(){
+    final class PosterPreview extends LinearLayout {
+        PosterPreview(){
+            super(Home.this);
+            setGravity(Gravity.CENTER);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            render();
+        }
+        void render(){
+            removeAllViews();
+            int[] colors={0xff285965,0xff884533,0xff414378};
+            String[] titles={"TIDE","EMBER","ORBIT"};
+            for(int i=0;i<titles.length;i++){
+                TextView card=text(titles[i],posterTitleSize(),WHITE);
+                card.setSingleLine();card.setEllipsize(TextUtils.TruncateAt.END);
+                card.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+                card.setPadding(0,0,0,dp(14));
+                card.setLetterSpacing(.12f);
+                GradientDrawable shape=posterBg(colors[i]);
+                shape.setColors(new int[]{colors[i],0xff101522});
+                shape.setOrientation(GradientDrawable.Orientation.TL_BR);
+                if(i==1)focusRing(shape);
+                card.setBackground(shape);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(posterSize(99)),dp(posterSize(148)));
+                lp.setMargins(posterGap(5),dp(4),posterGap(5),dp(4));
+                addView(card,lp);
+            }
+        }
+    }
+    void choice(String key,String label,String[] values){
+        choice(key,label,values,()->{});
+    }
+    void choice(String key,String label,String[] values,Runnable changed){
+        SharedPreferences prefs=getSharedPreferences("prefs",0);
+        TextView option=button(content,label+"   ·   "+prefs.getString(key,values[0]),()->{});
+        option.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(label)
+            .setSingleChoiceItems(values,Arrays.asList(values).indexOf(prefs.getString(key,values[0])),(d,index)->{
+                prefs.edit().putString(key,values[index]).apply();
+                option.setText(label+"   ·   "+values[index]);d.dismiss();changed.run();
+            }).show());
+    }
+    private int openSection=-1;
+    private final String[] groups={"Account, profiles & linked browser","Catalogues & stream add-ons",
+        "Playback & source quality","Home rows & trailers","Downloads & storage","App updates","Appearance"};
+    @Override public boolean onKeyDown(int code,KeyEvent event){
+        if(code==KeyEvent.KEYCODE_MENU && Profiles.unlocked && visibleLanding!=null){
+            if(event.getRepeatCount()==0)go(visibleLanding::restore,this::shortcuts);
+            return true;
+        }
+        return super.onKeyDown(code,event);
+    }
+    void shortcuts(){
+        sidebar.select(6);
+        screen("Quick actions","Press Back to return to your shelf. Hold Select on a catalogue poster to update My List.");
+        button(content,"Search movies and series",()->go(this::shortcuts,this::search)).requestFocus();
+        button(content,"Downloads   ·   Watch offline",()->go(this::shortcuts,this::downloads));
+        button(content,"Set up MediaForge",()->go(this::shortcuts,this::setupGuide));
+        button(content,"Linked browser   ·   Remote installs",()->go(this::shortcuts,linkedTV::manage));
+    }
+    void setupGuide(){
+        screen("Set up MediaForge","Catalogues supply titles. Connect a source for playback. Use Back to leave at any time.");
+        android.content.SharedPreferences vault=getSharedPreferences("secure",0);
+        button(content,vault.contains("account")?"MediaForge connected   ·   Replace link":"Connect MediaForge   ·   Private manifest",
+            ()->go(this::setupGuide,()->setup(0))).requestFocus();
+        button(content,"Alternative source   ·   Install a stream add-on",()->go(this::setupGuide,()->setup(2)));
+        button(content,vault.contains("catalog")?"Custom catalogue installed   ·   Replace":"Optional catalogue   ·   HoneyForge or another add-on",
+            ()->go(this::setupGuide,()->setup(1)));
+        button(content,"Browse Home",this::landing);
+        content.addView(text("For offline viewing, open a title or episode and choose Download on an eligible source. Find saved files in Downloads.",14,MUTED));
+    }
+    void settings(){settings(-1,0);}
+    private void settings(int expanded,int focus){
         sidebar.select(4);
-        screen("Settings","Choose a connection, then select Paste by QR to enter a private link from your phone.");
-        boolean connected=getSharedPreferences("secure",0).contains("account");
-        button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(this::settings,()->setup(0))).requestFocus();
-        if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
-        button(content,"Import HoneyForge or another catalogue",()->go(this::settings,()->setup(1)));
-        if(getSharedPreferences("secure",0).contains("catalog"))button(content,"Restore default HoneyForge rows",()->forget("catalog"));
-        button(content,"Add Stremio stream add-on",()->go(this::settings,()->setup(2)));
-        button(content,"Manage installed stream add-ons",()->go(this::settings,this::manage));
-        toggle("trailers","Autoplay YouTube trailers after 3 seconds",true);
-        toggle("trailerSound","Trailer sound",false);
-        content.addView(text("Download location   /   App files are removed on uninstall",15,MUTED));
-        for(File dir:Transfers.locations(this)){
-            boolean active=dir.getAbsolutePath().equals(getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath()));
-            String label=(dir.equals(getFilesDir())?"Internal":"USB / removable")+"   ·   "+android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace())+" free";
-            button(content,(active?"✓   ":"")+label,()->{getSharedPreferences("prefs",0).edit().putString("storage",dir.getAbsolutePath()).apply();settings();});
+        screen("Settings","Select a section to expand it. Back closes the section. Home rows and settings marked Current profile are personal.");
+        openSection=expanded;
+        for(int n=0;n<groups.length;n++){
+            final int index=n;
+            boolean open=n==expanded;
+            TextView header=button(content,(open?"▼   ":"▶   ")+groups[n],
+                ()->settings(open?-1:index,index));
+            header.setContentDescription(groups[n]+(open?", expanded":", collapsed"));
+            if(n==focus){
+                header.requestFocus();
+                header.post(()->{if(header.hasFocus())header.requestRectangleOnScreen(
+                    new Rect(0,0,header.getWidth(),header.getHeight()),true);});
+            }
+            if(!open)continue;
+            int first=content.getChildCount();
+            settingsRows(index);
+            for(int row=first;row<content.getChildCount();row++){
+                View child=content.getChildAt(row);
+                ((LinearLayout.LayoutParams)child.getLayoutParams()).leftMargin=dp(28);
+            }
+        }
+    }
+    private void settingsRows(int group){
+        Runnable restore=()->settings(group,group);
+        switch(group){
+        case 0:
+            boolean connected=getSharedPreferences("secure",0).contains("account");
+            button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(restore,()->setup(0)));
+            try{
+                button(content,"Profiles   ·   "+Profiles.current(this).getString("name"),()->go(restore,profiles::manage));
+            }catch(Exception e){problem(e);}
+            button(content,"Trakt   ·   Watchlist & history",()->go(restore,()->new TraktPage(this).show()));
+            button(content,"Linked browser   ·   Remote installs",()->go(restore,linkedTV::manage));
+            button(content,"Setup guide",()->go(restore,this::setupGuide));
+            if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
+            break;
+        case 1:
+            button(content,"Import HoneyForge or another catalogue",()->go(restore,()->setup(1)));
+            if(getSharedPreferences("secure",0).contains("catalog"))button(content,"Restore default HoneyForge rows",()->forget("catalog"));
+            button(content,"Add Stremio stream add-on",()->go(restore,()->setup(2)));
+            button(content,"Manage installed stream add-ons",()->go(restore,this::manage));
+            break;
+        case 2:
+            button(content,"Provider health",()->go(restore,()->Providers.health(this)));
+            choice("debrid","Preferred debrid",Providers.NAMES);
+            toggle("allProviders","Quick Play   ·   Search installed add-ons together",false);
+            content.addView(text("When enabled, every installed stream add-on receives the title ID, even if MediaForge finds a match.",14,MUTED));
+            choice("resolution","Preferred resolution",SourcePolicy.RES);
+            choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
+            content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));
+            toggle("fallback","Quick Play   ·   Try up to 3 alternatives",true);
+            toggle(TitlePage.spoilerKey(),"Hide episode spoilers   ·   Current profile",false);
+            content.addView(text("Hide unfinished episode details in the series browser. Hold Select on an episode to reveal its synopsis.",14,MUTED));
+            Timing.STALL.show(this);
+            toggle("repeatStalls","Quick Play   ·   Switch after repeated buffering",false);
+            content.addView(text("With alternatives enabled, switch after three stalls of at least 3 seconds within a minute. Pausing or seeking resets the count.",14,MUTED));
+            toggle("autoNext","Autoplay next episode",true);
+            Timing.NEXT_DELAY.show(this);
+            choice("watchLimit","Still watching?   ·   Ask after",NextEpisode.LIMITS);
+            Timing.SKIP.show(this);
+            Timing.REWIND.show(this);
+            break;
+        case 3:
+            button(content,"Arrange personal rows",()->go(restore,()->HomeRows.edit(this,true)));
+            button(content,"Arrange catalogue rows",()->go(restore,()->HomeRows.edit(this,false)));
+            toggle("trailers","Autoplay trailers",true);
+            Timing.TRAILER.show(this);
+            toggle("trailerSound","Trailer sound",false);
+            break;
+        case 4:
+            content.addView(text("Smart Downloads   ·   Current profile",16,GOLD));
+            toggle(SmartDownloads.pref("enabled"),"Download next episode when playback starts",false);
+            toggle(SmartDownloads.pref("unmetered"),"Start only on unmetered networks",true);
+            toggle(SmartDownloads.pref("cleanup"),"Remove finished Smart Downloads on exit",false);
+            content.addView(text("Requires MediaForge. Checks Cinemeta for the next episode, including during offline playback when connected. Downloads are shared. Manual saves are kept.",14,MUTED));
+            content.addView(text("Download location   /   App files are removed on uninstall",15,MUTED));
+            for(File dir:Transfers.locations(this)){
+                boolean active=dir.getAbsolutePath().equals(getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath()));
+                String label=(dir.equals(getFilesDir())?"Internal":"USB / removable")+"   ·   "+android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace())+" free";
+                button(content,(active?"✓   ":"")+label,()->{getSharedPreferences("prefs",0).edit().putString("storage",dir.getAbsolutePath()).apply();restore.run();});
+            }
+            break;
+        case 6:
+            PosterPreview preview=new PosterPreview();
+            choice("posterSize","Poster size",new String[]{"Standard","Small","Large"},preview::render);
+            choice("posterEdge","Poster corners",new String[]{"Rounded","Square","Soft"},preview::render);
+            choice("posterFocus","Focus colour",new String[]{"Gold","Ice blue","Mint","Lavender","White"},preview::render);
+            content.addView(preview,new LinearLayout.LayoutParams(-1,dp(182)));
+            choice("posterTitleSize","Catalogue title size",new String[]{"Standard","Large","Extra large"},preview::render);
+            choice("posterStroke","Shelf outline",new String[]{"Standard","Thin","Bold"},preview::render);
+            choice("posterGap","Poster spacing",new String[]{"Standard","Compact","Wide"},preview::render);
+            toggle("posterTitles","Always show catalogue poster titles",false);
+            toggle("stillPosters","Reduce poster motion",false);
+            toggle("amoled","AMOLED black background",false);
+            button(content,"Restore appearance defaults",()->new AlertDialog.Builder(this)
+                .setTitle("Restore appearance defaults?")
+                .setMessage("Reset poster titles, size, corners, spacing, motion and focus styling, and turn off AMOLED black for all profiles.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Restore",(dialog,which)->{
+                    getSharedPreferences("prefs",0).edit().remove("posterSize").remove("posterEdge")
+                        .remove("posterGap").remove("posterFocus").remove("posterStroke").remove("posterTitleSize").remove("posterTitles").remove("stillPosters").remove("amoled").apply();
+                    applyAppearance();
+                    restore.run();
+                }).show());
+            break;
+        case 5:
+            try{button(content,"Check for updates   ·   v"+Updates.installed(this).versionName,()->Updates.check(this,true));}
+            catch(Exception e){problem(e);}
+            toggle("updates","Check for updates daily",true);
+            break;
         }
     }
     void forget(String key){
-        try{Vault.save(this,key,null);settings();}catch(Exception e){problem(e);}
+        try{Vault.save(this,key,null);settings(openSection,openSection);}catch(Exception e){problem(e);}
     }
     void manage(){
         screen("Stream add-ons","Select an add-on to remove it.");
@@ -308,14 +757,15 @@ public final class Home extends Activity {
             });
         });
     }
-    void pair(EditText field,TextView verify){
+    void pair(EditText field,TextView verify,int mode){
+        boolean remote=mode>=0;
         ImageView image=new ImageView(this);
         image.setMinimumHeight(dp(215));
         image.setAdjustViewBounds(true);
         image.setMaxHeight(dp(245));
         AlertDialog dialog=new AlertDialog.Builder(this)
             .setTitle("Scan with your phone   ·   3 minutes")
-            .setMessage("Use the same trusted home Wi-Fi. Paste your link on the phone. Keep this code private.")
+            .setMessage(remote?"Remote install. Scan privately and send the link. Confirm on this TV.": "Use the same trusted home Wi-Fi. Paste your link on the phone. Keep this code private.")
             .setView(image).setNegativeButton("Cancel",null).create();
         pairingDialog=dialog;
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -329,7 +779,7 @@ public final class Home extends Activity {
         ui.postDelayed(expire,Pairing.TTL);
         dialog.setOnDismissListener(d->ui.removeCallbacks(expire));
         pool.execute(()->{
-            try(Pairing session=new Pairing(this,Pairing.local())){
+            try(LinkSession session=remote?new RemotePair(mode):new Pairing(this,Pairing.local())){
                 Bitmap bitmap=session.qr();
                 ui.post(()->{
                     if(!dialog.isShowing()){session.close();return;}
@@ -350,10 +800,30 @@ public final class Home extends Activity {
                 ui.post(()->{
                     if(!dialog.isShowing())return;
                     dialog.dismiss();
-                    status.setText("Pairing unavailable. Check home Wi-Fi and try again or paste manually.");
+                    status.setText(remote?"Remote session unavailable. Try again or use local QR.":"Pairing unavailable. Check home Wi-Fi and try again or paste manually.");
                 });
             }
         });
+    }
+    void verifyInstall(int mode,String raw)throws Exception{
+        if(mode==0){
+            String account;
+            try{account=Rules.account(raw);}catch(Exception e){throw new Api.Failure("Use the private link from mediaforge.ekoile123.workers.dev");}
+            Api.get(Rules.BASE+"/u-"+account+"/manifest.json").getString("id");
+            Vault.save(this,"account",account);
+        }else{
+            String base=Addons.base(raw);
+            JSONObject m=Api.get(base+"manifest.json");
+            if(mode==1){
+                if(m.optJSONArray("catalogs")==null||m.getJSONArray("catalogs").length()==0)throw new Api.Failure("No catalogue rows in this manifest.");
+                Vault.save(this,"catalog",base);
+            }else{
+                if(!Addons.streams(m))throw new Api.Failure("No stream resource. Try importing as a catalogue.");
+                List<String> list=Addons.installed(this);
+                if(!list.contains(base))list.add(base);
+                Vault.save(this,"addons",new JSONArray(list).toString());
+            }
+        }
     }
     void setup(int mode){
         screen(new String[]{"Connect MediaForge","Catalogue","Stream add-on"}[mode],
@@ -363,76 +833,171 @@ public final class Home extends Activity {
         TextView verify=button(content,"Verify and save",()->{
             String raw=field.getText().toString().trim();status.setText("Checking manifest…");
             work(()->{
-                if(mode==0){
-                    String account;
-                    try{account=Rules.account(raw);}catch(Exception e){throw new Api.Failure("Use the private link from mediaforge.ekoile123.workers.dev");}
-                    Api.get(Rules.BASE+"/u-"+account+"/manifest.json").getString("id");
-                    Vault.save(this,"account",account);
-                }else{
-                    String base=Addons.base(raw);
-                    JSONObject m=Api.get(base+"manifest.json");
-                    if(mode==1){
-                        if(m.optJSONArray("catalogs")==null||m.getJSONArray("catalogs").length()==0)throw new Api.Failure("No catalogue rows in this manifest.");
-                        Vault.save(this,"catalog",base);
-                    }else{
-                        if(!Addons.streams(m))throw new Api.Failure("No stream resource. Try importing as a catalogue.");
-                        List<String> list=Addons.installed(this);
-                        if(!list.contains(base))list.add(base);
-                        Vault.save(this,"addons",new JSONArray(list).toString());
-                    }
-                }
+                verifyInstall(mode,raw);
                 return true;
             },ok->{field.setText("");onBackPressed();status.setText("Saved securely on this device.");});
         });
-        button(content,"Paste by QR   ·   Use your phone",()->pair(field,verify));
+        button(content,"Remote install   ·   Scan from any network",()->pair(field,verify,mode));
+        button(content,"Paste by QR   ·   Same Wi-Fi",()->pair(field,verify,-1));
         field.requestFocus();
     }
-    void downloads(){
+    void enqueue(List<JSONObject> items){
+        try{
+            File dir=storage();
+            if(dir.getUsableSpace()<=33554432L)throw new Api.Failure("Not enough space. Check storage in Settings.");
+            boolean start=DownloadQueue.ids(this).isEmpty();
+            int count=DownloadQueue.add(this,items,dir);
+            if(count==0){status.setText("Already listed in Downloads. Resume or remove the existing entry.");return;}
+            if(start&&Transfers.running.isEmpty())Transfers.launch(this);
+            history.clear();downloads();
+        }catch(Exception e){problem(e);}
+    }
+    void seasonDownload(String series,String title,JSONArray episodes,int season,String scope){
+        try{
+            if(Vault.read(this,"account")==null)throw new Api.Failure("Connect MediaForge in Settings first.");
+            List<JSONObject> items=DownloadQueue.season(series,title,episodes,season);
+            if(items.isEmpty()){status.setText("No episodes to queue.");return;}
+            File dir=storage();
+            String free=android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace());
+            new AlertDialog.Builder(this).setTitle(scope==null?"Download season "+season+"?":"Download "+scope+" episodes from season "+season+"?")
+                .setMessage(items.size()+" episodes  ·  "+free+" free\n\nSkip existing titles. For each authorised episode, use the best matching MediaForge source. This may add cached files to TorBox. Total size depends on source availability.").setNegativeButton("Cancel",null)
+                .setPositiveButton(scope==null?"Queue season":"Queue episodes",(d,w)->enqueue(items)).show();
+        }catch(Exception e){problem(e);}
+    }
+    private static final String[] VIEWS={"All","Queue","Paused or failed","Offline"};
+    void downloads(){downloads(0,null);}
+    private void arrange(String id,boolean hold,int filter){
+        try{
+            DownloadQueue.arrange(this,id,hold);
+            downloads(filter,hold?null:id);
+        }catch(Exception e){problem(e);}
+    }
+    private String amount(long bytes){return android.text.format.Formatter.formatShortFileSize(this,bytes);}
+    private void downloads(int filter,String focus){
         sidebar.select(3);
         screen("Downloads",Transfers.message.isEmpty()?"Movies and episodes saved on this device":Transfers.message);
-        int version=revision;
-        boolean first=true;
-        for(String key:getSharedPreferences("secure",0).getAll().keySet()){
-            if(!key.startsWith("job-"))continue;
+        int version=revision,change=Transfers.changes;
+        List<String> queue;
+        try{queue=DownloadQueue.ids(this);}catch(Exception e){problem(e);return;}
+        LinkedHashSet<String> all=new LinkedHashSet<>(queue);
+        for(String key:getSharedPreferences("secure",0).getAll().keySet())
+            if(key.startsWith("job-"))all.add(key.substring(4));
+        boolean busy=!Transfers.running.isEmpty();
+        List<Runnable> updates=new ArrayList<>();
+        LinearLayout dashboard=line(false);dashboard.setBackground(bg(PANEL));
+        dashboard.setPadding(dp(12),dp(7),dp(12),dp(10));content.addView(dashboard);
+        TextView summary=text("",16,GOLD);dashboard.addView(summary);
+        String destination=getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath());
+        boolean connected=false;
+        for(File dir:Transfers.locations(this)){
+            boolean target=destination.equals(dir.getAbsolutePath());
+            connected|=target;
+            TextView space=text("",14,WHITE);dashboard.addView(space);
+            ProgressBar used=bar(dashboard);
+            updates.add(()->{
+                long capacity=dir.getTotalSpace(),free=dir.getUsableSpace();
+                used.setProgress(capacity>0?(int)(100d*(capacity-free)/capacity):0);
+                space.setText((dir.equals(getFilesDir())?"Internal":"USB")+(target?"   ·   Download location":"")
+                    +"   ·   "+amount(free)+" free of "+amount(capacity));
+            });
+        }
+        if(!connected)dashboard.addView(text("Download location disconnected. Reconnect storage or change it in Settings.",14,GOLD));
+        LinearLayout tabs=line(true);content.addView(tabs);
+        for(int i=0;i<VIEWS.length;i++){
+            final int tab=i;
+            TextView control=button(tabs,(filter==i?"✓  ":"")+VIEWS[i],()->downloads(tab,null));
+            if(filter==i)control.requestFocus();
+        }
+        if(!queue.isEmpty()){
+            button(content,(busy?"Pause queue":"Resume queue")+"   ·   "+queue.size()+" remaining",()->{
+                try{if(!Transfers.running.isEmpty())Transfers.pause();else Transfers.launch(this);}
+                catch(Exception e){problem(e);}
+            });
+        }
+        int offline=0,waiting=0,shown=0,unavailable=0;
+        long savedBytes=0,partials=0;
+        for(String id:all){
             try{
-                String id=key.substring(4);
                 JSONObject job=Transfers.load(this,id);
                 File done=Transfers.file(this,job,true),part=Transfers.file(this,job,false);
-                boolean saved=done.isFile()&&done.length()==job.getLong("size");
-                boolean active=Transfers.running.equals(id);
-                content.addView(text(job.getString("title"),18,WHITE));
-                TextView info=text(saved?"Offline  ·  "+job.getString("file"):"Paused",14,MUTED);content.addView(info);
-                LinearLayout row=line(true);content.addView(row);
-                TextView primary;
-                if(saved)primary=button(row,"Play offline",()->startActivity(new Intent(this,Player.class).putExtra("job",id)));
-                else if(active)primary=button(row,"Pause",Transfers::pause);
-                else primary=button(row,"Resume",()->{
-                    if(Transfers.running.isEmpty()){Transfers.launch(this,id);ui.postDelayed(()->{if(revision==version)downloads();},400);}
-                    else status.setText("Pause your current download first.");
-                });
-                if(!active)button(row,saved?"Delete":"Cancel download",()->new AlertDialog.Builder(this).setMessage("Remove this file and download record?").setNegativeButton("Keep",null).setPositiveButton("Remove",(d,w)->{
-                    try{Transfers.remove(this,id);downloads();}catch(Exception e){problem(e);}
-                }).show());
-                if(first){primary.requestFocus();first=false;}
-                if(!saved){
-                    ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-                    content.addView(bar,new LinearLayout.LayoutParams(-1,dp(14)));
-                    long size=job.getLong("size");
-                    Runnable update=new Runnable(){public void run(){
-                        if(version!=revision)return;
-                        if(active!=Transfers.running.equals(id)||(done.exists()&&done.length()==size)){downloads();return;}
-                        long bytes=active?Transfers.progress:part.length();
-                        bar.setProgress((int)(100.0*bytes/size));
-                        info.setText((active?Transfers.message:"Paused")+"  ·  "+bar.getProgress()+"%  ·  "+bytes/1000000+" / "+size/1000000+" MB");
-                        ui.postDelayed(this,750);
-                    }};
-                    ui.postDelayed(update,150);
+                long size=job.optLong("size",0);
+                boolean saved=Transfers.complete(done,size);
+                boolean active=Transfers.running.equals(id),queued=queue.contains(id);
+                long partial=part.length();
+                if(saved){offline++;savedBytes+=size;}
+                else{
+                    if(!queued&&!active)waiting++;
+                    if(!active)partials+=partial;
                 }
-            }catch(Exception e){problem(e);}
+                int group=saved?3:queued||active?1:2;
+                if(filter!=0&&filter!=group)continue;
+                shown++;
+                String prefix=queued?"#"+(queue.indexOf(id)+1)+"   ":"";
+                if(job.has("smartOwner"))prefix+="Smart   ·   ";
+                content.addView(text(prefix+job.getString("title"),18,WHITE));
+                String location=done.getParentFile().equals(getFilesDir())?"Internal":"USB";
+                TextView info=text(saved?"Offline  ·  "+amount(size)+"  ·  "+location:"",14,MUTED);
+                content.addView(info);
+                LinearLayout row=line(true);content.addView(row);
+                TextView primary=null;
+                if(saved)primary=button(row,"Play offline",()->launchPlayer(new Intent(this,Player.class).putExtra("job",id)));
+                else if(active)primary=button(row,"Pause queue",Transfers::pause);
+                else if(queued){
+                    if(queue.indexOf(id)>(busy?1:0))primary=button(row,"Download next",()->arrange(id,false,filter));
+                    TextView hold=button(row,"Hold",()->arrange(id,true,filter));
+                    if(primary==null)primary=hold;
+                }else primary=button(row,job.isNull("error")?"Resume":"Retry",()->{
+                    try{
+                        DownloadQueue.resume(this,id);
+                        if(Transfers.running.isEmpty())Transfers.launch(this);
+                        downloads(1,id);
+                    }catch(Exception e){problem(e);}
+                });
+                if(!active)button(row,saved?"Delete":"Cancel download",()->new AlertDialog.Builder(this)
+                    .setTitle(job.optString("title")).setMessage("Remove this file and download record?")
+                    .setNegativeButton("Keep",null).setPositiveButton("Remove",(d,w)->{
+                        try{Transfers.remove(this,id);downloads(filter,null);}catch(Exception e){problem(e);}
+                    }).show());
+                primary.setTag(id);
+                if(id.equals(focus))primary.requestFocus();
+                if(!saved){
+                    ProgressBar progress=bar(content);
+                    DownloadMeter meter=new DownloadMeter();
+                    updates.add(()->{
+                        long bytes=active?Transfers.progress:partial;
+                        String state=active?Transfers.message:queued&&busy?"Queued":job.optString("error",queued?"Waiting":"Paused");
+                        long total=size>0?size:active?Transfers.total:0;
+                        if(total>0)progress.setProgress((int)(100.0*bytes/total));
+                        info.setText(state+"  ·  "+location+(total>0?"  ·  "+progress.getProgress()+"%  ·  "+amount(bytes)+" / "+amount(total):"")
+                            +(active?meter.details(this,bytes,total):""));
+                    });
+                }
+            }catch(Exception e){unavailable++;}
         }
-        if(first){
-            content.addView(text("No local files available. Choose a TorBox source to save a title.",16,MUTED));
-            button(content,"Browse movies",()->root("movie")).requestFocus();
-        }
+        String totals=offline+" offline ("+amount(savedBytes)+")   ·   "+queue.size()+" queued   ·   "+waiting+" paused or failed";
+        long held=partials;
+        if(unavailable>0)content.addView(text(unavailable+" unavailable. Check storage and reconnect USB.",15,GOLD));
+        if(shown==0)content.addView(text(all.isEmpty()?"Choose a downloadable source to save a title.":"No available items in this view.",16,MUTED));
+        if(all.isEmpty())button(content,"Browse movies",()->root("movie"));
+        new Runnable(){
+            public void run(){
+                if(version!=revision)return;
+                if(change!=Transfers.changes){
+                    View current=getCurrentFocus();
+                    if(sidebar.hasFocus()){ui.postDelayed(this,1000);return;}
+                    downloads(filter,current!=null&&current.getTag() instanceof String?(String)current.getTag():null);
+                    return;
+                }
+                summary.setText(totals+"   ·   "+amount(held+(busy?Transfers.progress:0))+" partial");
+                for(Runnable update:updates)update.run();
+                if(busy||!queue.isEmpty())ui.postDelayed(this,1000);
+            }
+        }.run();
+    }
+    private ProgressBar bar(LinearLayout parent){
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+        parent.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
+        return bar;
     }
 }

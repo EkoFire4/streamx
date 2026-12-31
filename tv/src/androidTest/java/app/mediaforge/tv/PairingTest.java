@@ -14,6 +14,52 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PairingTest {
+    @Test public void receiptIdentifiesOnlyTheEncryptedMessage()throws Exception{
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",LinkedTV.receipt("abc"));
+        assertNotEquals(LinkedTV.receipt("abc"),LinkedTV.receipt("abcd"));
+    }
+    @Test public void invalidRemoteManifestPreservesCatalogue()throws Exception{
+        try(androidx.test.core.app.ActivityScenario<Home> screen=androidx.test.core.app.ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                try{
+                    String before=Vault.read(h,"catalog");
+                    try{h.verifyInstall(1,"http://example.org/manifest.json");fail("Insecure manifest accepted");}
+                    catch(Api.Failure expected){}
+                    assertEquals(before,Vault.read(h,"catalog"));
+                }catch(Exception e){throw new AssertionError(e);}
+            });
+        }
+    }
+    @Test public void linkedBrowserAgreement()throws Exception{
+        var tv=LinkedTV.generate();
+        var browser=LinkedTV.generate();
+        byte[] a=LinkedTV.derive(tv.getPrivate(),browser.getPublic().getEncoded());
+        byte[] b=LinkedTV.derive(browser.getPrivate(),tv.getPublic().getEncoded());
+        assertArrayEquals(a,b);
+        assertEquals(LinkedTV.check(a),LinkedTV.check(b));
+        assertEquals(8,LinkedTV.check(a).length());
+        assertNotEquals(LinkedTV.channel(a),LinkedTV.channel(LinkedTV.derive(LinkedTV.generate().getPrivate(),tv.getPublic().getEncoded())));
+    }
+    @Test public void remoteLinkAuthenticated()throws Exception{
+        RemotePair session=new RemotePair(1);
+        String fragment=new URL(session.url()).getRef();
+        assertEquals('1',fragment.charAt(0));
+        byte[] key=new byte[32];
+        for(int i=0;i<32;i++)key[i]=(byte)Integer.parseInt(fragment.substring(1+i*2,3+i*2),16);
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));
+        cipher.updateAAD(new byte[]{'1'});
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        data.write(cipher.getIV());
+        String link="https://example.org/manifest.json";
+        data.write(cipher.doFinal(link.getBytes(StandardCharsets.UTF_8)));
+        byte[] bytes=data.toByteArray();
+        assertEquals(link,session.decrypt(android.util.Base64.encodeToString(bytes,2)));
+        bytes[13]^=1;
+        try{session.decrypt(android.util.Base64.encodeToString(bytes,2));fail("Tamper accepted");}
+        catch(javax.crypto.BadPaddingException expected){}
+        session.close();
+    }
     @Test public void scanEncryptAndConsume()throws Exception{
         try(Pairing p=new Pairing(InstrumentationRegistry.getInstrumentation().getTargetContext(),InetAddress.getByName("127.0.0.1"))){
             Bitmap b=p.qr();

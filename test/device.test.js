@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Link} from '../relay/worker.js';
+import {client} from '../relay/devices.js';
+
+test('one-use link, repeat deliveries, queue expiry and unlink',async()=>{
+  new Function(client);
+  const db=new Map();
+  db.put=db.set.bind(db);db.deleteAll=db.clear.bind(db);db.setAlarm=async()=>{};
+  const link=new Link({storage:db,blockConcurrencyWhile:f=>f()});
+  const run=(op,data)=>link.fetch({json:async()=>({op,data})});
+  assert.equal((await run('offer','tv')).status,201);
+  assert.equal(await (await run('join','browser')).text(),'tv');
+  assert.equal((await run('join','other')).status,409);
+  assert.equal(await (await run('poll')).text(),'browser');
+  assert.equal((await run('poll')).status,410);
+  db.clear();
+  assert.equal((await run('enable')).status,201);
+  for(const msg of ['catalogue','provider']){
+    assert.equal((await run('push',msg)).status,201);
+    assert.equal((await run('push','overwrite')).status,409);
+    assert.equal(await (await run('take')).text(),msg);
+    assert.equal((await run('take')).status,202);
+  }
+  await run('push','expired');db.get('session').until=1;await link.alarm();
+  assert.equal((await run('take')).status,202);
+  await run('revoke');
+  assert.equal((await run('push','late')).status,410);
+});
+
+test('TV receipts follow the latest ciphertext and cannot overwrite a newer install',async()=>{
+  const db=new Map();
+  db.put=db.set.bind(db);db.deleteAll=db.clear.bind(db);db.setAlarm=async()=>{};
+  const link=new Link({storage:db,blockConcurrencyWhile:f=>f()});
+  const run=(op,data)=>link.fetch({json:async()=>({op,data})});
+  await run('enable');
+  assert.equal((await run('status')).status,202);
+  let previous='';
+  for(const outcome of ['cancel','saved','failed','dismissed','missed']){
+    await run('push','ciphertext-'+outcome);
+    const [tag,status]=(await (await run('status')).text()).split(':');
+    assert.equal(status,'queued');
+    assert.equal((await run('cancel',previous)).status,409);
+    assert.equal((await run('saved',tag)).status,409);
+    if(outcome!=='cancel'){
+      assert.equal((await run('take')).status,200);
+      assert.equal((await run('saved',previous)).status,409);
+      assert.equal((await run('cancel',tag)).status,409);
+      assert.equal(await (await run('status')).text(),tag+':received');
+    }
+    assert.equal((await run(outcome,tag)).status,201);
+    assert.equal((await run('take')).status,202);
+    assert.equal(await (await run('status')).text(),tag+':'+outcome);
+    assert.equal(db.get('session').data,undefined);
+    previous=tag;
+  }
+});

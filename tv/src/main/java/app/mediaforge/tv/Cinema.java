@@ -19,7 +19,6 @@ final class Cinema {
     private TextView title,meta,summary,position,primary;
     private ImageView art;
     private int current;
-    private Runnable pending;
     private final int generation;
 
     Cinema(Home home,String type,String name,Runnable restore,Runnable collections){
@@ -50,9 +49,7 @@ final class Cinema {
         meta.setText(TextUtils.join("    ·    ",bits));
         summary.setText(m.optString("description",""));
         position.setText((index+1)+"   /   "+films.size());
-        if(pending!=null)h.ui.removeCallbacks(pending);
-        pending=()->{if(generation==h.revision)h.posters.backdrop(art,m.optString("background",m.optString("poster","")));};
-        h.ui.postDelayed(pending,100);
+        h.posters.backdrop(art,m.optString("background",m.optString("poster","")));
     }
     private String id(JSONObject m){return m.optString("imdb_id",m.optString("id",""));}
     private void open(){
@@ -76,14 +73,19 @@ final class Cinema {
         boolean inMenu=h.sidebar.hasFocus();
         LinearLayout stage=h.stage;stage.removeAllViews();stage.setVisibility(View.VISIBLE);h.scroll.setVisibility(View.GONE);
         int height=h.getResources().getConfiguration().screenHeightDp;
-        int railHeight=Math.max(122,Math.min(205,(int)(height*.337f)));
+        int railHeight=Math.min(Math.max(110,height-315),h.posterSize(Math.max(122,Math.min(205,(int)(height*.337f)))));
         FrameLayout frame=new FrameLayout(h);
         stage.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
         frame.setBackground(new GradientDrawable(GradientDrawable.Orientation.BL_TR,new int[]{BG,0xff273549,0xff765842}));
         art=new ImageView(h);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        frame.addView(art,new FrameLayout.LayoutParams(-1,-1));
-        shade(frame,GradientDrawable.Orientation.LEFT_RIGHT,BG,0xf5090d15,0xb8090d15,0x40090d15,0x08090d15);
-        shade(frame,GradientDrawable.Orientation.BOTTOM_TOP,BG,0x95090d15,0x09090d15,0x00090d15,0x28090d15);
+        FrameLayout media=new FrameLayout(h);frame.addView(media);
+        media.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        shade(frame,GradientDrawable.Orientation.LEFT_RIGHT,h.surface(),0xf5090d15,0xb8090d15,0x40090d15,0x08090d15);
+        shade(frame,GradientDrawable.Orientation.BOTTOM_TOP,h.surface(),0x95090d15,0x09090d15,0x00090d15,0x28090d15);
+        View dim=new View(h);
+        dim.setBackgroundColor(Color.BLACK);
+        dim.setAlpha(0f);
+        frame.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout details=h.line(false);
         details.setPadding(h.dp(30),h.dp(15),0,h.dp(6));
         details.setGravity(Gravity.CENTER_VERTICAL);
@@ -99,6 +101,10 @@ final class Cinema {
         LinearLayout actions=h.line(true);actions.setTranslationX(-h.dp(4));details.addView(actions);
         primary=h.button(actions,type.equals("movie")?"▶   View sources":"▶   Episodes",this::open);
         TextView all=h.button(actions,"Collections",collections);
+        for(TextView action:new TextView[]{primary,all}){
+            action.setSingleLine();
+            action.setPadding(h.dp(10),h.dp(8),h.dp(10),h.dp(8));
+        }
         primary.setMinHeight(h.dp(38));all.setMinHeight(h.dp(38));
         LinearLayout caption=h.line(true);caption.setPadding(h.dp(30),0,h.dp(28),0);
         TextView heading=label(name,18,WHITE,1);heading.setTypeface(Typeface.DEFAULT_BOLD);
@@ -114,25 +120,32 @@ final class Cinema {
             final int idx=i;JSONObject m=films.get(i);
             FrameLayout card=new FrameLayout(h);card.setClipToOutline(true);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(h.dp(railHeight*2/3),h.dp(railHeight));
-            lp.setMargins(h.dp(7),h.dp(8),h.dp(7),h.dp(11));strip.addView(card,lp);
-            card.setBackground(h.bg(PANEL));
+            lp.setMargins(h.posterGap(7),h.dp(8),h.posterGap(7),h.dp(11));strip.addView(card,lp);
+            card.setBackground(h.posterBg(PANEL));
             TextView fallback=label(m.optString("name"),13,WHITE,4);fallback.setGravity(Gravity.CENTER);
             card.addView(fallback,new FrameLayout.LayoutParams(-1,-1));
             ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             card.addView(image,new FrameLayout.LayoutParams(-1,-1));h.posters.fetch(image,m.optString("poster",""));
+            if(h.posterTitles()){
+                card.removeView(fallback);
+                h.addPosterTitle(card,m.optString("name"));
+            }
             TextView tile=label("",12,WHITE,1);tiles.add(tile);tile.setContentDescription(m.optString("name"));
             tile.setFocusableInTouchMode(true);tile.setClickable(true);
             tile.setOnClickListener(v->{current=idx;open();});
             tile.setOnFocusChangeListener((view,focus)->{
-                GradientDrawable outline=h.bg(focus?Color.TRANSPARENT:0x26000000);
-                if(focus)outline.setStroke(h.dp(3),GOLD);
+                GradientDrawable outline=h.posterBg(focus?Color.TRANSPARENT:0x26000000);
+                if(focus)h.focusRing(outline);
                 view.setBackground(outline);
-                float scale=focus?1.05f:1f;
-                card.animate().scaleX(scale).scaleY(scale).setDuration(140).start();
+                h.movePoster(card,focus,true);
                 if(focus)show(idx);
             });
             tile.setOnKeyListener((v,key,e)->{
                 if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                if(type.equals("movie")&&(key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||key==KeyEvent.KEYCODE_MEDIA_PLAY)){
+                    h.go(()->{h.returnIndex=idx;restore.run();},()->h.quick(id(m),m.optString("name",id(m))));
+                    return true;
+                }
                 if(key==KeyEvent.KEYCODE_DPAD_UP)return primary.requestFocus();
                 if(key==KeyEvent.KEYCODE_DPAD_LEFT&&idx==0){h.sidebar.focusActive();return true;}
                 int next=idx+(key==KeyEvent.KEYCODE_DPAD_RIGHT?1:key==KeyEvent.KEYCODE_DPAD_LEFT?-1:0);
@@ -143,7 +156,17 @@ final class Cinema {
         if(more!=null&&films.size()>=20)h.button(strip,"Next page  →",more);
         View.OnKeyListener down=(v,k,e)->k==KeyEvent.KEYCODE_DPAD_DOWN&&e.getAction()==KeyEvent.ACTION_DOWN&&tiles.get(current).requestFocus();
         primary.setOnKeyListener(down);all.setOnKeyListener(down);
-        Trailer preview=new Trailer(h,frame);
+        int originalWidth=details.getLayoutParams().width;
+        Trailer preview=new Trailer(h,frame,fit->{
+            boolean playing=fit!=null;
+            ViewGroup.LayoutParams params=details.getLayoutParams();
+            params.width=playing?fit.details:originalWidth;
+            details.setLayoutParams(params);
+            title.setTextSize(playing?25:title.getText().length()>32?26:34);
+            summary.setMaxLines(playing||height<500?2:3);
+            dim.animate().alpha(playing?1f:0f).setDuration(240).start();
+        });
+        preview.background(media);
         h.trailer=preview;
         for(TextView tile:tiles)tile.setOnFocusChangeListener(wrap(tile.getOnFocusChangeListener(),preview));
         primary.setOnFocusChangeListener(wrap(primary.getOnFocusChangeListener(),preview));

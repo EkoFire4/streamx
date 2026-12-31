@@ -14,7 +14,7 @@ import java.util.*;
 import javax.crypto.Cipher;
 import javax.crypto.spec.*;
 
-final class Pairing implements Closeable {
+final class Pairing implements LinkSession {
     static final int TTL=180000;
     private final byte[] key=new byte[32];
     private final Context context;
@@ -41,8 +41,9 @@ final class Pairing implements Closeable {
         for(byte b:key)s.append(String.format(Locale.ROOT,"%02x",b&255));
         return s.toString();
     }
-    Bitmap qr()throws Exception{
-        BitMatrix m=new QRCodeWriter().encode(url(),BarcodeFormat.QR_CODE,0,0);
+    public Bitmap qr()throws Exception{return encode(url());}
+    static Bitmap encode(String url)throws Exception{
+        BitMatrix m=new QRCodeWriter().encode(url,BarcodeFormat.QR_CODE,0,0);
         int n=m.getWidth();
         Bitmap b=Bitmap.createBitmap(n,n,Bitmap.Config.ARGB_8888);
         for(int y=0;y<n;y++)for(int x=0;x<n;x++)b.setPixel(x,y,m.get(x,y)?0xff000000:0xffffffff);
@@ -53,7 +54,7 @@ final class Pairing implements Closeable {
         Socket s=client;
         if(s!=null)try{s.close();}catch(IOException ignored){}
     }
-    String receive()throws IOException{
+    public String receive()throws IOException{
         try{
             while(!server.isClosed()&&SystemClock.elapsedRealtime()<expires){
                 server.setSoTimeout((int)Math.max(1,expires-SystemClock.elapsedRealtime()));

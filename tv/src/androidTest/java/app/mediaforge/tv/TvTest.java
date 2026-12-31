@@ -10,6 +10,129 @@ public class TvTest {
         assertEquals("abc-123_XYZ",Trailer.video(new org.json.JSONObject("{trailerStreams:[{ytId:'abc-123_XYZ'}]}")));
         assertEquals("cdx31ak4KbQ",Trailer.video(new org.json.JSONObject("{trailers:[{source:'cdx31ak4KbQ',type:'Trailer'}]}")));
     }
+    @Test public void catalogueTextScalesWithoutResizingPosters(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                String old=prefs.getString("posterTitleSize",null);
+                try{
+                    prefs.edit().remove("posterTitleSize").apply();
+                    Home.PosterPreview preview=a.new PosterPreview();
+                    android.widget.TextView original=(android.widget.TextView)preview.getChildAt(1);
+                    assertEquals(12,a.posterTitleSize());
+                    prefs.edit().putString("posterTitleSize","Large").apply();
+                    assertEquals(14,a.posterTitleSize());
+                    prefs.edit().putString("posterTitleSize","Extra large").apply();
+                    preview.render();
+                    android.widget.TextView sample=(android.widget.TextView)preview.getChildAt(1);
+                    assertTrue(sample.getTextSize()>original.getTextSize());
+                    assertEquals(original.getLayoutParams().height,sample.getLayoutParams().height);
+                    android.widget.FrameLayout card=new android.widget.FrameLayout(a);
+                    a.addPosterTitle(card,"Example");
+                    assertEquals(sample.getTextSize(),((android.widget.TextView)card.getChildAt(0)).getTextSize(),0f);
+                }finally{prefs.edit().putString("posterTitleSize",old).apply();}
+            });
+        }
+    }
+    @Test public void catalogueTitleDoesNotTakeFocus(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.widget.FrameLayout card=new android.widget.FrameLayout(a);
+                a.addPosterTitle(card,"An unusually long movie title");
+                android.widget.TextView label=(android.widget.TextView)card.getChildAt(0);
+                assertEquals("An unusually long movie title",label.getText().toString());
+                assertEquals(2,label.getMaxLines());
+                assertEquals(android.text.TextUtils.TruncateAt.END,label.getEllipsize());
+                assertFalse(label.isFocusable());
+                assertFalse(label.isClickable());
+                assertEquals(android.view.Gravity.BOTTOM,((android.widget.FrameLayout.LayoutParams)label.getLayoutParams()).gravity);
+            });
+        }
+    }
+    @Test public void reducedPosterMotionKeepsOutline(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                boolean old=prefs.getBoolean("stillPosters",false);
+                try{
+                    prefs.edit().putBoolean("stillPosters",true).apply();
+                    android.view.View card=new android.view.View(a);
+                    android.graphics.drawable.GradientDrawable ring=a.posterBg(0);
+                    a.focusRing(ring);
+                    card.setForeground(ring);
+                    for(boolean zoom:new boolean[]{true,false}){
+                        card.setTranslationY(-10);
+                        card.setScaleX(1.05f);
+                        card.setScaleY(1.05f);
+                        a.movePoster(card,true,zoom);
+                        assertEquals(0f,card.getTranslationY(),0f);
+                        assertEquals(1f,card.getScaleX(),0f);
+                        assertEquals(1f,card.getScaleY(),0f);
+                        assertSame(ring,card.getForeground());
+                    }
+                }finally{prefs.edit().putBoolean("stillPosters",old).apply();}
+            });
+        }
+    }
+    @Test public void focusRingRendersChosenColourAndWidth(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                String color=prefs.getString("posterFocus",null),stroke=prefs.getString("posterStroke",null);
+                try{
+                    prefs.edit().putString("posterFocus","Mint").putString("posterStroke","Bold").apply();
+                    Home.PosterPreview preview=a.new PosterPreview();
+                    android.graphics.drawable.Drawable card=preview.getChildAt(1).getBackground();
+                    android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(200,300,android.graphics.Bitmap.Config.ARGB_8888);
+                    card.setBounds(0,0,200,300);
+                    card.draw(new android.graphics.Canvas(bitmap));
+                    assertEquals(0xff70f5c4,bitmap.getPixel(100,a.dp(5)-2));
+                    assertNotEquals(0xff70f5c4,bitmap.getPixel(100,a.dp(5)+2));
+                    prefs.edit().remove("posterFocus").remove("posterStroke").apply();
+                    assertEquals(Home.GOLD,a.posterFocus());
+                    assertEquals(a.dp(3),a.posterStroke());
+                }finally{prefs.edit().putString("posterFocus",color).putString("posterStroke",stroke).apply();}
+            });
+        }
+    }
+    @Test public void posterPreviewUpdatesInPlace(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                String old=prefs.getString("posterSize",null);
+                try{
+                    prefs.edit().putString("posterSize","Small").apply();
+                    Home.PosterPreview preview=a.new PosterPreview();
+                    int width=preview.getChildAt(0).getLayoutParams().width;
+                    prefs.edit().putString("posterSize","Large").apply();
+                    preview.render();
+                    assertEquals(3,preview.getChildCount());
+                    assertFalse(preview.hasFocusable());
+                    assertTrue(preview.getChildAt(0).getLayoutParams().width>width);
+                    assertEquals(a.dp(a.posterSize(148)),preview.getChildAt(1).getLayoutParams().height);
+                }finally{prefs.edit().putString("posterSize",old).apply();}
+            });
+        }
+    }
+    @Test public void appearancePreferences(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                try{
+                    prefs.edit().putString("posterSize","Large").putString("posterEdge","Square")
+                        .putString("posterGap","Wide").putBoolean("amoled",true).apply();
+                    a.applyAppearance();
+                    assertEquals(116,a.posterSize(100));
+                    assertEquals(0f,a.posterBg(0).getCornerRadius(),0f);
+                    assertEquals(a.dp(9),a.posterGap(5));
+                    assertEquals(android.graphics.Color.BLACK,((android.graphics.drawable.ColorDrawable)a.canvas.getBackground()).getColor());
+                }finally{
+                    prefs.edit().remove("posterSize").remove("posterEdge").remove("posterGap").remove("amoled").apply();
+                    a.applyAppearance();
+                }
+            });
+        }
+    }
     @Test public void trailerDelayAndStop() throws Exception {
         org.json.JSONObject film=new org.json.JSONObject("{id:'tt1375666',name:'Inception',trailers:[{source:'cdx31ak4KbQ'}]}");
         java.util.concurrent.CountDownLatch created=new java.util.concurrent.CountDownLatch(1);
@@ -22,7 +145,14 @@ public class TvTest {
                 android.view.ViewGroup frame=(android.view.ViewGroup)a.stage.getChildAt(0);
                 frame.setOnHierarchyChangeListener(new android.view.ViewGroup.OnHierarchyChangeListener(){
                     public void onChildViewAdded(android.view.View p,android.view.View v){
-                        if(v instanceof android.webkit.WebView)created.countDown();
+                        if(v instanceof android.webkit.WebView)v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
+                            assertEquals("Flush right",p.getWidth(),r);
+                            assertNotNull("Home edge fade",view.getForeground());
+                            assertTrue("Vertical margins",t>=0&&b<=p.getHeight()+1);
+                            assertEquals("Widescreen",16*(b-t),9*(r-l),9);
+                            assertTrue("Separate details",frame.getChildAt(frame.getChildCount()-2).getRight()<l);
+                            created.countDown();
+                        });
                     }
                     public void onChildViewRemoved(android.view.View p,android.view.View v){}
                 });
@@ -78,6 +208,36 @@ public class TvTest {
             screen.onActivity(a->assertTrue(a.sidebar.hasFocus()));
         }
     }
+    @Test public void encryptedLibraryAndEpisodeProgress() throws Exception {
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String oldWatch=Vault.read(c,Library.WATCH),oldList=Vault.read(c,Library.LIST);
+        try{
+            Vault.save(c,Library.WATCH,null);Vault.save(c,Library.LIST,null);
+            String episode="tt1234567:1:2";
+            Library.progress(c,episode,"Private episode",61000,120000,false);
+            Library.progress(c,"tt1234567:1:3","Next",4000,120000,false);
+            assertEquals(1,Library.rows(c,Library.WATCH).length());
+            assertEquals(61000,Library.find(c,Library.WATCH,episode).getLong("position"));
+            assertFalse(c.getSharedPreferences("secure",0).getString(Library.WATCH,"").contains("Private episode"));
+            try(ActivityScenario<Home> scenario=ActivityScenario.launch(Home.class)){
+                scenario.onActivity(a->{
+                    a.screen("Title","");a.saveButton("tt1234567","series","Series title");
+                    a.content.getChildAt(2).performClick();
+                    a.library();
+                    assertTrue(((android.widget.TextView)a.getCurrentFocus()).getText().toString().contains("1:01"));
+                });
+                assertEquals(1,Library.rows(c,Library.LIST).length());
+                scenario.onActivity(a->{
+                    android.view.ViewGroup row=(android.view.ViewGroup)a.getCurrentFocus().getParent();
+                    row.getChildAt(1).performClick();
+                });
+                assertEquals(0,Library.rows(c,Library.WATCH).length());
+            }
+            Library.progress(c,episode,"Private episode",61000,120000,false);
+            Library.progress(c,episode,"Private episode",119000,120000,false);
+            assertNull(Library.find(c,Library.WATCH,episode));
+        }finally{Vault.save(c,Library.WATCH,oldWatch);Vault.save(c,Library.LIST,oldList);}
+    }
     @Test public void offlinePlayback() throws Exception {
         android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
         Context c=inst.getTargetContext();
@@ -88,6 +248,7 @@ public class TvTest {
             byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
         }
         Vault.save(c,"job-"+id,job.put("size",file.length()).put("title","Test").toString());
+        Library.update(c,Library.WATCH,"offline-"+id,new org.json.JSONObject().put("title","Test").put("position",1500));
         try(ActivityScenario<Player> scenario=ActivityScenario.launch(new android.content.Intent(c,Player.class).putExtra("job",id))){
             java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
             scenario.onActivity(a->{
@@ -98,6 +259,10 @@ public class TvTest {
                 });
             });
             assertTrue(latch.await(20,java.util.concurrent.TimeUnit.SECONDS));
+            scenario.onActivity(a->{
+                androidx.media3.common.Player player=((androidx.media3.ui.PlayerView)((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0)).getPlayer();
+                assertTrue("Resume from encrypted offline bookmark",player.getCurrentPosition()>=1400);
+            });
         }finally{Transfers.remove(c,id);}
     }
     @Test public void navigation() throws Exception {
@@ -120,7 +285,34 @@ public class TvTest {
             screen.onActivity(a->assertTrue("D-pad must return to Connect",a.content.getChildAt(2).hasFocus()));
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
             inst.waitForIdleSync();
+            screen.onActivity(a->{
+                assertTrue(a.content.getChildAt(2).getContentDescription().toString().endsWith("expanded"));
+                assertTrue(a.content.getChildCount()>9);
+            });
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+            inst.waitForIdleSync();
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+            inst.waitForIdleSync();
             screen.onActivity(a->assertTrue("Select opens account entry",a.getCurrentFocus() instanceof android.widget.EditText));
+            screen.onActivity(a->a.onBackPressed());
+            inst.waitForIdleSync();
+            screen.onActivity(a->{
+                assertTrue(a.content.getChildCount()>9);
+                a.onBackPressed();
+                assertEquals(9,a.content.getChildCount());
+                for(int n=2;n<9;n++){
+                    a.content.getChildAt(n).performClick();
+                    assertTrue(a.content.getChildCount()>9);
+                    a.onBackPressed();
+                    assertEquals(9,a.content.getChildCount());
+                }
+                android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
+                prefs.edit().putString("REWIND","10 s").putString("SKIP","invalid").apply();
+                try{
+                    assertEquals(10000L,Timing.REWIND.millis(a));
+                    assertEquals(10000L,Timing.SKIP.millis(a));
+                }finally{prefs.edit().remove("REWIND").remove("SKIP").apply();}
+            });
         }
     }
     @Test public void manifestsAndSecrets() throws Exception{
