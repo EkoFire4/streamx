@@ -15,6 +15,17 @@ public class SmartPlayTest {
     JSONObject source(String path,String label,long bytes)throws Exception{
         return new JSONObject().put("url","https://example.org/"+path).put("label",label).put("size",bytes);
     }
+    @Test public void englishAudioRankingRetainsFallbacks()throws Exception{
+        JSONArray input=new JSONArray().put(source("subs","1080p English subtitles",100))
+            .put(source("dub","1080p English audio",200))
+            .put(source("big","1080p ENG AAC",3000000000L))
+            .put(source("lower","720p Audio: English",50));
+        JSONArray ranked=new SourcePolicy("1080p","1 GB",true).rank(input);
+        assertEquals(3,ranked.length());
+        assertEquals("1080p English audio",ranked.getJSONObject(0).getString("label"));
+        assertEquals("1080p English subtitles",ranked.getJSONObject(1).getString("label"));
+        assertEquals("1080p English subtitles",new SourcePolicy("1080p","1 GB",false).rank(input).getJSONObject(0).getString("label"));
+    }
     @Test public void filtersAndRanking()throws Exception{
         JSONArray input=new JSONArray()
             .put(source("large","4K",2000000001L))

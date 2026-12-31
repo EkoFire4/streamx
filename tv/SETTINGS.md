@@ -186,3 +186,7 @@ With the playback bar hidden, press Down once to open Controls. Use Up and Down 
 ### Playback shortcuts (4.15.0)
 
 Open the player controls and move Up to the header. Use Left and Right to choose Controls, Replay 15s, Audio or Subtitles, then press OK. On displays under 720 dp wide the full Controls panel holds these actions. The status line shows available video height, speed and estimated remaining minutes. Down still opens the panel while controls are hidden.
+
+### English audio (4.16.0)
+
+Settings → Playback & source quality → Preferred audio applies per profile. English is the default unless you already chose a language or Automatic. Streaming and offline playback prefer supported tracks tagged with that language. English audio labels also improve ranking within the same resolution tier when English is preferred. Provider order, size limits and subtitle settings are preserved. Use Audio during playback to override a track.

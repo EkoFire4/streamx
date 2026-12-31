@@ -166,6 +166,10 @@ public class PlaybackTest {
             while((n=in.read(bytes))!=-1)out.write(bytes,0,n);
         }
         Vault.save(c,"job-"+id,job.put("size",file.length()).toString());
+        SharedPreferences prefs=c.getSharedPreferences("prefs",0);
+        String audioKey=PlaybackMenu.audioKey();
+        int previousAudio=prefs.getInt(audioKey,-1);
+        prefs.edit().remove(audioKey).commit();
         try(ActivityScenario<Player> screen=ActivityScenario.launch(new Intent(c,Player.class).putExtra("job",id))){
             NextEpisode next=NextEpisode.lookup(c,"tt1234567:1:1","Test",true);
             assertEquals(id,next.job);
@@ -183,10 +187,13 @@ public class PlaybackTest {
                 a.menu.player.pause();
                 assertTrue(a.menu.report().contains("video/avc"));
                 assertFalse(a.menu.report().contains(id));
+                assertEquals("en",a.menu.player.getTrackSelectionParameters().preferredAudioLanguages.get(0));
+                assertTrue("English soundtrack selected",selected(a,C.TRACK_TYPE_AUDIO,"en"));
                 a.menu.audioPreference();
                 choose(a,2);
                 assertEquals("fr",a.menu.player.getTrackSelectionParameters().preferredAudioLanguages.get(0));
                 a.remember("audioLanguage",0);a.menu.applyAudioPreference();
+                assertTrue(a.menu.player.getTrackSelectionParameters().preferredAudioLanguages.isEmpty());
                 a.menu.sync();
                 choose(a,3);choose(a,0);
                 assertEquals(400,a.timing.delay());
@@ -305,6 +312,10 @@ public class PlaybackTest {
             });
             for(int i=0;i<50&&screen.getState()!=androidx.lifecycle.Lifecycle.State.DESTROYED;i++)Thread.sleep(100);
             assertEquals(androidx.lifecycle.Lifecycle.State.DESTROYED,screen.getState());
-        }finally{Transfers.remove(c,id);}
+        }finally{
+            if(previousAudio<0)prefs.edit().remove(audioKey).apply();
+            else prefs.edit().putInt(audioKey,previousAudio).apply();
+            Transfers.remove(c,id);
+        }
     }
 }

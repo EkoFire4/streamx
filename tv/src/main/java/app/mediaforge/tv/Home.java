@@ -680,6 +680,15 @@ public final class Home extends Activity {
             choice("debrid","Preferred debrid",Providers.NAMES);
             toggle("allProviders","Quick Play   ·   Search installed add-ons together",false);
             content.addView(text("When enabled, every installed stream add-on receives the title ID, even if MediaForge finds a match.",14,MUTED));
+            String[] languages=PlaybackMenu.audioChoices();
+            int language=PlaybackMenu.audioIndex(getSharedPreferences("prefs",0));
+            button(content,"Preferred audio   ·   Current profile   ·   "+languages[language],()->
+                new AlertDialog.Builder(this).setTitle("Preferred audio for this profile")
+                    .setSingleChoiceItems(languages,language,(dialog,index)->{
+                        getSharedPreferences("prefs",0).edit().putInt(PlaybackMenu.audioKey(),index).apply();
+                        dialog.dismiss();
+                        restore.run();
+                    }).show());
             choice("resolution","Preferred resolution",SourcePolicy.RES);
             choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
             content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));
