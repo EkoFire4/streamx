@@ -202,3 +202,7 @@ The playback bar shows Off, a language code, On for an unlabelled active track, 
 ### Remote controls and subtitles (4.19.0)
 
 When controls are hidden, centre OK toggles playback. Down opens a narrower panel with Pause or Resume first. Back closes visible controls. From fullscreen, Back asks before exiting. Keep watching preserves the prior play or pause state. Settings → Playback & source quality → Preferred subtitles stores a language, Automatic or Off for the current profile. Off also skips automatic external lookup.
+
+### TV remote guide (4.20.0)
+
+Press Up when the controls are hidden to focus Play/Pause without changing playback. Press Down from fullscreen and select TV remote guide for a reminder of the shortcuts.

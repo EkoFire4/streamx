@@ -76,6 +76,10 @@ final class PlaybackMenu {
             ()->host.external.menu(),this::sync,()->captions(true),()->captions(false),this::captionHeight,this::subtitlePreference));
         actions.put("Sleep timer   ·   "+(host.stopAtEnd?"End of title":host.sleepMinutes()>0?host.sleepMinutes()+" min left":"Off"),this::sleepTimer);
         actions.put("Playback statistics",this::statistics);
+        actions.put("TV remote guide",()->dialog=new AlertDialog.Builder(host)
+            .setTitle("TV remote guide")
+            .setMessage("When the controls are hidden\n\nOK    Pause or resume\nUp    Show the playback bar\nDown    Open playback options\n\nUse the arrows to move and OK to select. Back closes controls or asks before leaving fullscreen.")
+            .setPositiveButton("Done",null).show());
 
         LinearLayout header=new LinearLayout(host);
         header.setOrientation(LinearLayout.VERTICAL);

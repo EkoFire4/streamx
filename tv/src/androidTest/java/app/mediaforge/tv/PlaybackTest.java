@@ -268,6 +268,13 @@ public class PlaybackTest {
                 if(!hidden[0])Thread.sleep(50);
             }
             assertTrue("Transport did not hide",hidden[0]);
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);inst.waitForIdleSync();
+            screen.onActivity(a->{
+                assertTrue(a.view.isControllerFullyVisible());
+                assertTrue(a.view.findViewById(androidx.media3.ui.R.id.exo_play_pause).hasFocus());
+                assertFalse(a.menu.player.getPlayWhenReady());
+            });
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);inst.waitForIdleSync();
             screen.onActivity(a->assertTrue("OK resumes",a.menu.player.getPlayWhenReady()));
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER);inst.waitForIdleSync();
@@ -287,6 +294,12 @@ public class PlaybackTest {
                 a.menu.dialog.cancel();
             });
             inst.waitForIdleSync();
+            focused[0]=false;
+            for(int i=0;i<100&&!focused[0];i++){
+                screen.onActivity(a->focused[0]=a.hasWindowFocus()&&!a.menu.dialog.isShowing());
+                if(!focused[0])Thread.sleep(50);
+            }
+            assertTrue("Exit prompt did not return focus to the player",focused[0]);
             screen.onActivity(a->{assertFalse(a.menu.player.getPlayWhenReady());a.view.hideController();});
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);inst.waitForIdleSync();
             screen.onActivity(a->assertTrue("Down must open controls",a.menu.dialog.isShowing()));
