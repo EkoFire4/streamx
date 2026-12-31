@@ -267,7 +267,7 @@ public final class Player extends Activity {
                         Toast.makeText(Player.this,"Trying another source at "+Library.clock(ms),Toast.LENGTH_SHORT).show();
                     }
                     public void exhausted(){playbackFailed();}
-                },20000);
+                },Timing.STALL.millis(this),getSharedPreferences("prefs",0).getBoolean("repeatStalls",false));
             }
             engine.addListener(new androidx.media3.common.Player.Listener(){
                 public void onRenderedFirstFrame(){
