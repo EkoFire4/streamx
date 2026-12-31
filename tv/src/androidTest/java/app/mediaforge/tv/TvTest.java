@@ -10,6 +10,21 @@ public class TvTest {
         assertEquals("abc-123_XYZ",Trailer.video(new org.json.JSONObject("{trailerStreams:[{ytId:'abc-123_XYZ'}]}")));
         assertEquals("cdx31ak4KbQ",Trailer.video(new org.json.JSONObject("{trailers:[{source:'cdx31ak4KbQ',type:'Trailer'}]}")));
     }
+    @Test public void catalogueTitleDoesNotTakeFocus(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(a->{
+                android.widget.FrameLayout card=new android.widget.FrameLayout(a);
+                a.addPosterTitle(card,"An unusually long movie title");
+                android.widget.TextView label=(android.widget.TextView)card.getChildAt(0);
+                assertEquals("An unusually long movie title",label.getText().toString());
+                assertEquals(2,label.getMaxLines());
+                assertEquals(android.text.TextUtils.TruncateAt.END,label.getEllipsize());
+                assertFalse(label.isFocusable());
+                assertFalse(label.isClickable());
+                assertEquals(android.view.Gravity.BOTTOM,((android.widget.FrameLayout.LayoutParams)label.getLayoutParams()).gravity);
+            });
+        }
+    }
     @Test public void reducedPosterMotionKeepsOutline(){
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(a->{

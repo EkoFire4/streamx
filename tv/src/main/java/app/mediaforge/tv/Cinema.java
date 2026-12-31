@@ -126,6 +126,10 @@ final class Cinema {
             card.addView(fallback,new FrameLayout.LayoutParams(-1,-1));
             ImageView image=new ImageView(h);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             card.addView(image,new FrameLayout.LayoutParams(-1,-1));h.posters.fetch(image,m.optString("poster",""));
+            if(h.posterTitles()){
+                card.removeView(fallback);
+                h.addPosterTitle(card,m.optString("name"));
+            }
             TextView tile=label("",12,WHITE,1);tiles.add(tile);tile.setContentDescription(m.optString("name"));
             tile.setFocusableInTouchMode(true);tile.setClickable(true);
             tile.setOnClickListener(v->{current=idx;open();});

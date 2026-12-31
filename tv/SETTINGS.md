@@ -158,3 +158,7 @@ Settings → Appearance → Focus colour changes the selected poster on shelves 
 ### Reduce poster motion (4.8.0)
 
 Settings → Appearance → Reduce poster motion keeps posters stationary on focus across Home, Movies and Series. Focus outlines remain visible. Autoplay trailers have their own setting. Restore appearance defaults re-enables poster motion.
+
+### Catalogue titles (4.9.0)
+
+Settings → Appearance → Always show catalogue poster titles adds up to two lines over a dark fade on Home catalogue shelves, Movies and Series. The setting is off by default. Continue Watching and offline cards retain their own labels.

@@ -277,6 +277,7 @@ final class Landing {
             TextView name=label(a.name,12,WHITE,2);name.setPadding(h.dp(8),h.dp(8),h.dp(8),h.dp(10));
             name.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xff090d15,0x00000000}));
             card.addView(name,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+            boolean pinned=h.posterTitles()&&!resume&&!a.savedTitle&&!a.offline;
             if(resume||a.savedTitle)personalImages.put(image,a);
             if(resume){
                 ProgressBar bar=new ProgressBar(h,null,android.R.attr.progressBarStyleHorizontal);
@@ -291,7 +292,10 @@ final class Landing {
                 badge.setPadding(h.dp(8),h.dp(9),0,0);
                 card.addView(badge,new FrameLayout.LayoutParams(-1,-2));
             }else{
-                card.removeView(image);card.addView(image);
+                if(pinned){
+                    card.removeView(name);
+                    h.addPosterTitle(card,a.name);
+                }else{card.removeView(image);card.addView(image);}
                 h.posters.fetch(image,m.optString("poster"));
             }
             if(!resume&&!a.offline)card.setOnLongClickListener(v->{
@@ -303,7 +307,9 @@ final class Landing {
                 GradientDrawable ring=h.posterBg(Color.TRANSPARENT);if(f)h.focusRing(ring);
                 card.setForeground(ring);
                 h.movePoster(card,f,false);
-                if(f&&!resume)name.bringToFront();else if(!a.savedTitle&&!a.offline&&!resume)image.bringToFront();
+                if(!pinned){
+                    if(f&&!resume)name.bringToFront();else if(!a.savedTitle&&!a.offline&&!resume)image.bringToFront();
+                }
                 if(!f){preview.stop();return;}
                 show(a,v);preview.schedule(a.details(),v);
                 scroller.post(()->scroller.scrollTo(0,section.getTop()));
