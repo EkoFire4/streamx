@@ -293,3 +293,6 @@ Press Back from the Play or Download menu to return to the same file. Choose Ref
 
 ### Smaller files (4.40.0)
 In View sources, press Up from the first file and choose Smallest first. Unknown sizes appear last. Restore original order or refresh to reset the list. Sorting only affects this screen.
+
+### Ekovia TV preview (4.41.0)
+Ekovia is the TV app. MediaForge remains the service name in Settings. Install over the existing app to retain data. This preview uses the same package and update channel.

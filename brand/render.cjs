@@ -17,7 +17,7 @@ const out='tv/src/main/res/drawable/';
    i{position:absolute;top:82%;left:14%;width:170%;height:60%;border-radius:50%;transform:rotate(-8deg);
    background:#05070d;box-shadow:0 -.25vw .25vw #ffe29d,0 -.45vw 1vw #ff9417,0 -2vw 9vw #bb5400}
    small{position:absolute;top:70%;font:2vw Arial,sans-serif;letter-spacing:.27vw;color:#ffd589}
-  </style>${svg}${wide?'MediaForge<i></i>':''}${name==='splash'?'<small>Your cinema. Your way.</small>':''}`);
+  </style>${svg}${wide?'Ekovia<i></i>':''}${name==='splash'?'<small>Your entertainment. One home.</small>':''}`);
   await page.screenshot({path:out+name+'.png',omitBackground:true});
  }
  }finally{await browser.close()}

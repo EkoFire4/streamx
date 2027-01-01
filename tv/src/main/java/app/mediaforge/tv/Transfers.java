@@ -78,7 +78,7 @@ public final class Transfers extends Service {
     }
     private Notification notice(String text){
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"download"):new Notification.Builder(this);
-        return b.setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("MediaForge").setContentText(text).setOngoing(true).build();
+        return b.setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle(getString(R.string.app_name)).setContentText(text).setOngoing(true).build();
     }
     public IBinder onBind(Intent i){return null;}
     public int onStartCommand(Intent intent,int flags,int startId){
