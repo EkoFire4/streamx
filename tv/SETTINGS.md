@@ -287,3 +287,6 @@ Import checks up to 50 playback entries. Titles need an IMDb ID, runtime and pro
 
 ### Source details (4.38.0)
 Open View sources to compare resolution, video format, HDR and audio tags. These come from provider labels and filenames. A missing decoder warning reflects Android's decoder list. HDMI audio passthrough may still work. Selection order and automatic playback are unchanged.
+
+### Returning to sources (4.39.0)
+Press Back from the Play or Download menu to return to the same file. Choose Refresh sources at the bottom for updated results or expired links.
