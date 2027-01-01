@@ -9,8 +9,8 @@ import org.json.*;
 /** Only row identities and visibility are saved, never provider addresses. */
 final class HomeRows {
     static final String PERSONAL="personal-rows", CATALOG="catalogue-rows";
-    static final List<String> LOCAL=Arrays.asList(Library.WATCH,Library.FAV,Library.LIST,"offline");
-    static final List<String> LABELS=Arrays.asList("Continue Watching","Favourites","My List","Available offline");
+    static final List<String> LOCAL=Arrays.asList(Library.WATCH,Library.FAV,Library.LIST,"offline",NewEpisodes.ROW);
+    static final List<String> LABELS=Arrays.asList("Continue Watching","Favourites","My List","Available offline","New Episodes");
     final List<String> order=new ArrayList<>();
     final Set<String> hidden=new HashSet<>();
     final String key;

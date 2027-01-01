@@ -256,3 +256,7 @@ Matching runs on this device using genre tags from the first 100 entries of each
 ### Episode calendar (4.31.0)
 
 Open Library → Episode calendar → Check dates. Cinemeta receives the active profile’s saved series IDs from My List and Favourites in groups of up to ten. Check the next group to add its dates. The calendar uses published dates from today through the next 29 days, skips specials and undated episodes, and opens the series on selection. Dates do not confirm playback availability.
+
+### New Episodes (4.32.0)
+
+Library → Episode calendar → Check dates updates Home for the checked series. The encrypted profile cache stores dates and episode identifiers. Failed requests retain previous dates. Home shows one recent release per saved series from the last 14 calendar days, skipping finished and in-progress episodes. Dates are not playback guarantees. OK opens episode sources. More info opens the series. Use Settings → Home rows & trailers → Arrange personal rows to move or hide New Episodes.
