@@ -58,7 +58,7 @@ final class EpisodeCalendar {
             h.button(h.content,"Browse series",()->h.root("series")).requestFocus();
             return;
         }
-        h.content.addView(h.text("Cinemeta receives saved series IDs when you check dates. Dates may change and do not guarantee availability.",15,Home.MUTED));
+        h.content.addView(h.text("Cinemeta receives saved series IDs when you check dates. This also updates New Episodes on Home. Dates do not guarantee availability.",15,Home.MUTED));
         h.button(h.content,"Check dates   ·   "+shows.size()+" series",this::load).requestFocus();
     }
     private void load(){
@@ -67,7 +67,9 @@ final class EpisodeCalendar {
         Calendar today=Calendar.getInstance();
         SimpleDateFormat iso=new SimpleDateFormat("yyyy-MM-dd",Locale.US);
         String start=iso.format(today.getTime());
-        today.add(Calendar.DATE,30);
+        today.add(Calendar.DATE,-13);
+        String recent=iso.format(today.getTime());
+        today.add(Calendar.DATE,43);
         String end=iso.format(today.getTime());
         List<String> ids=new ArrayList<>(shows.keySet());
         int from=checked,to=Math.min(from+10,ids.size());
@@ -75,14 +77,15 @@ final class EpisodeCalendar {
             List<List<Episode>> results=new ArrayList<>();
             for(int i=from;i<to&&version==h.revision;i++){
                 String id=ids.get(i);
-                try{results.add(upcoming(id,Api.episodes(id),start,end));}
+                try{results.add(upcoming(id,Api.episodes(id),recent,end));}
                 catch(Exception unavailable){results.add(null);}
             }
             return results;
         },results->{
             for(List<Episode> batch:results){
                 checked++;
-                if(batch==null)failed++;else schedule.addAll(batch);
+                if(batch==null)failed++;
+                else for(Episode episode:batch)if(episode.day.compareTo(start)>=0)schedule.add(episode);
             }
             Collections.sort(schedule,(a,b)->{
                 int order=a.day.compareTo(b.day);
@@ -91,6 +94,8 @@ final class EpisodeCalendar {
                 return order==0?Integer.compare(a.number,b.number):order;
             });
             render(null);
+            try{NewEpisodes.update(h,shows.keySet(),ids,from,results);}
+            catch(Exception error){h.status.append("   ·   Home update failed");}
         });
     }
     private void render(String focus){

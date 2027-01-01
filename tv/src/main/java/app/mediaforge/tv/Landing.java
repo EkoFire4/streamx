@@ -63,10 +63,10 @@ final class Landing {
     private final class Entry {
         final String id,type,name;
         final JSONObject data;
-        final boolean resume,savedTitle,offline;
+        final boolean resume,savedTitle,offline,recent;
         Shelf shelf;
         Entry(JSONObject m,String kind,boolean watching){
-            data=m;offline=OFFLINE.equals(kind);resume=watching;savedTitle=kind.startsWith("collection:")||SAVED.equals(kind)||Library.FAV.equals(kind);
+            data=m;recent=NewEpisodes.ROW.equals(kind);offline=OFFLINE.equals(kind);resume=watching;savedTitle=recent||kind.startsWith("collection:")||SAVED.equals(kind)||Library.FAV.equals(kind);
             id=(watching||savedTitle)?m.optString("key"):m.optString("imdb_id",m.optString("id"));
             type=savedTitle?m.optString("type","movie"):kind.startsWith(HomePicks.PREFIX)?kind.substring(HomePicks.PREFIX.length()):kind;name=m.optString((watching||savedTitle)?"title":"name",id);
         }
@@ -87,6 +87,11 @@ final class Landing {
             for(String id:layout.order){
                 if(layout.hidden.contains(id))continue;
                 if("offline".equals(id)){offlineRow(offlineItems);continue;}
+                if(NewEpisodes.ROW.equals(id)){
+                    try{row("New Episodes   ·   Last 14 days",id,NewEpisodes.rows(h),false);}
+                    catch(Exception error){h.status.setText("Refresh dates in Episode calendar.");}
+                    continue;
+                }
                 boolean watch=Library.WATCH.equals(id);
                 String kind=watch?"":Library.LIST.equals(id)?SAVED:id;
                 row(HomeRows.LABELS.get(HomeRows.LOCAL.indexOf(id)),kind,Library.rows(h,id),watch);
@@ -207,6 +212,10 @@ final class Landing {
     }
     private void launch(){
         Entry a=active;
+        if(a.recent){
+            h.go(this::restore,()->h.sources(a.data.optString("episodeId"),a.name+"   ·   "+a.data.optString("badge")));
+            return;
+        }
         if(a.id.startsWith("offline-")){
             String jobId=a.id.substring(8);
             try{
@@ -260,13 +269,14 @@ final class Landing {
         ArrayList<String> bits=new ArrayList<>();
         if(data.optDouble("imdbRating",0)>0)bits.add("★ "+data.optString("imdbRating"));
         if(a.offline)bits.add("Offline   ·   "+android.text.format.Formatter.formatFileSize(h,a.data.optLong("size")));
+        if(a.recent)bits.add(a.data.optString("badge")+"   ·   "+a.data.optString("day"));
         if(a.resume)bits.add("Resume "+Library.clock(a.data.optLong("position")));
         for(String key:new String[]{"year","runtime"})if(!data.optString(key).isEmpty())bits.add(data.optString(key));
         JSONArray genres=data.optJSONArray("genres");if(genres!=null&&genres.length()>0)bits.add(genres.optString(0));
         meta.setText(TextUtils.join("   ·   ",bits));
         String desc=data.optString("description","");
         plot.setText(desc.equalsIgnoreCase("Plot unknown.")?"":desc);
-        play.setText(a.offline?"▶  Play offline":a.resume?"▶  Resume":a.type.equals("series")?"Episodes":"▶  Play");
+        play.setText(a.recent?"View sources":a.offline?"▶  Play offline":a.resume?"▶  Resume":a.type.equals("series")?"Episodes":"▶  Play");
         info.setVisibility(a.offline?View.GONE:View.VISIBLE);
         info.setText(a.resume?"Remove":"More info");save.setVisibility(a.resume||a.offline?View.GONE:View.VISIBLE);
         try{if(!a.resume&&!a.offline)saved(Library.find(h,Library.LIST,a.id)!=null);}catch(Exception ignored){}
@@ -306,7 +316,7 @@ final class Landing {
                 image.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                     new int[]{a.type.equals("series")?0xff34525d:0xff564332,PANEL}));
                 if(type.startsWith("collection:"))h.posters.fetch(image,m.optString("poster"));
-                TextView badge=label(a.offline?"↓  OFFLINE":a.type.equals("series")?"SERIES":"MOVIE",10,GOLD,1);
+                TextView badge=label(a.recent?a.data.optString("badge"):a.offline?"↓  OFFLINE":a.type.equals("series")?"SERIES":"MOVIE",10,GOLD,1);
                 badge.setPadding(h.dp(8),h.dp(9),0,0);
                 card.addView(badge,new FrameLayout.LayoutParams(-1,-2));
             }else{
@@ -320,7 +330,7 @@ final class Landing {
                 if(current!=v)return false;
                 toggle();return true;
             });
-            card.setOnClickListener(v->{if(resume||a.offline)launch();else details();});
+            card.setOnClickListener(v->{if(resume||a.offline||a.recent)launch();else details();});
             card.setOnFocusChangeListener((v,f)->{
                 GradientDrawable ring=h.posterBg(Color.TRANSPARENT);if(f)h.focusRing(ring);
                 card.setForeground(ring);
@@ -344,7 +354,7 @@ final class Landing {
             if(active==null)show(a,card);
         }
         if(cards.isEmpty())return;
-        if(resume||type.startsWith(HomePicks.PREFIX)||type.startsWith("collection:")||SAVED.equals(type)||Library.FAV.equals(type)||OFFLINE.equals(type))personalIndex.put(type,y);
+        if(resume||NewEpisodes.ROW.equals(type)||type.startsWith(HomePicks.PREFIX)||type.startsWith("collection:")||SAVED.equals(type)||Library.FAV.equals(type)||OFFLINE.equals(type))personalIndex.put(type,y);
         else loaded.add(shelf);
         rows.add(cards);shelves.addView(section);
         if(y==0){
