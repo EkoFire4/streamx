@@ -18,7 +18,9 @@ import java.util.*;
 
 final class LiveTv {
     private final Home h;
-    private final String key=Profiles.shelf(Profiles.active,"live-playlist");
+    private final LiveProviders providers;
+    private String key;
+    private boolean alphabetical;
     private static final int PAGE=40;
     private final DataSource.Factory source;
     LiveTv(Home home){
@@ -28,18 +30,61 @@ final class LiveTv {
             return spec;
         }));
     }
-    LiveTv(Home home,DataSource.Factory factory){h=home;source=factory;}
+    LiveTv(Home home,DataSource.Factory factory){
+        h=home;source=factory;
+        providers=new LiveProviders(h,Profiles.active);
+        key=providers.active();
+    }
+    private void manage(){
+        h.screen("Live providers","Select a subscription to open it. Add up to six per profile.");
+        try{
+            for(int i=0;i<LiveProviders.LIMIT;i++){
+                String slot=providers.slot(i);
+                if(!providers.exists(slot))continue;
+                TextView item=h.button(h.content,(slot.equals(key)?"●   ":"")+providers.label(slot),()->{
+                    try{
+                        providers.select(slot);
+                        h.history.clear();new LiveTv(h).show();
+                    }catch(Exception e){h.problem(e);}
+                });
+                if(slot.equals(key))item.requestFocus();
+            }
+            h.button(h.content,"Add or manage playlist",()->h.go(this::manage,this::setup));
+            if(!providers.exists(key))return;
+            h.button(h.content,"Rename current provider",()->h.go(this::manage,()->{
+                h.screen("Provider name","Use a nickname without account details.");
+                EditText name=h.input("Provider nickname",false);
+                h.button(h.content,"Save name",()->{
+                    String value=name.getText().toString().trim();
+                    if(value.length()>28||value.contains("://")){h.status.setText("Use up to 28 characters without links.");return;}
+                    try{Vault.save(h,key+"-name",value.isEmpty()?null:value);h.onBackPressed();}
+                    catch(Exception e){h.problem(e);}
+                });
+                name.requestFocus();
+            }));
+            h.button(h.content,alphabetical?"Channel order   ·   A–Z   /   Restore provider order":"Channel order   ·   Provider   /   Sort A–Z",()->{
+                try{
+                    Vault.save(h,key+"-sort",alphabetical?null:"az");
+                    h.history.clear();new LiveTv(h).show();
+                }catch(Exception e){h.problem(e);}
+            });
+        }catch(Exception e){h.problem(e);}
+    }
     void show(){
         try{
+            alphabetical="az".equals(Vault.read(h,key+"-sort"));
             String saved=Vault.read(h,key);
             if(saved==null)setup();
             else load(saved,false);
         }catch(Exception e){setup();h.status.setText("Unable to open the saved playlist.");}
     }
     private void setup(){
-        h.screen("Live TV","Enter an authorised HTTPS M3U playlist or HLS link. Saved encrypted on this TV for this profile.");
+        h.screen("Live TV","Add an authorised HTTPS M3U or HLS link. Existing providers are kept.");
+        try{if(providers.exists(key))h.status.setText(providers.label(key)+"    ·    Add another provider or manage this one.");}
+        catch(Exception e){h.problem(e);}
         EditText input=h.input("Private playlist URL",true);
-        h.button(h.content,"Import channels",()->{
+        h.button(h.content,"Saved providers",()->h.go(this::setup,this::manage));
+        h.button(h.content,"Add playlist",()->{
             String url=input.getText().toString().trim();
             if(!LiveList.secure(url)){h.status.setText("Use an HTTPS address without embedded user information.");return;}
             input.setText("");
@@ -56,9 +101,9 @@ final class LiveTv {
                 }).show());
             h.button(h.content,"Reload saved playlist",this::show);
             h.button(h.content,"Remove playlist",()->new AlertDialog.Builder(h)
-                .setMessage("Remove the saved playlist from this profile?")
+                .setMessage("Remove this provider, its guide, favourites and history from this profile?")
                 .setNegativeButton("Cancel",null).setPositiveButton("Remove",(dialog,id)->{
-                    try{Vault.save(h,key+"-recent",null);Vault.save(h,key+"-xmltv",null);Vault.save(h,key+"-stars",null);Vault.save(h,key,null);h.history.clear();setup();}
+                    try{providers.remove(key);h.history.clear();new LiveTv(h).show();}
                     catch(Exception e){h.problem(e);}
                 }).show());
         }
@@ -100,12 +145,17 @@ final class LiveTv {
         int revision=h.revision;
         h.pool.execute(()->{
             try{
+                String target=save?providers.target(url):key;
+                if(target==null)throw new Api.Failure("Six providers saved. Remove one before adding another.");
+                boolean sort="az".equals(Vault.read(h,target+"-sort"));
                 List<LiveList.Channel> channels=fetch(url);
+                if(sort&&channels.size()>1)Collections.sort(channels,(a,b)->a.name.compareToIgnoreCase(b.name));
                 for(LiveList.Channel c:channels)id(c);
                 h.runOnUiThread(()->{
                     if(h.revision!=revision)return;
                     try{
-                        if(save)Vault.save(h,key,url);
+                        if(save)providers.add(target,url);
+                        key=target;alphabetical=sort;
                         all=channels;guide=null;category="All channels";favouritesOnly=false;
                         browse(channels,0);
                     }catch(Exception e){setup();h.status.setText("Could not save this playlist.");}
@@ -241,7 +291,9 @@ final class LiveTv {
             if(saved!=null&&!saved.isEmpty())Collections.addAll(stars,saved.split(","));
         }catch(Exception e){h.screen("Live TV","Unable to open favourite channels.");return;}
         int start=selected/PAGE*PAGE,end=Math.min(start+PAGE,channels.size());
-        h.screen("Live TV",category+"    ·    "+(start+1)+"–"+end+" of "+channels.size()+" channels   ·   OK to watch   ·   Right to favourite");
+        String provider;
+        try{provider=providers.label(key);}catch(Exception e){provider="Live TV";}
+        h.screen("Live TV   /   "+provider,category+"    ·    "+(start+1)+"–"+end+" of "+channels.size()+" channels   ·   OK to watch   ·   Right to favourite");
         LinearLayout tools=h.line(true);h.content.addView(tools);
         h.compactAction(h.button(tools,"TV guide",()->h.go(()->browse(channels,selected),
             ()->new GuideScreen(h,key,this,channels,selected).open())));
@@ -252,6 +304,7 @@ final class LiveTv {
             h.go(()->{category=prior;favouritesOnly=wasStars;browse(channels,selected);},this::search);
         }));
         h.compactAction(h.button(tools,"Recent",this::recent));
+        h.compactAction(h.button(tools,"Providers",()->h.go(()->browse(channels,selected),this::manage)));
         if(start>0)h.button(h.content,"Previous channels",()->browse(channels,start-1));
         List<Runnable> updates=new ArrayList<>();
         for(int i=start;i<end;i++){
