@@ -538,7 +538,7 @@ public final class Home extends Activity {
         button(content,"▶   Quick Play   ·   Best match",()->go(()->sources(id,title),()->quick(id,title))).requestFocus();
         if(!id.contains(":"))saveButton(id,"movie",title);
         work(()->Addons.installed(this),addons->{
-            button(content,"MediaForge   /   Play and download",()->go(()->sources(id,title),()->streams(id,title,null)));
+            button(content,"Ekovia   /   Play and download",()->go(()->sources(id,title),()->streams(id,title,null)));
             for(String base:addons)button(content,Uri.parse(base).getHost()+"   /   Play",()->go(()->sources(id,title),()->streams(id,title,base)));
             button(content,"Connect account or install add-on",()->go(()->sources(id,title),this::settings));
         });
@@ -685,7 +685,7 @@ public final class Home extends Activity {
     void setupGuide(){
         screen("Set up "+getString(R.string.app_name),"Catalogues supply titles. Connect a source for playback. Use Back to leave at any time.");
         android.content.SharedPreferences vault=getSharedPreferences("secure",0);
-        button(content,vault.contains("account")?"MediaForge connected   ·   Replace link":"Connect MediaForge   ·   Private manifest",
+        button(content,vault.contains("account")?"Ekovia connected   ·   Replace link":"Connect Ekovia   ·   Private manifest",
             ()->go(this::setupGuide,()->setup(0))).requestFocus();
         button(content,"Alternative source   ·   Install a stream add-on",()->go(this::setupGuide,()->setup(2)));
         button(content,vault.contains("catalog")?"Custom catalogue installed   ·   Replace":"Optional catalogue   ·   HoneyForge or another add-on",
@@ -723,14 +723,14 @@ public final class Home extends Activity {
         switch(group){
         case 0:
             boolean connected=getSharedPreferences("secure",0).contains("account");
-            button(content,connected?"MediaForge connected   /   Replace link":"Connect MediaForge",()->go(restore,()->setup(0)));
+            button(content,connected?"Ekovia connected   /   Replace link":"Connect Ekovia",()->go(restore,()->setup(0)));
             try{
                 button(content,"Profiles   ·   "+Profiles.current(this).getString("name"),()->go(restore,profiles::manage));
             }catch(Exception e){problem(e);}
             button(content,"Trakt   ·   Watchlist & history",()->go(restore,()->new TraktPage(this).show()));
             button(content,"Linked browser   ·   Remote installs",()->go(restore,linkedTV::manage));
             button(content,"Setup guide",()->go(restore,this::setupGuide));
-            if(connected)button(content,"Disconnect MediaForge on this device",()->forget("account"));
+            if(connected)button(content,"Disconnect Ekovia on this device",()->forget("account"));
             break;
         case 1:
             button(content,"Import HoneyForge or another catalogue",()->go(restore,()->setup(1)));
@@ -742,7 +742,7 @@ public final class Home extends Activity {
             button(content,"Provider health",()->go(restore,()->Providers.health(this)));
             choice("debrid","Preferred debrid",Providers.NAMES);
             toggle("allProviders","Quick Play   ·   Search installed add-ons together",false);
-            content.addView(text("When enabled, every installed stream add-on receives the title ID, even if MediaForge finds a match.",14,MUTED));
+            content.addView(text("When enabled, every installed stream add-on receives the title ID, even if Ekovia finds a match.",14,MUTED));
             String[] languages=PlaybackMenu.audioChoices();
             int language=PlaybackMenu.audioIndex(getSharedPreferences("prefs",0));
             button(content,"Preferred audio   ·   Current profile   ·   "+languages[language],()->
@@ -803,7 +803,7 @@ public final class Home extends Activity {
             toggle(SmartDownloads.pref("enabled"),"Download next episode when playback starts",false);
             toggle(SmartDownloads.pref("unmetered"),"Start only on unmetered networks",true);
             toggle(SmartDownloads.pref("cleanup"),"Remove finished Smart Downloads on exit",false);
-            content.addView(text("Requires MediaForge. Checks Cinemeta for the next episode, including during offline playback when connected. Downloads are shared. Manual saves are kept.",14,MUTED));
+            content.addView(text("Requires Ekovia. Checks Cinemeta for the next episode, including during offline playback when connected. Downloads are shared. Manual saves are kept.",14,MUTED));
             choice(StorageReserve.KEY,"Keep free on download drive",StorageReserve.LABELS);
             content.addView(text("Applies to all profiles. Downloads pause if the remaining file would use this space.",14,MUTED));
             content.addView(text("Download location   /   App files are removed on uninstall",15,MUTED));
@@ -924,8 +924,8 @@ public final class Home extends Activity {
         }
     }
     void setup(int mode){
-        screen(new String[]{"Connect MediaForge","Catalogue","Stream add-on"}[mode],
-            mode==0?"Paste your private MediaForge manifest URL or its 64-character installation token. Do not enter a debrid API key.":
+        screen(new String[]{"Connect Ekovia","Catalogue","Stream add-on"}[mode],
+            mode==0?"Paste your private Ekovia manifest URL or its 64-character installation token. Do not enter a debrid API key.":
             "Only install trusted HTTPS add-ons. They receive requests directly from this device.");
         EditText field=input("Private manifest link",true);
         TextView verify=button(content,"Verify and save",()->{
@@ -952,13 +952,13 @@ public final class Home extends Activity {
     }
     void seasonDownload(String series,String title,JSONArray episodes,int season,String scope){
         try{
-            if(Vault.read(this,"account")==null)throw new Api.Failure("Connect MediaForge in Settings first.");
+            if(Vault.read(this,"account")==null)throw new Api.Failure("Connect Ekovia in Settings first.");
             List<JSONObject> items=DownloadQueue.season(series,title,episodes,season);
             if(items.isEmpty()){status.setText("No episodes to queue.");return;}
             File dir=storage();
             String free=android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace());
             new AlertDialog.Builder(this).setTitle(scope==null?"Download season "+season+"?":"Download "+scope+" episodes from season "+season+"?")
-                .setMessage(items.size()+" episodes  ·  "+free+" free  ·  Keep "+StorageReserve.label(this)+" free\n\nSkip existing titles. For each authorised episode, use the best matching MediaForge source. This may add cached files to TorBox. Total size depends on source availability.").setNegativeButton("Cancel",null)
+                .setMessage(items.size()+" episodes  ·  "+free+" free  ·  Keep "+StorageReserve.label(this)+" free\n\nSkip existing titles. For each authorised episode, use the best matching Ekovia source. This may add cached files to TorBox. Total size depends on source availability.").setNegativeButton("Cancel",null)
                 .setPositiveButton(scope==null?"Queue season":"Queue episodes",(d,w)->enqueue(items)).show();
         }catch(Exception e){problem(e);}
     }

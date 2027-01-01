@@ -134,7 +134,7 @@ final class LinkedTV {
             if(mode==0){Rules.account(link);host=android.net.Uri.parse(Rules.BASE).getHost();}
             else if(mode==1||mode==2)host=new java.net.URI(Addons.base(link)).getHost();
             else throw new java.io.IOException();
-            String name=new String[]{"MediaForge configuration","catalogue","stream add-on"}[mode];
+            String name=new String[]{"Ekovia configuration","catalogue","stream add-on"}[mode];
             String action=mode==2?"Add a stream source":"Replace the active "+name;
             h.pairingDialog=new AlertDialog.Builder(h).setTitle("Incoming "+name)
                 .setMessage(action+" from "+host+"? Only approve requests you sent.")
