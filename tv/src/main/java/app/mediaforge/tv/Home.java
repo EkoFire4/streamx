@@ -566,15 +566,37 @@ public final class Home extends Activity {
         return cap>0?"No known sizes within your limit. Check Settings.":"No compatible sources. Try another provider.";
     }
     void showSources(String title,String message,JSONArray list,List<String> hints,int selected,Runnable refresh,String id){
+        showSources(title,message,list,hints,selected,refresh,id,false);
+    }
+    private void showSources(String title,String message,JSONArray list,List<String> hints,int selected,Runnable refresh,String id,boolean smallest){
         screen(title,message);
+        List<Integer> order=new ArrayList<>();
+        boolean known=false;
         for(int i=0;i<list.length();i++){
-            int index=i;
-            JSONObject source=list.optJSONObject(i);
-            String row=(hints.get(i).isEmpty()?"":hints.get(i)+"\n")+clean(source.optString("label"));
+            order.add(i);
+            known|=list.optJSONObject(i).optLong("size")>0;
+        }
+        if(smallest)Collections.sort(order,(a,b)->{
+            long x=list.optJSONObject(a).optLong("size"),y=list.optJSONObject(b).optLong("size");
+            return Long.compare(x>0?x:Long.MAX_VALUE,y>0?y:Long.MAX_VALUE);
+        });
+        if(known&&order.size()>1){
+            button(content,smallest?"Restore original order":"Smallest first",
+                ()->showSources(title,message,list,hints,-1,refresh,id,!smallest));
+        }
+        for(int index:order){
+            JSONObject source=list.optJSONObject(index);
+            String detail=hints.get(index);
+            if(smallest){
+                long bytes=source.optLong("size");
+                String size=bytes>0?android.text.format.Formatter.formatFileSize(this,bytes):"Size unknown";
+                detail=size+(detail.isEmpty()?"":" · "+detail);
+            }
+            String row=(detail.isEmpty()?"":detail+"\n")+clean(source.optString("label"));
             TextView b=button(content,row,()->go(
-                ()->showSources(title,message,list,hints,index,refresh,id),
+                ()->showSources(title,message,list,hints,index,refresh,id,smallest),
                 ()->actions(id,title,source)));
-            if(i==selected)b.requestFocus();
+            if(index==(selected<0?order.get(0):selected))b.requestFocus();
         }
         TextView reload=button(content,"Refresh sources",refresh);
         if(list.length()==0)reload.requestFocus();

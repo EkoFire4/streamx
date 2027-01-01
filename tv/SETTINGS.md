@@ -290,3 +290,6 @@ Open View sources to compare resolution, video format, HDR and audio tags. These
 
 ### Returning to sources (4.39.0)
 Press Back from the Play or Download menu to return to the same file. Choose Refresh sources at the bottom for updated results or expired links.
+
+### Smaller files (4.40.0)
+In View sources, press Up from the first file and choose Smallest first. Unknown sizes appear last. Restore original order or refresh to reset the list. Sorting only affects this screen.
