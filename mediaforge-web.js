@@ -18,8 +18,9 @@ function connectPage(html) {
     .replace(/<h1 class="brand">[\s\S]*?<\/h1>/, `<h1 class="brand">${mark} Ekovia</h1>`)
     .replace(/(?:Your cinema\. Your way|Make streaming yours)\. Connect your providers and personalise your experience\./,
       "Connect your providers and send a MediaForge configuration to your TV.")
-    .replace('</h1><p>', '</h1><p><a href="https://mediaforge-link.ekoile123.workers.dev/devices" target="_blank" rel="noopener noreferrer">My TVs</a>' +
-      (html.includes('href="#source-test"') ? ' · ' : '<br>'))
+    .replace('</h1><p>', '</h1><p><a href="https://mediaforge-link.ekoile123.workers.dev/devices" target="_blank" rel="noopener noreferrer">My TVs</a>')
+    .replace('Download offline</a> · <a', 'Download offline</a><a')
+    .replace('Provider catalogue</a><br>', 'Provider catalogue</a>')
     .replace("03 · Install MediaForge", "03 · Install the MediaForge add-on");
 }
 
