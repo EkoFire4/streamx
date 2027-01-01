@@ -87,7 +87,7 @@ final class Updates {
             if(!hash.equals(actual.toString())||!trusted(installed(c),
                 c.getPackageManager().getPackageArchiveInfo(temp.getPath(),PackageManager.GET_SIGNATURES),code))
                 throw new Api.Failure("Update verification failed. Nothing was installed.");
-            File target=new File(dir,"MediaForge.apk");
+            File target=new File(dir,"Ekovia.apk");
             if(!temp.renameTo(target))throw new IOException();
             return target;
         }finally{conn.disconnect();temp.delete();}

@@ -45,12 +45,13 @@ final class Providers {
         return false;
     }
     static synchronized void clear(){observations.clear();failures.clear();}
+    static String displayName(String name){return name.replaceFirst("^MediaForge\\b","Ekovia");}
     static void health(Home h){
         h.screen("Provider health","Latest observations on this TV. A source count confirms discovery only.");
         synchronized(Providers.class){
             if(observations.isEmpty())h.content.addView(h.text("Play or check a title to see results here.",16,Home.WHITE));
             for(String name:observations.keySet()){
-                h.content.addView(h.text(name,16,Home.GOLD));
+                h.content.addView(h.text(displayName(name),16,Home.GOLD));
                 h.content.addView(h.text(observations.get(name),15,Home.WHITE));
             }
         }
@@ -105,7 +106,7 @@ final class Providers {
         List<String> bases=new ArrayList<>();
         if(h.getSharedPreferences("secure",0).contains("account"))bases.add(null);
         bases.addAll(Addons.installed(h));
-        if(bases.isEmpty())throw new Api.Failure("Connect MediaForge or install a stream add-on in Settings.");
+        if(bases.isEmpty())throw new Api.Failure("Connect Ekovia or install a stream add-on in Settings.");
         JSONArray raw=new JSONArray();
         if(!parallel){
             for(String base:bases){

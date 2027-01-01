@@ -296,3 +296,6 @@ In View sources, press Up from the first file and choose Smallest first. Unknown
 
 ### Ekovia TV preview (4.41.0)
 Ekovia is the TV app. MediaForge remains the service name in Settings. Install over the existing app to retain data. This preview uses the same package and update channel.
+
+### Ekovia 4.42.0
+Choose Connect Ekovia in Settings to use your existing private MediaForge link. Keep the app installed when updating. The older update URL and package identity remain valid.

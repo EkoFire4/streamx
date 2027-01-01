@@ -10,6 +10,11 @@ import static org.junit.Assert.*;
 import java.io.*;
 
 public class LandingTest {
+    @Test public void legacyProviderKeepsItsIdentityBehindEkoviaLabel(){
+        assertEquals("Ekovia · TorBox",Providers.displayName("MediaForge · TorBox"));
+        assertEquals("TorBox",Providers.provider("MediaForge · TorBox"));
+        assertEquals("MediaForge",Providers.provider("MediaForge"));
+    }
     @Test public void ekoviaKeepsUpdateIdentity(){
         android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertEquals("app.mediaforge.tv",app.getPackageName());

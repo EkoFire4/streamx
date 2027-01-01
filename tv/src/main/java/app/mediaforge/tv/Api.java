@@ -97,7 +97,7 @@ final class Api {
             String file=hints==null?"":hints.optString("filename","");
             long size=hints==null?0:hints.optLong("videoSize",0);
             found.put(new JSONObject().put("provider",provider).put("media",id).put("url",url).put("file",file).put("size",size)
-                .put("label",item.optString("name")+"  •  "+item.optString("title")));
+                .put("label",Providers.displayName(item.optString("name"))+"  •  "+item.optString("title")));
         }
         return found;
     }
