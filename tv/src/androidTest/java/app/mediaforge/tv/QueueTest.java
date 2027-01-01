@@ -28,6 +28,20 @@ public class QueueTest {
         assertEquals(0,meter.sample(2000,1000));
         assertEquals(0,meter.sample(9000,9000));
     }
+    @Test public void queueForecast() {
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        DownloadMeter.Queue queue=new DownloadMeter.Queue();
+        queue.add(5000,3000);
+        String expected=android.text.format.Formatter.formatShortFileSize(c,2500);
+        assertEquals("Queue   ·   "+expected+" remaining",queue.estimate(c,1000,500,false));
+        queue.add(0,0);
+        assertTrue(queue.estimate(c,1000,500,true).endsWith("1 size unknown"));
+        assertTrue(queue.estimate(c,0,0,false).endsWith("2 sizes unknown"));
+        assertEquals("",DownloadMeter.eta(100,0));
+        assertEquals("   ·   ~1s left",DownloadMeter.eta(9,10));
+        assertEquals("   ·   ~2m left",DownloadMeter.eta(601,10));
+        assertEquals("   ·   ~1h 1m left",DownloadMeter.eta(3601,1));
+    }
     @Test public void arrangeAndHold()throws Exception{
         Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(DownloadQueue.ids(c).isEmpty());

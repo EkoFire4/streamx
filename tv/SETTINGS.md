@@ -236,3 +236,7 @@ Press Back from a dialog opened in the playback panel to return to the same row.
 ### Storage reserve (4.27.0)
 
 Settings → Downloads & storage → Keep free on download drive applies to all profiles and both manual and Smart Downloads. Choose 32 MiB (existing default), 256 MiB, 512 MiB, 1 GiB, 2 GiB or 5 GiB. Transfers check remaining bytes before starting or resuming and every 8 MiB. Other apps can still use space between checks. If the queue pauses, free space or lower the reserve and resume. Existing files are kept.
+
+### Queue forecast (4.28.0)
+
+Downloads shows remaining queued bytes after subtracting partial files, across all filters. Once every size is known, the queue estimate uses the current transfer rate. It excludes future connection and retry delays. Unknown sizes are counted separately.

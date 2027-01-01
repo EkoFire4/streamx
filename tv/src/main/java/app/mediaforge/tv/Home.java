@@ -942,6 +942,17 @@ public final class Home extends Activity {
             });
         }
         int offline=0,waiting=0,shown=0,unavailable=0;
+        DownloadMeter.Queue forecast=new DownloadMeter.Queue();
+        String currentJob=Transfers.running;
+        if(!queue.isEmpty()){
+            TextView estimate=text("",14,WHITE);
+            dashboard.addView(estimate,1);
+            updates.add(()->{
+                if(currentJob.isEmpty())estimate.setText(forecast.estimate(this,-1,0,false));
+                else estimate.setText(forecast.estimate(this,Transfers.total,Transfers.progress,
+                    "Downloading".equals(Transfers.message)));
+            });
+        }
         long savedBytes=0,partials=0;
         for(String id:all){
             try{
@@ -956,6 +967,7 @@ public final class Home extends Activity {
                     if(!queued&&!active)waiting++;
                     if(!active)partials+=partial;
                 }
+                if(queued&&!saved&&!currentJob.equals(id))forecast.add(size,partial);
                 int group=saved?3:queued||active?1:2;
                 if(filter!=0&&filter!=group)continue;
                 shown++;
@@ -999,7 +1011,10 @@ public final class Home extends Activity {
                             +(active?meter.details(this,bytes,total):""));
                     });
                 }
-            }catch(Exception e){unavailable++;}
+            }catch(Exception e){
+                unavailable++;
+                if(queue.contains(id)&&!currentJob.equals(id))forecast.add(0,0);
+            }
         }
         String totals=offline+" offline ("+amount(savedBytes)+")   ·   "+queue.size()+" queued   ·   "+waiting+" paused or failed";
         long held=partials;
