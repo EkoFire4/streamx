@@ -173,6 +173,7 @@ final class TitlePage {
         }else if(!seasons.isEmpty()){
             h.button(h.content,"Episodes   ·   "+seasonName(selected)+"   ·   "+seasons.size()+" seasons",
                 ()->h.go(back,()->episodes(-1))).requestFocus();
+            h.button(h.content,"Find episode",()->h.go(back,()->episodeSearch("")));
             if(!loading)continueSeries(back);
         }else{
             h.button(h.content,loading?"Loading episodes…":"Retry episode lookup",()->{if(!loading)show(meta);}).requestFocus();
@@ -309,6 +310,72 @@ final class TitlePage {
         return result;
     }
 
+    static final class Match {
+        final int season,number;
+        final String label;
+        Match(int season,int number,String name){
+            this.season=season;this.number=number;
+            label="S"+season+" E"+number+(name.isEmpty()?"":"   ·   "+name);
+        }
+    }
+    List<Match> matches(String text,boolean protect,Set<String> completed){
+        String query=text.trim().toLowerCase(Locale.ROOT);
+        List<Match> hits=new ArrayList<>();
+        if(query.isEmpty())return hits;
+        java.util.regex.Matcher code=java.util.regex.Pattern.compile(
+            "(?:s([0-9]{1,4})\\s*e|([0-9]{1,4})x|e?)([0-9]{1,4})").matcher(query);
+        int season=-1,episode=-1;
+        if(code.matches()){
+            String part=code.group(1)!=null?code.group(1):code.group(2);
+            if(part!=null)season=Integer.parseInt(part);
+            episode=Integer.parseInt(code.group(3));
+        }
+        for(int s:seasons.keySet()){
+            if(season>=0&&season!=s)continue;
+            for(Map.Entry<Integer,JSONObject> row:seasons.get(s).entrySet()){
+                int n=row.getKey();
+                boolean hidden=protect&&!completed.contains(id+":"+s+":"+n);
+                String name=hidden?"":Api.episodeName(row.getValue());
+                if(episode>=0?n==episode:name.toLowerCase(Locale.ROOT).contains(query))
+                    hits.add(new Match(s,n,name));
+            }
+        }
+        return hits;
+    }
+    void episodeSearch(String previous){
+        h.screen(title,"Find an episode across all seasons, including specials.");
+        EditText field=h.input("Episode title, S02E03, 2x03 or E3",false);
+        field.setText(previous);field.setSelection(previous.length());
+        Runnable search=()->{
+            String text=field.getText().toString().trim();
+            if(text.isEmpty()){h.status.setText("Enter a title or episode number.");return;}
+            boolean protect=hideSpoilers();
+            Set<String> completed=Collections.emptySet();
+            if(protect)try{completed=byKey(history(Library.DONE)).keySet();}
+            catch(Exception unavailable){/* Leave all names hidden. */}
+            List<Match> hits=matches(text,protect,completed);
+            if(hits.isEmpty()){
+                h.status.setText(protect?"No match. Try S02E03 for hidden episodes.":"No match. Try part of the title or S02E03.");
+                return;
+            }
+            if(hits.size()==1){jump(hits.get(0),text);return;}
+            String[] labels=new String[hits.size()];
+            for(int i=0;i<labels.length;i++)labels[i]=hits.get(i).label;
+            new AlertDialog.Builder(h).setTitle(hits.size()+" matches").setItems(labels,
+                (dialog,index)->jump(hits.get(index),text)).show();
+        };
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        field.setOnEditorActionListener((v,action,event)->{
+            if(action!=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)return false;
+            search.run();return true;
+        });
+        h.button(h.content,"Search all seasons",search);
+        if(hideSpoilers())h.content.addView(h.text("Unwatched titles are hidden. Search by number instead.",14,MUTED));
+        field.requestFocus();
+    }
+    private void jump(Match hit,String text){
+        h.go(()->episodeSearch(text),()->{selected=hit.season;filter=Filter.ALL;episodes(hit.number);});
+    }
     void episodes(int focus){
         TreeMap<Integer,JSONObject> rows=seasons.get(selected);
         Map<String,JSONObject> progress=new HashMap<>(),done=new HashMap<>();

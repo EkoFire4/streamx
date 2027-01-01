@@ -311,3 +311,6 @@ Settings → Playback & source quality → Provider health shows the last failur
 
 ### Title search (4.45.0)
 Sidebar Search looks for both movies and series. Choose Type to narrow results. Select a Series poster to browse seasons and episodes. Search from Collections starts with that collection type. Release year for series means the premiere year.
+
+### Find episode (4.46.0)
+On a series page, choose Find episode and enter part of a title, S02E03 or 2x03. E3 lists episode 3 across seasons. Season 0 covers specials. With spoiler protection enabled, only watched episode titles are searchable by name. Back returns to the query.
