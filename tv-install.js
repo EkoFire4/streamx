@@ -32,6 +32,7 @@ export const installTV=String.raw`(function installTV(){
     video.srcObject=null;video.hidden=true;
   }
   function accept(link){
+    link=link.replace('https://ekovia-link.ekoile123.workers.dev/#','https://mediaforge-link.ekoile123.workers.dev/#');
     if(!link.startsWith(prefix)||!/^[0-9a-f]{64}$/.test(link.slice(prefix.length)))return false;
     session=link.slice(prefix.length);
     stop();field.value='';el('label').hidden=el('scan').hidden=true;
@@ -45,7 +46,7 @@ export const installTV=String.raw`(function installTV(){
     url.startsWith(location.origin+'/u-')&&/^\/u-[a-f0-9]{64}\/manifest\.json$/.test(url.slice(location.origin.length));
   const manual=el('manual');
   el('direct').onclick=()=>{
-    const origin='https://mediaforge-link.ekoile123.workers.dev';
+    const origin=location.origin==='https://ekovia.ekoile123.workers.dev'?'https://ekovia-link.ekoile123.workers.dev':'https://mediaforge-link.ekoile123.workers.dev';
     const link=manual.value.trim()||(valid(manifest())?manifest():'');
     const child=window.open(origin+'/devices#install','_blank');
     if(!child){el('guide').parentElement.open=true;result.textContent='Allow pop-ups to open your TV list.';return;}
@@ -104,7 +105,7 @@ export const installTV=String.raw`(function installTV(){
       const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
       const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt']);
       const iv=crypto.getRandomValues(new Uint8Array(12));
-      const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(mode)},key,new TextEncoder().encode(url));
+      const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(mode)},key,new TextEncoder().encode(catalogue?url:url.replace('https://ekovia.ekoile123.workers.dev/u-','https://mediaforge.ekoile123.workers.dev/u-')));
       const data=btoa(String.fromCharCode(...iv,...new Uint8Array(enc)));
       if(run!==generation||manifest()!==url||!dialog.open)return;
       const response=await fetch('/api/tv-send',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,data})});

@@ -49,6 +49,8 @@ export default {
       if (path === "/") text = text.replace('<div class="install-grid">', installPanel + '<div class="install-grid">');
       if (path === "/configure.js") text = configure(text) + "\n;" + installTV;
       if (path === "/" || path === "/configure.js") headers.set("cache-control","no-store");
+      if (new URL(request.url).origin === "https://ekovia.ekoile123.workers.dev" && path === "/")
+        text = text.replace("https://mediaforge-link.ekoile123.workers.dev/devices", "https://ekovia-link.ekoile123.workers.dev/devices");
       return reply(text);
     }
     if (path.endsWith("/manifest.json") || path.includes("/stream/")) {
