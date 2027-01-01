@@ -7,8 +7,8 @@ android {
         applicationId 'app.mediaforge.tv'
         minSdk 23
         targetSdk 35
-        versionCode 73
-        versionName "4.32.0"
+        versionCode 74
+        versionName "4.33.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
