@@ -302,3 +302,6 @@ Choose Connect Ekovia in Settings to use your existing private MediaForge link. 
 
 ### English audio tags (4.43.0)
 Press Up from the first source to filter by English audio when only some results have that tag. Provider labels and filenames may be incomplete. Show all sources restores untagged files. The filter works with Smallest first and resets on refresh.
+
+### Manual playback recovery (4.43.0)
+Play now uses only the selected file. Play with backups starts there and can try up to three other distinct HTTPS links in displayed order after failure or a stall. Each attempted source may contact its provider. The failure message uses status codes and omits private URLs.
