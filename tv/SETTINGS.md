@@ -340,3 +340,11 @@ Use Live TV → Use Xtream Codes, or Categories → Manage playlist for an exist
 In My TVs, choose Live TV on a linked browser and send an authorised playlist or Xtream export. The browser encrypts the URL before delivery. Check the host and approve on the intended TV profile, then reopen Live TV. Saving verifies the playlist structure, not playback.
 
 Press Right on a channel to toggle its star. Categories offers Favourites and playlist groups. Stars match exact channel URLs, so rotating signed URLs can reset matches. Up and Down stay within the selected list. OK shows group, favourite and video height when available.
+
+### TV guide beta (4.52.0)
+
+Open Live TV → TV guide for the selected category or favourites. Compatible Xtream get.php playlists use xmltv.php on the same server. For other playlists, enter a trusted final HTTPS XMLTV or gzip link under Guide settings. The profile vault stores the custom URL after a successful match. Forget custom guide restores automatic selection. Remove the playlist to clear its custom guide.
+
+This build uses exact M3U tvg-id and XMLTV channel ID matches. Use UTF-8 with full start and stop timestamps (numeric offset or UTC by default), up to 64 MiB decompressed and 50,000 matching programmes in the six-hour window. DTDs are disabled. Use Refresh for a new window. Current and upcoming titles update every 30 seconds. Missing listings do not prevent playback.
+
+Select a row with OK. Up and Down switch channels in the current list. Back returns to the selected guide row. After loading the guide, OK during playback shows available programme information.

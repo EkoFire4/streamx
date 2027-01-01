@@ -52,7 +52,7 @@ final class LiveTv {
             h.button(h.content,"Remove playlist",()->new AlertDialog.Builder(h)
                 .setMessage("Remove the saved playlist from this profile?")
                 .setNegativeButton("Cancel",null).setPositiveButton("Remove",(dialog,id)->{
-                    try{Vault.save(h,key+"-stars",null);Vault.save(h,key,null);h.history.clear();setup();}
+                    try{Vault.save(h,key+"-xmltv",null);Vault.save(h,key+"-stars",null);Vault.save(h,key,null);h.history.clear();setup();}
                     catch(Exception e){h.problem(e);}
                 }).show());
         }
@@ -100,7 +100,7 @@ final class LiveTv {
                     if(h.revision!=revision)return;
                     try{
                         if(save)Vault.save(h,key,url);
-                        all=channels;category="All channels";favouritesOnly=false;
+                        all=channels;guide=null;category="All channels";favouritesOnly=false;
                         browse(channels,0);
                     }catch(Exception e){setup();h.status.setText("Could not save this playlist.");}
                 });
@@ -114,7 +114,13 @@ final class LiveTv {
             }
         });
     }
-    private List<LiveList.Channel> all;
+    List<LiveList.Channel> all;
+    XmlGuide guide;
+    void playGuide(List<LiveList.Channel> rows,int position,GuideScreen screen){
+        Session session=new Session(rows,position);
+        session.returnGuide=screen;
+        session.open();
+    }
     private final Set<String> stars=new HashSet<>();
     private boolean favouritesOnly;
     private String category="All channels";
@@ -164,7 +170,10 @@ final class LiveTv {
         }catch(Exception e){h.screen("Live TV","Unable to open favourite channels.");return;}
         int start=selected/PAGE*PAGE,end=Math.min(start+PAGE,channels.size());
         h.screen("Live TV",(start+1)+"–"+end+" of "+channels.size()+" channels   ·   OK to watch   ·   Right to favourite");
-        h.compactAction(h.button(h.content,"Categories   /   "+category+"    ▾",()->categories(channels,selected)));
+        LinearLayout tools=h.line(true);h.content.addView(tools);
+        h.compactAction(h.button(tools,"TV guide",()->h.go(()->browse(channels,selected),
+            ()->new GuideScreen(h,key,this,channels,selected).open())));
+        h.compactAction(h.button(tools,"Categories   /   "+category+"    ▾",()->categories(channels,selected)));
         if(start>0)h.button(h.content,"Previous channels",()->browse(channels,start-1));
         for(int i=start;i<end;i++){
             LiveList.Channel item=channels.get(i);
@@ -199,6 +208,7 @@ final class LiveTv {
         final TextView banner=h.text("",16,Color.WHITE);
         final ExoPlayer player=new ExoPlayer.Builder(h).setMediaSourceFactory(
             new DefaultMediaSourceFactory(source)).build();
+        GuideScreen returnGuide;
         int index;
         final Runnable hide=()->banner.setVisibility(View.GONE);
         Session(List<LiveList.Channel> list,int start){channels=list;index=start;}
@@ -227,7 +237,7 @@ final class LiveTv {
                         if(player.getPlayerError()!=null||player.getPlaybackState()==Player.STATE_ENDED)tune(0);
                         else info();
                         return true;
-                    case KeyEvent.KEYCODE_BACK:dialog.dismiss();browse(channels,index);return true;
+                    case KeyEvent.KEYCODE_BACK:dialog.dismiss();if(returnGuide!=null)returnGuide.draw(index);else browse(channels,index);return true;
                     default:return false;
                 }
             });
@@ -250,7 +260,11 @@ final class LiveTv {
             LiveList.Channel c=channels.get(index);
             Format f=player.getVideoFormat();
             String resolution=ready&&f!=null&&f.height>0?"   /   "+f.height+"p":"";
-            banner.setText((starred(c)?"★  ":"")+(index+1)+"   "+c.name+"   "+c.group+resolution+"\n"+hint);
+            long time=System.currentTimeMillis();
+            XmlGuide.Show current=guide==null?null:guide.at(c.guideId,time,false);
+            XmlGuide.Show next=guide==null?null:guide.at(c.guideId,time,true);
+            String show=current==null?"":"\n"+current.title+"   "+current.progress(time)+"%"+(next==null?"":"    ·    Next   "+next.title);
+            banner.setText((starred(c)?"★  ":"")+(index+1)+"   "+c.name+"   "+c.group+resolution+show+"\n"+hint);
             if(ready)banner.postDelayed(hide,3500);
         }
         public void onPlaybackStateChanged(int state){info();}

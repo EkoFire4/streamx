@@ -1,0 +1,103 @@
+package app.mediaforge.tv;
+
+import android.util.Xml;
+import org.xmlpull.v1.XmlPullParser;
+import java.io.*;
+import java.net.*;
+import java.text.*;
+import java.util.*;
+import java.util.zip.GZIPInputStream;
+
+/** Keep a bounded six-hour schedule for the channels in the active playlist. */
+final class XmlGuide {
+    static final class Show {
+        final long start,end;
+        final String title;
+        Show(long start,long end,String title){this.start=start;this.end=end;this.title=title;}
+        int progress(long now){return (int)Math.max(0,Math.min(100,100.0*(now-start)/(end-start)));}
+    }
+    final Map<String,TreeMap<Long,Show>> listings=new HashMap<>();
+    Show at(String id,long now,boolean next){
+        TreeMap<Long,Show> row=listings.get(id);
+        if(row==null)return null;
+        Map.Entry<Long,Show> e=next?row.higherEntry(now):row.floorEntry(now);
+        return e==null||e.getValue().end<=now?null:e.getValue();
+    }
+    static String automatic(String playlist){
+        if(playlist==null||!LiveList.secure(playlist))return null;
+        URI u=URI.create(playlist);
+        if(!u.getRawPath().endsWith("/get.php")||u.getRawQuery()==null)return null;
+        String user=null,pass=null;
+        for(String field:u.getRawQuery().split("&")){
+            if(field.startsWith("username="))user=field;
+            if(field.startsWith("password="))pass=field;
+        }
+        if(user==null||pass==null)return null;
+        return playlist.substring(0,playlist.indexOf('?')-7)+"xmltv.php?"+user+"&"+pass;
+    }
+    static XmlGuide fetch(String url,Set<String> ids)throws Exception{
+        if(!LiveList.secure(url))throw new IOException();
+        HttpURLConnection c=Api.open(url);
+        try{
+            if(c.getResponseCode()!=200)throw new IOException();
+            try(BufferedInputStream in=new BufferedInputStream(c.getInputStream())){
+                in.mark(2);
+                boolean gzip=in.read()==31&&in.read()==139;
+                in.reset();
+                try(InputStream data=gzip?new GZIPInputStream(in):in){
+                    return parse(data,ids,System.currentTimeMillis());
+                }
+            }
+        }finally{c.disconnect();}
+    }
+    private static long time(DateFormat format,String stamp){
+        if(stamp==null)return -1;
+        String s=stamp.trim();
+        if(s.length()==14)s+=" +0000";
+        ParsePosition pos=new ParsePosition(0);
+        Date d=format.parse(s,pos);
+        return d==null||pos.getIndex()!=s.length()?-1:d.getTime();
+    }
+    static XmlGuide parse(InputStream data,Set<String> ids,long now)throws Exception{
+        XmlGuide guide=new XmlGuide();
+        SimpleDateFormat fmt=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US);
+        fmt.setLenient(false);
+        XmlPullParser p=Xml.newPullParser();
+        p.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL,false);
+        p.setInput(new FilterInputStream(data){
+            long left=64L*1024*1024;
+            void check(int n)throws IOException{if(n>0&&(left-=n)<0)throw new IOException();}
+            public int read()throws IOException{int b=in.read();if(b!=-1)check(1);return b;}
+            public int read(byte[] b,int off,int n)throws IOException{
+                int got=in.read(b,off,n);check(got);return got;
+            }
+        },"UTF-8");
+        int count=0;
+        String id=null;
+        long start=0,end=0;
+        for(int type;(type=p.nextToken())!=XmlPullParser.END_DOCUMENT;){
+            if(type==XmlPullParser.DOCDECL||p.getDepth()>24||Thread.currentThread().isInterrupted())throw new IOException();
+            if(type!=XmlPullParser.START_TAG)continue;
+            if(p.getDepth()==1&&!"tv".equals(p.getName()))throw new IOException();
+            if(p.getDepth()==2){
+                id=null;
+                if(!"programme".equals(p.getName()))continue;
+                String channel=p.getAttributeValue(null,"channel");
+                if(channel==null||!ids.contains(channel))continue;
+                start=time(fmt,p.getAttributeValue(null,"start"));
+                if(start<0||start>now+21600000L)continue;
+                end=time(fmt,p.getAttributeValue(null,"stop"));
+                if(end>now&&end>start)id=channel;
+            }else if(id!=null&&p.getDepth()==3&&"title".equals(p.getName())){
+                String title=p.nextText().trim().replace('\n',' ');
+                if(title.isEmpty())continue;
+                if(++count>50000)throw new IOException();
+                TreeMap<Long,Show> row=guide.listings.get(id);
+                if(row==null){row=new TreeMap<>();guide.listings.put(id,row);}
+                row.put(start,new Show(start,end,title.substring(0,Math.min(title.length(),160))));
+                id=null;
+            }
+        }
+        return guide;
+    }
+}

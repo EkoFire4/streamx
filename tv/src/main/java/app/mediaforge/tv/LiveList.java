@@ -8,9 +8,10 @@ import java.util.regex.*;
 final class LiveList {
     static final int MAX_BYTES=8*1024*1024;
     static final Pattern GROUP=Pattern.compile("(?i)group-title=\"([^\"]*)\"");
+    static final Pattern GUIDE_ID=Pattern.compile("(?i)(?:^|\\s)tvg-id=\"([^\"]*)\"");
     static final class Channel {
         final String name,group,url;
-        String favouriteId;
+        String favouriteId,guideId="";
         Channel(String name,String group,String url){
             this.name=name;this.group=group;this.url=url;
         }
@@ -38,7 +39,7 @@ final class LiveList {
         if(body.contains("#EXT-X-TARGETDURATION:")||body.contains("#EXT-X-STREAM-INF:"))
             return Collections.singletonList(new Channel("Live stream","HLS",base));
         Map<String,Channel> channels=new LinkedHashMap<>();
-        String name=null,group="";
+        String name=null,group="",guideId="";
         for(String raw:body.split("\r?\n")){
             String line=raw.trim();
             if(line.startsWith("#EXTINF:")){
@@ -50,6 +51,8 @@ final class LiveList {
                     if(c==','&&!quoted){
                         Matcher match=GROUP.matcher(line.substring(0,i));
                         group=match.find()?match.group(1).trim():"";
+                        Matcher tag=GUIDE_ID.matcher(line.substring(0,i));
+                        guideId=tag.find()?tag.group(1).trim():"";
                         name=line.substring(i+1).trim();
                         break;
                     }
@@ -61,8 +64,11 @@ final class LiveList {
                         if(base.contains("/get.php?")&&URI.create(url).getPath().matches("(?i)^.*/(movie|series)/.*")){
                             name=null;continue;
                         }
-                        if(secure(url)&&!channels.containsKey(url))
-                            channels.put(url,new Channel(name,group,url));
+                        if(secure(url)&&!channels.containsKey(url)){
+                            Channel channel=new Channel(name,group,url);
+                            channel.guideId=guideId;
+                            channels.put(url,channel);
+                        }
                     }catch(IllegalArgumentException ignored){}
                 }
                 name=null;

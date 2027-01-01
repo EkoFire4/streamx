@@ -1,0 +1,57 @@
+package app.mediaforge.tv;
+
+import androidx.test.core.app.ActivityScenario;
+import org.junit.Test;
+import static org.junit.Assert.*;
+import java.io.*;
+import java.util.*;
+import java.nio.charset.StandardCharsets;
+import android.widget.*;
+
+public class XmlGuideTest {
+    private XmlGuide parse(String xml,long now)throws Exception{
+        return XmlGuide.parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)),Collections.singleton("abc"),now);
+    }
+    @Test public void timezonesBoundariesAndMissingRows()throws Exception{
+        String xml="<tv><programme channel='abc' start='20260101010000 +0000' stop='20260101020000 +0000'><title>Later</title></programme>"+
+            "<programme channel='abc' start='20260101010000 +0100' stop='20260101020000 +0100'><title>News &amp; Sport</title></programme>"+
+            "<programme channel='abc' start='invalid' stop='20260101020000'><title>Invalid</title></programme></tv>";
+        long t=1767225600000L;
+        XmlGuide g=parse(xml,t);
+        assertEquals("News & Sport",g.at("abc",t,false).title);
+        assertEquals(50,g.at("abc",t,false).progress(t+1800000));
+        assertEquals("Later",g.at("abc",t,true).title);
+        assertEquals("Later",g.at("abc",t+3600000,false).title);
+        assertNull(g.at("abc",t+7200000,false));
+        assertNull(g.at("missing",t,false));
+    }
+    @Test public void rejectDeclarations(){
+        try{parse("<!DOCTYPE tv [<!ENTITY x 'test'>]><tv/>",0);fail("DOCTYPE accepted");}
+        catch(Exception expected){}
+    }
+    @Test public void guideMatchesPlaylistAndOpensWithFocus()throws Exception{
+        String m3u="#EXTM3U\n#EXTINF:-1 tvg-id=\"abc\",Example\nhttps://example.org/video.m3u8";
+        var rows=LiveList.parse(m3u.getBytes(StandardCharsets.UTF_8),"https://example.org/list");
+        assertEquals("abc",rows.get(0).guideId);
+        long t=System.currentTimeMillis();
+        var guide=new XmlGuide();
+        TreeMap<Long,XmlGuide.Show> shows=new TreeMap<>();
+        shows.put(t-60000,new XmlGuide.Show(t-60000,t+60000,"Current"));
+        shows.put(t+60000,new XmlGuide.Show(t+60000,t+120000,"Following"));
+        guide.listings.put("abc",shows);
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                LiveTv live=new LiveTv(h);live.browse(rows,0);live.guide=guide;
+                ((LinearLayout)h.content.getChildAt(2)).getChildAt(0).performClick();
+                LinearLayout tile=(LinearLayout)h.content.getChildAt(4);
+                assertTrue(tile.hasFocus());
+                LinearLayout row=(LinearLayout)tile.getChildAt(0);
+                assertEquals("Current",((TextView)row.getChildAt(1)).getText().toString());
+                assertTrue(((TextView)row.getChildAt(2)).getText().toString().endsWith("Following"));
+                assertTrue(((ProgressBar)tile.getChildAt(1)).getProgress()>0);
+                h.onBackPressed();
+                assertSame(h.content.getChildAt(3),h.content.findFocus());
+            });
+        }
+    }
+}
