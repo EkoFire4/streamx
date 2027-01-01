@@ -286,7 +286,12 @@ final class Landing {
         Shelf shelf=new Shelf(heading,type,entries);
         LinearLayout section=h.line(false);section.setPadding(h.dp(18),h.dp(2),0,0);
         TextView caption=label(heading,17,WHITE,1);caption.setTypeface(Typeface.DEFAULT_BOLD);
-        caption.setPadding(h.dp(5),0,0,h.dp(5));section.addView(caption);
+        LinearLayout header=h.line(true);
+        header.setPadding(h.dp(5),0,h.dp(22),0);
+        header.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
+        TextView counter=label("",12,MUTED,1);
+        counter.setPadding(h.dp(10),0,0,h.dp(5));
+        header.addView(counter);section.addView(header);
         HorizontalScrollView rail=new HorizontalScrollView(h);rail.setFocusable(false);rail.setHorizontalScrollBarEnabled(false);
         LinearLayout strip=h.line(true);rail.addView(strip);section.addView(rail);
         ArrayList<View> cards=new ArrayList<>();int y=rows.size();
@@ -338,6 +343,9 @@ final class Landing {
                 if(!pinned){
                     if(f&&!resume)name.bringToFront();else if(!a.savedTitle&&!a.offline&&!resume)image.bringToFront();
                 }
+                caption.setTextColor(f?h.posterFocus():WHITE);
+                counter.setTextColor(f?WHITE:MUTED);
+                counter.setText(f?(x+1)+"  /  "+cards.size():String.valueOf(cards.size()));
                 if(!f){preview.stop();return;}
                 show(a,v);preview.schedule(a.details(),v);
                 scroller.post(()->scroller.scrollTo(0,section.getTop()));
@@ -354,6 +362,7 @@ final class Landing {
             if(active==null)show(a,card);
         }
         if(cards.isEmpty())return;
+        counter.setText(String.valueOf(cards.size()));
         if(resume||NewEpisodes.ROW.equals(type)||type.startsWith(HomePicks.PREFIX)||type.startsWith("collection:")||SAVED.equals(type)||Library.FAV.equals(type)||OFFLINE.equals(type))personalIndex.put(type,y);
         else loaded.add(shelf);
         rows.add(cards);shelves.addView(section);

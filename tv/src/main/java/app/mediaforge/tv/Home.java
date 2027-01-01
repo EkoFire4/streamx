@@ -287,7 +287,9 @@ public final class Home extends Activity {
     interface ReturnToGrid {void restore(String id);}
     void titles(JSONArray list,String type,ReturnToGrid parent,String selected)throws Exception{
         int count=0;LinearLayout strip=null;
-        int columns=Math.round(500f/posterSize(100));
+        // Reserve the collapsed rail and page padding. Use the Home shelf density.
+        int available=getResources().getDisplayMetrics().widthPixels-dp(66)-content.getPaddingLeft()-content.getPaddingRight();
+        int columns=Math.max(2,Math.min(12,Math.round((float)available/(dp(posterSize(99)+8)+2*posterGap(4)))));
         for(int i=0;i<list.length()&&count<150;i++){
             JSONObject m=list.getJSONObject(i);
             String id=m.optString("imdb_id",m.optString("id"));
@@ -302,16 +304,33 @@ public final class Home extends Activity {
             card.setClipToOutline(true);card.setBackground(posterBg(PANEL));
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
             params.setMargins(posterGap(4),dp(5),posterGap(4),dp(5));strip.addView(card,params);
-            ImageView art=new ImageView(this);art.setBackgroundColor(BG);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            card.addView(art,new LinearLayout.LayoutParams(-1,dp(posterSize(196))));
+            ImageView art=new ImageView(this){
+                @Override protected void onMeasure(int width,int height){
+                    int w=MeasureSpec.getSize(width);
+                    setMeasuredDimension(w,Math.round(w*1.5f));
+                }
+            };
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            art.setClipToOutline(true);art.setBackground(posterBg(BG));
+            card.addView(art,new LinearLayout.LayoutParams(-1,-2));
             posters.fetch(art,m.optString("poster",""));
-            TextView label=text(prefix+title,14,WHITE);label.setLines(2);label.setEllipsize(TextUtils.TruncateAt.END);
+            int year=Discover.released(m);
+            String kind=category.equals("series")?"Series":"Movie";
+            TextView info=text(kind+(year>0?"  ·  "+year:""),11,posterFocus());
+            info.setTextColor(MUTED);info.setPadding(dp(3),dp(5),dp(3),0);info.setSingleLine(true);
+            info.setEllipsize(TextUtils.TruncateAt.END);card.addView(info);
+            TextView label=text(title,posterTitleSize(),WHITE);
+            label.setTypeface(Typeface.DEFAULT_BOLD);label.setPadding(dp(3),dp(2),dp(3),dp(3));
+            label.setLines(2);label.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(label);
             String details=prefix+title+"   "+m.optString("releaseInfo","");
             card.setContentDescription(details);
             card.setOnClickListener(v->go(()->parent.restore(id),()->openTitle(id,category,title)));
             card.setOnFocusChangeListener((v,focus)->{
-                v.setBackground(posterBg(focus?posterFocus():PANEL));label.setTextColor(focus?BG:WHITE);
+                GradientDrawable surface=posterBg(focus?0xff293443:PANEL);
+                if(focus)focusRing(surface);
+                v.setBackground(surface);
+                info.setTextColor(focus?posterFocus():MUTED);
                 if(focus)status.setText(details);
             });
             if(count++==0||id.equals(selected))card.requestFocus();
@@ -616,15 +635,29 @@ public final class Home extends Activity {
         for(int index:order){
             JSONObject source=list.optJSONObject(index);
             String detail=hints.get(index);
-            if(smallest){
+            String provider=clean(Providers.displayName(source.optString("provider")));
+            boolean save=Providers.downloadable(source);
+            if(smallest||source.optLong("size")>0){
                 long bytes=source.optLong("size");
                 String size=bytes>0?android.text.format.Formatter.formatFileSize(this,bytes):"Size unknown";
                 detail=size+(detail.isEmpty()?"":" · "+detail);
             }
-            String row=(detail.isEmpty()?"":detail+"\n")+clean(source.optString("label"));
+            if(!provider.isEmpty())detail=provider+(detail.isEmpty()?"":"  ·  "+detail);
+            if(save)detail="↓ Download  ·  "+detail;
+            String description=clean(source.optString("label")).replaceAll("\\s+"," ").trim();
+            String row=(detail.isEmpty()?"":detail+"\n")+description;
             TextView b=button(content,row,()->go(
                 ()->showSources(title,message,list,hints,index,refresh,id,smallest,englishOnly),
                 ()->actions(id,title,list,order,index)));
+            b.setMaxLines(2);b.setEllipsize(TextUtils.TruncateAt.END);
+            b.setIncludeFontPadding(false);b.setLineSpacing(dp(3),1);
+            b.setPadding(dp(14),dp(10),dp(14),dp(10));
+            if(!detail.isEmpty()){
+                SpannableString styled=new SpannableString(row);
+                styled.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),0,detail.length(),0);
+                styled.setSpan(new android.text.style.RelativeSizeSpan(.86f),detail.length()+1,row.length(),0);
+                b.setText(styled);
+            }
             if(index==(selected<0?order.get(0):selected))b.requestFocus();
         }
         TextView reload=button(content,"Refresh sources",refresh);

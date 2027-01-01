@@ -314,3 +314,6 @@ Sidebar Search looks for both movies and series. Choose Type to narrow results. 
 
 ### Find episode (4.46.0)
 On a series page, choose Find episode and enter part of a title, S02E03 or 2x03. E3 lists episode 3 across seasons. Season 0 covers specials. With spoiler protection enabled, only watched episode titles are searchable by name. Back returns to the query.
+
+### Browsing updates (4.47.0)
+Sources show provider and known size before sorting, with a download label for eligible files. Select a source to read its full description. Search cards separate type and year from the title. Home shows the focused shelf position and counts only available cards.
