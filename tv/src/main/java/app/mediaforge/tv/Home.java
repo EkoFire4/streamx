@@ -679,11 +679,11 @@ public final class Home extends Activity {
         screen("Quick actions","Press Back to return to your shelf. Hold Select on a catalogue poster to update My List.");
         button(content,"Search movies and series",()->go(this::shortcuts,this::search)).requestFocus();
         button(content,"Downloads   ·   Watch offline",()->go(this::shortcuts,this::downloads));
-        button(content,"Set up MediaForge",()->go(this::shortcuts,this::setupGuide));
+        button(content,"Set up "+getString(R.string.app_name),()->go(this::shortcuts,this::setupGuide));
         button(content,"Linked browser   ·   Remote installs",()->go(this::shortcuts,linkedTV::manage));
     }
     void setupGuide(){
-        screen("Set up MediaForge","Catalogues supply titles. Connect a source for playback. Use Back to leave at any time.");
+        screen("Set up "+getString(R.string.app_name),"Catalogues supply titles. Connect a source for playback. Use Back to leave at any time.");
         android.content.SharedPreferences vault=getSharedPreferences("secure",0);
         button(content,vault.contains("account")?"MediaForge connected   ·   Replace link":"Connect MediaForge   ·   Private manifest",
             ()->go(this::setupGuide,()->setup(0))).requestFocus();

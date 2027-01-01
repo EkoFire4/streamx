@@ -10,6 +10,11 @@ import static org.junit.Assert.*;
 import java.io.*;
 
 public class LandingTest {
+    @Test public void ekoviaKeepsUpdateIdentity(){
+        android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals("app.mediaforge.tv",app.getPackageName());
+        assertEquals("Ekovia",app.getApplicationInfo().loadLabel(app.getPackageManager()).toString());
+    }
     @Test public void menuOpensGuideAndBackRestoresPoster() throws Exception {
         JSONArray titles=new JSONArray("[{id:'tt9988776',name:'Guide Test'}]");
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
@@ -20,7 +25,7 @@ public class LandingTest {
                 assertTrue(a.onKeyDown(menu,new KeyEvent(KeyEvent.ACTION_DOWN,menu)));
                 assertEquals("Quick actions",((android.widget.TextView)a.content.getChildAt(0)).getText());
                 assertTrue(a.content.getChildAt(4).performClick());
-                assertEquals("Set up MediaForge",((android.widget.TextView)a.content.getChildAt(0)).getText());
+                assertEquals("Set up Ekovia",((android.widget.TextView)a.content.getChildAt(0)).getText());
                 a.onBackPressed();a.onBackPressed();
                 assertEquals("Guide Test",a.getCurrentFocus().getContentDescription());
             });

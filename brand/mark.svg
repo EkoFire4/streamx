@@ -3,8 +3,7 @@
 <linearGradient id="fold" x2=".8" y2="1"><stop stop-color="#ffc440"/><stop offset=".55" stop-color="#cf8417"/><stop offset="1" stop-color="#ffce62"/></linearGradient>
 <linearGradient id="face" x2=".3" y2="1"><stop stop-color="#ffce5d"/><stop offset=".55" stop-color="#ffbc35"/><stop offset="1" stop-color="#ffe182"/></linearGradient>
 </defs>
-<path fill="url(#fold)" d="M6 1H32L54 112 42 119H0ZM78 33 124 3Q127 1 131 1H154L160 119H112L108 75Z"/>
-<path fill="#ad660a" d="M0 119 53 80 54 112 42 119ZM108 80 160 119H112Z"/>
-<path fill="url(#face)" d="M81 32 124 3Q127 1 131 1H154L116 65Z"/>
-<path fill="url(#face)" fill-rule="evenodd" d="M6 1H30Q34 1 38 4L123 58 111 74 53 113 53 80 6 7ZM61 39Q61 32 67 36L101 57Q105 60 101 63L67 84Q61 88 61 81Z"/>
+<path fill="url(#face)" d="M26 5H139L119 30H26Q19 30 19 23V12Q19 5 26 5ZM26 90H119L139 115H26Q19 115 19 108V97Q19 90 26 90Z"/>
+<path fill="url(#fold)" d="M19 48H83V72H19Z"/>
+<path fill="url(#face)" d="M80 37Q80 33 84 35L127 57Q132 60 127 63L84 85Q80 87 80 83Z"/>
 </svg>
