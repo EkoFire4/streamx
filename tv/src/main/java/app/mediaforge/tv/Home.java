@@ -332,6 +332,7 @@ public final class Home extends Activity {
         });
         button(services,"For You",()->go(()->library(filter),()->new ForYou(this).show()));
         button(services,"Trakt",()->go(()->library(filter),()->new TraktPage(this).show()));
+        button(content,"Episode calendar   ·   Next 30 days",()->go(()->library(filter),()->new EpisodeCalendar(this).show()));
         try{
             boolean first=true;
             int index=0;
