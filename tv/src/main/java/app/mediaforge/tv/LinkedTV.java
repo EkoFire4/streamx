@@ -41,7 +41,7 @@ final class LinkedTV {
     }
     void stop(){active=false;h.ui.removeCallbacks(poll);}
     void manage(){
-        h.screen("Linked browser","Open mediaforge-link.ekoile123.workers.dev/devices on your phone or laptop. One browser can manage this TV from both sites.");
+        h.screen("Linked browser","Open ekovia-link.ekoile123.workers.dev/devices on your phone or laptop. One browser can manage this TV from both sites.");
         if(!linked()){
             h.button(h.content,"Link browser   ·   Show code",this::pair).requestFocus();
             return;

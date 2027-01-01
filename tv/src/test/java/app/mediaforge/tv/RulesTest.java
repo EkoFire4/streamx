@@ -2,6 +2,18 @@ package app.mediaforge.tv;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class RulesTest {
+    @Test public void migrationKeepsPrivateLinksAndQueuedTickets(){
+        String token="b".repeat(64);
+        assertEquals("https://ekovia.ekoile123.workers.dev",Rules.BASE);
+        for(String host:new String[]{"mediaforge.ekoile123.workers.dev","ekovia.ekoile123.workers.dev"}){
+            String path="/u-"+token+"/manifest.json";
+            assertEquals(token,Rules.account("https://"+host+path));
+            assertEquals(token,Rules.account("stremio://"+host+path));
+            assertTrue(Rules.ticket("https://"+host+"/play/"+token));
+            assertFalse(Rules.ticket("https://"+host+".example/play/"+token));
+            assertThrows(IllegalArgumentException.class,()->Rules.account("https://"+host+"@example.org"+path));
+        }
+    }
     @Test public void identity(){
         String token="a".repeat(64);
         assertEquals(token,Rules.account(Rules.BASE+"/u-"+token+"/manifest.json"));
