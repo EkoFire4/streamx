@@ -241,7 +241,7 @@ public final class Home extends Activity {
     }
     void catalogs(String type,boolean featured){
         screen(featured?(type.equals("movie")?"Movies":"TV series"):"Collections","Loading catalogue…");
-        button(content,"Search by title or IMDb ID",()->go(()->catalogs(type,featured),this::search));
+        button(content,"Search "+Discover.label(type),()->go(()->catalogs(type,featured),()->search(type)));
         work(()->{
             String custom=Vault.read(this,"catalog");
             if(custom==null&&builtin==null)builtin=Addons.defaults();
@@ -277,7 +277,12 @@ public final class Home extends Activity {
         if(Build.VERSION.SDK_INT>=26)e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         content.addView(e,new LinearLayout.LayoutParams(-1,dp(55)));return e;
     }
-    void search(){new Discover(this,false).show();}
+    void search(){search("both");}
+    void search(String type){
+        Discover form=new Discover(this,false);
+        form.type=type;
+        form.show();
+    }
     String clean(String s){return s.replaceAll("(?i)(?:https?|stremio)://\\S+","[link]").replaceAll("[\\p{Cntrl}]"," ");}
     interface ReturnToGrid {void restore(String id);}
     void titles(JSONArray list,String type,ReturnToGrid parent,String selected)throws Exception{
@@ -288,6 +293,9 @@ public final class Home extends Activity {
             String id=m.optString("imdb_id",m.optString("id"));
             if(!id.matches("tt[0-9]{7,12}"))continue;
             String title=m.optString("name",id);
+            boolean mixed=type.equals("both");
+            String category=mixed?m.optString("type"):type;
+            String prefix=mixed?(category.equals("series")?"Series · ":"Movie · "):"";
             if(count%columns==0){strip=line(true);content.addView(strip,new LinearLayout.LayoutParams(-1,-2));}
             LinearLayout card=line(false);
             card.setFocusableInTouchMode(true);card.setFocusable(true);card.setClickable(true);card.setPadding(dp(5),dp(5),dp(5),dp(5));
@@ -297,11 +305,11 @@ public final class Home extends Activity {
             ImageView art=new ImageView(this);art.setBackgroundColor(BG);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             card.addView(art,new LinearLayout.LayoutParams(-1,dp(posterSize(196))));
             posters.fetch(art,m.optString("poster",""));
-            TextView label=text(title,14,WHITE);label.setLines(2);label.setEllipsize(TextUtils.TruncateAt.END);
+            TextView label=text(prefix+title,14,WHITE);label.setLines(2);label.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(label);
-            String details=title+"   "+m.optString("releaseInfo","");
+            String details=prefix+title+"   "+m.optString("releaseInfo","");
             card.setContentDescription(details);
-            card.setOnClickListener(v->go(()->parent.restore(id),()->openTitle(id,type,title)));
+            card.setOnClickListener(v->go(()->parent.restore(id),()->openTitle(id,category,title)));
             card.setOnFocusChangeListener((v,focus)->{
                 v.setBackground(posterBg(focus?posterFocus():PANEL));label.setTextColor(focus?BG:WHITE);
                 if(focus)status.setText(details);
