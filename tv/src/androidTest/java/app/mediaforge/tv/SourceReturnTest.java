@@ -74,11 +74,28 @@ public class SourceReturnTest {
                 assertEquals(2,button.getMaxLines());
                 button.requestFocus();
                 String text=button.getText().toString();
-                assertTrue(text.startsWith("Ekovia  ·  "));
-                assertTrue(text.endsWith("1080p\nTitle extended details"));
+                assertEquals("Ekovia\nTitle extended details",text);
+                assertEquals("1080p",((SourceBadge)button.getCompoundDrawables()[0]).text);
+                assertEquals("1.50 GB",((SourceBadge)button.getCompoundDrawables()[2]).text);
                 assertFalse(text.contains("Download"));
                 button.performClick();
                 assertTrue(h.status.getText().toString().contains("extended details"));
+            });
+        }
+    }
+    @Test public void cachedSourceHasOneSizeAndUpstream()throws Exception{
+        JSONArray rows=new JSONArray().put(new JSONObject().put("provider","TorBox")
+            .put("size",5260000000L).put("file","foo.mkv")
+            .put("label","Ekovia · TorBox cached  •  5.26 GB · 2160p · Torrentio · foo.mkv"));
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                h.showSources("Test","Choose",rows,Collections.singletonList("4K · H.265 / HEVC"),0,()->fail(),"tt1234567");
+                android.widget.TextView b=(android.widget.TextView)h.content.findFocus();
+                assertEquals("4K",((SourceBadge)b.getCompoundDrawables()[0]).text);
+                assertEquals("5.26 GB",((SourceBadge)b.getCompoundDrawables()[2]).text);
+                assertFalse(b.getText().toString().contains("GB"));
+                assertTrue(b.getText().toString().contains("Torrentio"));
+                assertTrue(b.getText().toString().endsWith("foo.mkv"));
             });
         }
     }

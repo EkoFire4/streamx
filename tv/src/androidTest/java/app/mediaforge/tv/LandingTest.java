@@ -31,12 +31,16 @@ public class LandingTest {
                 l.row("First","movie",first,false);
                 l.row("Short","movie",shortRow,false);
                 l.row("Last","movie",last,false);
-                assertTrue(h.stage.findViewWithTag("tt9988703").requestFocus());
-                h.getCurrentFocus().dispatchKeyEvent(new KeyEvent(0,KeyEvent.KEYCODE_DPAD_DOWN));
-                assertEquals("tt9988704",h.getCurrentFocus().getTag());
-                h.getCurrentFocus().dispatchKeyEvent(new KeyEvent(0,KeyEvent.KEYCODE_DPAD_DOWN));
-                assertEquals("tt9988707",h.getCurrentFocus().getTag());
             });
+            android.app.Instrumentation remote=InstrumentationRegistry.getInstrumentation();
+            remote.waitForIdleSync();
+            screen.onActivity(h->assertTrue(h.stage.findViewWithTag("tt9988703").requestFocus()));
+            for(String id:new String[]{"tt9988704","tt9988707"}){
+                remote.waitForIdleSync();
+                remote.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+                remote.waitForIdleSync();
+                screen.onActivity(h->assertEquals(id,h.getCurrentFocus().getTag()));
+            }
         }
     }
     @Test public void countTracksFocusablePosters()throws Exception{

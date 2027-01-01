@@ -320,3 +320,5 @@ Sources show provider and known size before sorting, with a download label for e
 
 ### Remote browsing (4.48.0)
 Mixed search results include All, Movies and Series with counts. Change the selection without another catalogue request. Back from a title preserves that choice. The focused source expands to four lines. Home remembers your column when you cross shorter shelves.
+
+Collections use slim shelf headings and show the focused poster position. Source rows show resolution on the left and decimal file size on the right. A dash indicates missing data. Focus expands the file details.
