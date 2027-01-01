@@ -37,13 +37,16 @@ final class SourcePolicy {
         if(!m.find())return 0;
         return m.group(1)==null?2160:Integer.parseInt(m.group(1));
     }
+    static boolean englishAudio(String label){
+        return ENGLISH_AUDIO.matcher(label.replace('_',' ')).find();
+    }
     int score(JSONObject source){
         String label=(source.optString("file")+" "+source.optString("label")).toLowerCase(Locale.ROOT);
         int h=height(label);
         int tier=h==preferred?0:h==0?4000:h<preferred?preferred-h:5000+h;
         int codec=label.contains("av1")||label.contains("dolby vision")?2:
             label.contains("264")||label.contains("avc")?0:1;
-        int audio=english&&ENGLISH_AUDIO.matcher(label.replace('_',' ')).find()?0:3;
+        int audio=english&&englishAudio(label)?0:3;
         return tier*10+audio+codec;
     }
     JSONArray rank(JSONArray raw){

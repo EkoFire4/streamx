@@ -468,7 +468,10 @@ public final class Home extends Activity {
         button(content,"Provider health",()->go(()->sources(id,title),()->Providers.health(this)));
         work(()->{
             JSONArray ranked=Providers.quick(this,id,generation,policy);
-            if(policy.preferred==0||!prefs.getBoolean("decoderQuick",true))return ranked;
+            if(policy.preferred==0)return ranked;
+            if(prefs.getBoolean("audioDecoderQuick",false))
+                ranked=AudioSupport.prioritize(ranked,VideoSupport.scan("audio/"),policy.english);
+            if(!prefs.getBoolean("decoderQuick",true))return ranked;
             return VideoSupport.prioritize(ranked,VideoSupport.scan());
         },list->{
             status.setText("Select another source if playback fails.");
@@ -717,6 +720,10 @@ public final class Home extends Activity {
             button(content,"Video decoder report",()->work(VideoSupport::report,report->
                 new AlertDialog.Builder(this).setTitle("Video decoders on this device")
                     .setMessage(report).setPositiveButton("Done",null).show()));
+            button(content,"Audio decoder report",()->work(AudioSupport::report,report->
+                new AlertDialog.Builder(this).setTitle("Audio decoders on this device")
+                    .setMessage(report).setPositiveButton("Done",null).show()));
+            toggle("audioDecoderQuick","Quick Play   ·   Prefer available audio decoders",false);
             toggle("decoderQuick","Quick Play   ·   Prefer available video decoders",true);
             toggle("bandwidthQuick","Quick Play   ·   Adapt to recent streaming speed",false);
             content.addView(text("May favour lower resolutions for 15 minutes on this network. Manual choices and downloads stay unchanged.",14,MUTED));

@@ -268,3 +268,7 @@ Select Explore cast on a title and choose a performer. Switch between movies and
 ### Device video decoders (4.34.0)
 
 Settings → Playback & source quality → Video decoder report lists Android decoders for AVC, HEVC, VP9, AV1 and Dolby Vision. Quick Play moves candidates labelled with a missing decoder to the end of its ranked list by default. Turn off Prefer available video decoders to disable this. Provider order, manual browsing and downloads are unchanged. Missing labels or an unavailable inventory preserve existing relative order. The check cannot predict smooth playback or HDR support.
+
+### Audio decoder compatibility (4.35.0)
+
+Settings → Playback & source quality → Audio decoder report lists local Android decoders. Prefer available audio decoders is optional and off by default. Quick Play moves sources with only unrecognised-by-device audio formats behind alternatives within the same English preference group. Unlabelled sources retain their relative order. Video decoder priority still applies. Provider order, manual selection and downloads stay unchanged. HDMI passthrough and Atmos output depend on your equipment.
