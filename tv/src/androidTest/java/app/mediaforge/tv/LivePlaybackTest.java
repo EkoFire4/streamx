@@ -2,6 +2,12 @@ package app.mediaforge.tv;
 
 import androidx.media3.common.Player;
 import androidx.media3.datasource.FileDataSource;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.ResolvingDataSource;
+import androidx.media3.datasource.HttpDataSource.HttpDataSourceException;
+import androidx.media3.common.PlaybackException;
+import android.view.KeyEvent;
+import java.util.concurrent.atomic.AtomicBoolean;
 import androidx.media3.ui.PlayerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -48,9 +54,17 @@ public class LivePlaybackTest {
             });
         }
     }
-    @Test public void decodeGeneratedHls()throws Exception{decode(false);}
-    @Test public void returnToGuideAfterSwitch()throws Exception{decode(true);}
-    private void decode(boolean guide)throws Exception{
+    @Test public void decodeGeneratedHls()throws Exception{decode(false,false,false);}
+    @Test public void returnToGuideAfterSwitch()throws Exception{decode(true,false,false);}
+    @Test public void recallAndQuickPicker()throws Exception{decode(false,true,false);}
+    @Test public void reconnectAfterNetworkFailure()throws Exception{decode(false,false,true);}
+    @Test public void noRetriesForUnsupportedFormats(){
+        assertFalse(LiveTv.retryable(new PlaybackException("test",null,PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)));
+        assertTrue(LiveTv.retryable(new PlaybackException("test",null,PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW)));
+    }
+    private void decode(boolean guide,boolean picker,boolean interrupt)throws Exception{
+        AtomicBoolean offline=new AtomicBoolean(interrupt);
+        AtomicBoolean failed=new AtomicBoolean();
         var inst=InstrumentationRegistry.getInstrumentation();
         var assets=inst.getContext().getAssets();
         File dir=new File(inst.getTargetContext().getCacheDir(),"live-test");
@@ -70,7 +84,12 @@ public class LivePlaybackTest {
             try{
                 screen.onActivity(h->{
                     String url=new File(dir,"sample.m3u8").toURI().toString();
-                    LiveTv live=new LiveTv(h,new FileDataSource.Factory());
+                    DataSource.Factory factory=new ResolvingDataSource.Factory(new FileDataSource.Factory(),spec->{
+                        if(offline.get())throw HttpDataSourceException.createForIOException(
+                            new java.net.SocketTimeoutException(),spec,HttpDataSourceException.TYPE_OPEN);
+                        return spec;
+                    });
+                    LiveTv live=new LiveTv(h,factory);
                     live.browse(java.util.Arrays.asList(new LiveList.Channel("One","Test",url),
                         new LiveList.Channel("Two","Test",url)),0);
                     if(guide){
@@ -81,17 +100,35 @@ public class LivePlaybackTest {
                     android.view.ViewGroup root=h.liveDialog.findViewById(android.R.id.content);
                     PlayerView view=(PlayerView)root.getChildAt(0);
                     view.getPlayer().addListener(new Player.Listener(){
+                        @Override public void onPlayerError(PlaybackException error){
+                            if(offline.compareAndSet(true,false))failed.set(true);
+                        }
                         @Override public void onRenderedFirstFrame(){frame.countDown();}
                     });
                 });
                 assertTrue("No rendered HLS frame",frame.await(25,TimeUnit.SECONDS));
+                if(interrupt)assertTrue("Player never reported the outage",failed.get());
                 String saved=Vault.read(inst.getTargetContext(),recentKey);
                 assertNotNull(saved);
                 assertFalse(saved.contains("sample.m3u8"));
-                inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_UP);
+                if(picker){
+                    inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+                    inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+                    inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+                    screen.onActivity(h->assertTrue(h.liveDialog.isShowing()));
+                    inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+                    inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+                    inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+                    screen.onActivity(h->{
+                        android.view.ViewGroup root=h.liveDialog.findViewById(android.R.id.content);
+                        PlayerView view=(PlayerView)root.getChildAt(0);
+                        assertTrue(view.getChildAt(view.getChildCount()-1).getContentDescription().toString().contains("Two"));
+                    });
+                    inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);
+                }else inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
                 inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
                 inst.waitForIdleSync();
-                screen.onActivity(h->assertSame(h.content.getChildAt(guide?5:4),h.content.findFocus()));
+                screen.onActivity(h->assertSame(h.content.getChildAt(guide?5:picker?3:4),h.content.findFocus()));
             }finally{screen.onActivity(h->{if(h.liveDialog!=null)h.liveDialog.dismiss();});}
         }finally{Vault.save(inst.getTargetContext(),recentKey,previous);}
     }

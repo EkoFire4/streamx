@@ -356,3 +356,9 @@ Choose Search above the channels to search the full playlist by name and group. 
 Recent shows up to 20 distinct channels after their first video frame, newest first. The profile vault stores encrypted channel identifiers. Rotating stream URLs can invalidate entries. Clear them under Categories → Manage playlist → Clear recently watched channels.
 
 Exact tvg-id remains authoritative. For an entry without an ID, the guide also accepts a unique XMLTV display-name matching its channel name, ignoring case and differences in spaces, periods, underscores and hyphens. XMLTV channel definitions should precede programmes. Ambiguous names remain unmatched.
+
+### Live TV beta (4.54.0)
+
+During playback, Up and Down switch immediately. Left toggles between the current and previous channel in this session. Right opens a quick picker within your current list. Browse with the arrows, press OK to tune or Back to close without changing channel. Outside the picker, OK shows programme information or retries a failed stream. Back returns to your guide or channel list.
+
+After player-level network failures, timeouts, expired live windows, HTTP 408 or 5xx responses, the app schedules up to three retries at 2, 4 and 8 seconds. A continuous 25-second buffering stall also triggers recovery. The budget resets after 30 seconds ready. Switching or closing cancels pending retries. Authentication and unsupported formats do not trigger extra app retries.
