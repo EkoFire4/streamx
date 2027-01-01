@@ -260,3 +260,7 @@ Open Library → Episode calendar → Check dates. Cinemeta receives the active 
 ### New Episodes (4.32.0)
 
 Library → Episode calendar → Check dates updates Home for the checked series. The encrypted profile cache stores dates and episode identifiers. Failed requests retain previous dates. Home shows one recent release per saved series from the last 14 calendar days, skipping finished and in-progress episodes. Dates are not playback guarantees. OK opens episode sources. More info opens the series. Use Settings → Home rows & trailers → Arrange personal rows to move or hide New Episodes.
+
+### Cast credits (4.33.0)
+
+Select Explore cast on a title and choose a performer. Switch between movies and series or choose Check more to check another eight candidates. Cinemeta receives the name and candidate IMDb IDs. Matches require the same full name in the cast list. This is a partial filmography and people with identical names may overlap. Search by name opens broader results.

@@ -154,7 +154,10 @@ final class TitlePage {
         String[] labels=choices.toArray(new String[0]);
         String label=genre?"Browse by genre":"Explore cast";
         h.button(h.content,label,()->new AlertDialog.Builder(h).setTitle(label)
-            .setItems(labels,(dialog,index)->h.go(back,()->new Discover(h,genre).fromTitle(type,labels[index]))).show());
+            .setItems(labels,(dialog,index)->h.go(back,()->{
+                if(genre)new Discover(h,true).fromTitle(type,labels[index]);
+                else new CastCredits(h,labels[index]).show(type);
+            })).show());
     }
     void render(boolean loading){
         boolean movie="movie".equals(type);
