@@ -284,3 +284,6 @@ For manual timing, pause at the boundary, hide the bar with Back and press Down 
 Link the same Trakt account on both devices. Under Library → Trakt choose Send resume point, select a streaming title and confirm. On the second device choose Get resume point, select the title and confirm before replacing local progress. Open Continue Watching. Only the selected title identifier and progress are sent for the pause. Trakt may associate activity with your account. No automatic uploads.
 
 Import checks up to 50 playback entries. Titles need an IMDb ID, runtime and progress above 0% and below 97%. Offline jobs are excluded. The displayed time uses Trakt runtime until playback uses the actual seekable duration and configured rewind. Different edits can resume at different scenes.
+
+### Source details (4.38.0)
+Open View sources to compare resolution, video format, HDR and audio tags. These come from provider labels and filenames. A missing decoder warning reflects Android's decoder list. HDMI audio passthrough may still work. Selection order and automatic playback are unchanged.
