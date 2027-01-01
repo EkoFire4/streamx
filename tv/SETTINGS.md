@@ -326,3 +326,9 @@ Collections use slim shelf headings and show the focused poster position. Source
 ### Ekovia addresses (4.49.0)
 
 Use https://ekovia.ekoile123.workers.dev/ for configuration and https://ekovia-link.ekoile123.workers.dev/devices for browser pairing. Existing MediaForge links and download tickets remain valid until revoked or expired. Previously paired browsers can use the saved TVs link on the new page.
+
+### Live TV beta (4.50.0)
+
+Select Live TV in the sidebar and enter a trusted, authorised final HTTPS playlist URL. One URL is encrypted per profile. Manage playlist lets you replace, reload or remove it. The TV fetches the list on opening. Import accepts UTF-8 extended M3U with named EXTINF entries and HTTPS HLS channels, or a direct HLS manifest. Limit 8 MiB and 30,000 distinct URLs. Import does not follow redirects. MPEG-TS channel URLs outside HLS, Xtream login, DRM, guide data and remote playlist delivery are outside this beta.
+
+OK opens a channel or shows its banner. Up and Down change channels. Back returns to the current row. OK retries a failed stream. Live viewing does not create movie resume entries. Use only trusted playlists since providers control the hosts the TV contacts.
