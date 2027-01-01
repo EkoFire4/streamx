@@ -555,12 +555,13 @@ public final class Home extends Activity {
                 JSONObject source=sources.getJSONObject(i);
                 descriptions.add(details.describe(clean(source.optString("file")+" "+source.optString("label"))));
             }
-            return sources;
-        },list->{
+            return android.util.Pair.create(sources,descriptions);
+        },result->{
+            JSONArray list=result.first;
             status.setText(list.length()==0?(policy.cap>0?"No known sizes within your limit. Check Settings.":"No compatible sources. Try another provider."):list.length()+" sources   /   Choose a file");
             for(int i=0;i<list.length();i++){
                 JSONObject s=list.getJSONObject(i);
-                String hints=s.optString("pickerHints");
+                String hints=result.second.get(i);
                 String row=(hints.isEmpty()?"":hints+"\n")+clean(s.getString("label"));
                 TextView b=button(content,row,()->go(()->streams(id,title,base),()->actions(id,title,s)));
                 if(i==0)b.requestFocus();
