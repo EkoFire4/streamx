@@ -5,13 +5,14 @@ export function devices(nonce){return `<!doctype html><html lang="en"><meta char
 section{border-radius:20px;background:#111c2a;padding:22px;border:1px solid #304058;margin-top:16px}b,strong{color:#ffd284;letter-spacing:2px}h1{margin:8px 0;font-size:32px}h2{margin:0;font-size:20px}
 input,select,button{font:inherit;border-radius:10px;padding:12px;width:100%;margin:7px 0 14px;background:#0b1420;color:inherit;border:1px solid #42536b}
 button{background:#ffcc72;color:#191710;font-weight:bold;border:none;cursor:pointer}button:disabled{opacity:.55}#forget{background:transparent;color:#ffbfaa;margin:0;padding:4px}
-small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb9b;overflow-wrap:anywhere}label{display:block}
+small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb9b;overflow-wrap:anywhere}label{display:block}#guide{display:block;margin:0 0 14px} :focus-visible{outline:3px solid #ffcc72;outline-offset:3px}
 </style>
 <b>EKOVIA CONNECT</b><h1>Send to TV</h1>
 <section id="sendBox" hidden>
 <label>Saved TV<select id="tv"></select></label>
-<label>Install<select id="kind"><option value="0">MediaForge configuration</option><option value="1">Catalogue</option><option value="2">Stream add-on</option></select></label>
-<label>Manifest link<input id="manifest" type="password" autocomplete="off" placeholder="Paste an installation link"></label>
+<label>Install<select id="kind"><option value="0">Ekovia configuration</option><option value="1">Catalogue</option><option value="2">Stream add-on</option></select></label>
+<small id="guide" aria-live="polite"></small>
+<label>Manifest link<input aria-describedby="guide" id="manifest" type="password" autocomplete="off" placeholder="Paste an installation link"></label>
 <button id="send">Send to TV</button>
 <div id="delivery" hidden style="border:1px solid #42536b;padding:14px;border-radius:12px;margin-bottom:12px">
 <small>LAST INSTALL</small><div role="status" id="outcome"></div>
@@ -20,7 +21,7 @@ small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb
 </section>
 <p id="status" role="status"></p>
 <section><details id="setup" open><summary>Link a TV</summary>
-<p>In Ekovia TV (formerly MediaForge TV, version 1.9 or later), open Settings → Linked browser → Link browser. Enter the code shown on your TV.</p>
+<p>In Ekovia TV (version 1.9 or later), open Settings → Linked browser → Link browser. Enter the code shown on your TV.</p>
 <label>TV name<input id="name" maxlength="40" placeholder="Living room"></label>
 <label>One-time code<input id="code" maxlength="11" autocomplete="off" placeholder="XXXXX XXXXX"></label>
 <button id="link">Link TV</button></details></section>
@@ -29,6 +30,15 @@ small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb
 
 export const client=String.raw`
 const el=id=>document.getElementById(id), msg=text=>el('status').textContent=text;
+function guide(){
+  el('guide').textContent=[
+    'Paste your private Ekovia configuration link. Never paste an API key.',
+    'Paste a catalogue manifest from HoneyForge or another catalogue provider.',
+    'Paste the manifest from your stream add-on provider.'
+  ][el('kind').value];
+}
+el('kind').onchange=guide;
+guide();
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
 const encode=s=>new TextEncoder().encode(s);
 const hash=b=>crypto.subtle.digest('SHA-256',b);
@@ -96,7 +106,7 @@ el('link').onclick=async()=>{
 const selected=()=>screens.find(s=>s.id===el('tv').value);
 let timer,serial=0,queuedTag='';
 const states={
-  queued:'Waiting for the TV. Open Ekovia TV or MediaForge TV within 24 hours.',
+  queued:'Waiting for the TV. Open Ekovia TV within 24 hours.',
   received:'Collected by the TV. Waiting for confirmation. TV versions before 2.0 cannot confirm the save.',
   saved:'Verified and saved on the TV.',
   failed:'Verification or saving failed. Check your manifest and try again.',
@@ -183,6 +193,7 @@ if(window.opener&&location.hash==='#install'){
     window.removeEventListener('message',receive);
     window.opener=null;
     el('kind').value=e.origin===allowed[1]?'1':'0';
+    guide();
     el('manifest').value=typeof e.data.manifest==='string'?e.data.manifest:'';
   };
   window.addEventListener('message',receive);
