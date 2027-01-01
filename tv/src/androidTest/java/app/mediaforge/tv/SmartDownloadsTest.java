@@ -9,6 +9,23 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class SmartDownloadsTest {
+    @Test public void storageReserveRespectsRemainingBytes()throws Exception{
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        SharedPreferences prefs=c.getSharedPreferences("prefs",0);
+        String old=prefs.getString(StorageReserve.KEY,null);
+        try{
+            for(String choice:new String[]{"unknown","1 GiB","5 GiB"}){
+                prefs.edit().putString(StorageReserve.KEY,choice).apply();
+                long floor=(choice.equals("unknown")?32L:choice.equals("1 GiB")?1024L:5120L)<<20;
+                StorageReserve.check(c,floor+123,123);
+                StorageReserve.check(c,0,0);
+                try{
+                    StorageReserve.check(c,floor+122,123);
+                    fail("Reserve breached");
+                }catch(Api.Failure e){assertTrue(e.pauseQueue);}
+            }
+        }finally{prefs.edit().putString(StorageReserve.KEY,old).apply();}
+    }
     @Test public void oneAheadAndProtectedCleanup()throws Exception{
         Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
         SharedPreferences prefs=c.getSharedPreferences("prefs",0);

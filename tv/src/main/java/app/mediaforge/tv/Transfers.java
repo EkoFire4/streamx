@@ -172,7 +172,8 @@ public final class Transfers extends Service {
         File part=file(this,job,false),done=file(this,job,true);
         if(size<=0||done.exists()||part.length()>size)throw new Api.Failure("Invalid file size. Remove this download and try again.");
         long start=part.length();progress=start;
-        if(part.getParentFile().getUsableSpace()-33554432L<size-start)throw new Api.Failure("Not enough free space. Free some space and resume.",true,false);
+        File drive=part.getParentFile();
+        StorageReserve.check(this,drive.getUsableSpace(),size-start);
         if(start<size){
             String ticket=job.getString("url");
             if(!Rules.ticket(ticket))throw new IOException();
@@ -193,8 +194,13 @@ public final class Transfers extends Service {
                 message="Downloading";
                 try(InputStream in=h.getInputStream();FileOutputStream out=new FileOutputStream(part,true)){
                     byte[] buf=new byte[131072];int n;int percent=-1;
+                    long checkedAt=start;
                     while(!stop.get()&&(n=in.read(buf))!=-1){
                         if(n>size-progress)throw new IOException();
+                        if(progress-checkedAt>=8L*1024*1024){
+                            StorageReserve.check(this,drive.getUsableSpace(),size-progress);
+                            checkedAt=progress;
+                        }
                         out.write(buf,0,n);progress+=n;
                         int p=(int)(100.0*progress/size);
                         if(p!=percent){percent=p;getSystemService(NotificationManager.class).notify(1,notice("Downloading  "+p+"%"));}
