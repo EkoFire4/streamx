@@ -54,7 +54,13 @@ public class HomeRowsTest {
                     h.content.getChildAt(3).performClick();
                     assertNull(Library.find(h,Library.FAV,id));
                     HomeRows.edit(h,true);
-                    assertEquals(7,h.content.getChildCount());
+                    assertEquals(HomeRows.LOCAL.size()+3,h.content.getChildCount());
+                    boolean found=false;
+                    for(int i=2;i<h.content.getChildCount()-1;i++){
+                        android.widget.TextView row=(android.widget.TextView)h.content.getChildAt(i);
+                        if(row.getText().toString().endsWith("New Episodes"))found=true;
+                    }
+                    assertTrue("New Episodes must be configurable",found);
                 }catch(Exception e){throw new AssertionError(e);}
             });
         }
