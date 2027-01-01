@@ -735,6 +735,9 @@ public final class Home extends Activity {
             Timing.STALL.show(this);
             toggle("repeatStalls","Quick Play   ·   Switch after repeated buffering",false);
             content.addView(text("With alternatives enabled, switch after three stalls of at least 3 seconds within a minute. Pausing or seeking resets the count.",14,MUTED));
+            toggle(SkipRanges.pref(0),"Auto-skip marked intros   ·   Current profile",false);
+            toggle(SkipRanges.pref(1),"Auto-skip marked credits   ·   Current profile",false);
+            content.addView(text("Uses labelled ID3 chapters or your saved ranges. Mark boundaries in playback options.",14,MUTED));
             toggle("autoNext","Autoplay next episode",true);
             Timing.NEXT_DELAY.show(this);
             choice("watchLimit","Still watching?   ·   Ask after",NextEpisode.LIMITS);

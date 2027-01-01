@@ -76,6 +76,18 @@ final class PlaybackMenu {
         actions.put(PlaybackBar.subtitleLabel(player.getCurrentTracks(),host.external.isActive(),false),()->tracks(C.TRACK_TYPE_TEXT));
         actions.put("Replay last 15 seconds",this::replay);
         actions.put("Scene bookmarks",this::scenes);
+        actions.put("Intro & credits   ›",()->{
+            SkipRanges skips=host.skips;
+            long at=player.getCurrentPosition();
+            String[] labels={skips.marking==0?"Mark intro end":"Mark intro start",
+                skips.marking==1?"Mark credits end":"Mark credits start","Cancel marking","Clear both saved ranges"};
+            dialog=new AlertDialog.Builder(host).setTitle("Intro & credits   ·   "+Library.clock(at))
+                .setItems(labels,(d,i)->{
+                    if(i==2){skips.marking=-1;return;}
+                    try{skips.mark(i==3?-1:i,at);}
+                    catch(Exception error){notice("Check the title and mark an end at least one second after the start.");}
+                }).show();
+        });
         actions.put("Playback speed   ·   "+player.getPlaybackParameters().speed+"×",this::speed);
         if(backups>0)actions.put("Next source   ·   "+backups+" available",()->{
             if(host.recovery!=null&&host.recovery.available()>0)host.recovery.next();

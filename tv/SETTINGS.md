@@ -272,3 +272,9 @@ Settings → Playback & source quality → Video decoder report lists Android de
 ### Audio decoder compatibility (4.35.0)
 
 Settings → Playback & source quality → Audio decoder report lists local Android decoders. Prefer available audio decoders is optional and off by default. Quick Play moves sources with only unrecognised-by-device audio formats behind alternatives within the same English preference group. Unlabelled sources retain their relative order. Video decoder priority still applies. Provider order, manual selection and downloads stay unchanged. HDMI passthrough and Atmos output depend on your equipment.
+
+### Intro and credits (4.36.0)
+
+Settings → Playback & source quality offers separate profile toggles for intros and credits. Both start off. MediaForge uses selected-track ID3 chapters named Intro, Opening credits, Credits, End credits or Closing credits when Media3 exposes them. Many streams lack these markers.
+
+For manual timing, pause at the boundary, hide the bar with Back and press Down → Intro & credits → Mark intro start. Repeat at the end with Mark intro end. The position is captured when you open Intro & credits. Credits work the same way. The next playback of the same ID and exact duration uses your encrypted profile marks. Cuts of identical length can still differ. Clear both saved ranges removes them. Each marked segment skips once per playback source, allowing rewind. Seeking requires a known duration and a seekable source.
