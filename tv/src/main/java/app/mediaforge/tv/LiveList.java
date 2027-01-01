@@ -10,10 +10,11 @@ final class LiveList {
     static final Pattern GROUP=Pattern.compile("(?i)group-title=\"([^\"]*)\"");
     static final Pattern GUIDE_ID=Pattern.compile("(?i)(?:^|\\s)tvg-id=\"([^\"]*)\"");
     static final class Channel {
-        final String name,group,url;
+        final String name,group,url,searchText;
         String favouriteId,guideId="";
         Channel(String name,String group,String url){
             this.name=name;this.group=group;this.url=url;
+            searchText=ChannelIndex.normalize(name+" "+group);
         }
     }
     static String xtream(String server,String user,String password)throws Exception{

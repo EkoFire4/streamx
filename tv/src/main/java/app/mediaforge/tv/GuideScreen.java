@@ -49,12 +49,10 @@ final class GuideScreen {
         h.screen("TV guide","Matching listings to your channels…");
         h.button(h.content,"Cancel",h::onBackPressed).requestFocus();
         int rev=h.revision;
-        Set<String> ids=new HashSet<>();
-        for(LiveList.Channel c:live.all)if(!c.guideId.isEmpty())ids.add(c.guideId);
-        if(ids.isEmpty()){edit("No tvg-id tags in this playlist. Channels are still available.");return;}
+        List<LiveList.Channel> playlist=live.all;
         h.pool.execute(()->{
             try{
-                XmlGuide result=XmlGuide.fetch(url,ids);
+                XmlGuide result=XmlGuide.fetch(url,playlist);
                 h.runOnUiThread(()->{
                     if(h.revision!=rev)return;
                     if(result.listings.isEmpty()){edit("No matching programmes in the next six hours. Check channel IDs.");return;}
@@ -105,8 +103,8 @@ final class GuideScreen {
             tile.addView(progress,new LinearLayout.LayoutParams(-1,h.dp(5)));
             updates.add(()->{
                 long time=System.currentTimeMillis();
-                XmlGuide.Show a=live.guide==null?null:live.guide.at(c.guideId,time,false);
-                XmlGuide.Show b=live.guide==null?null:live.guide.at(c.guideId,time,true);
+                XmlGuide.Show a=live.guide==null?null:live.guide.at(live.guide.resolve(c),time,false);
+                XmlGuide.Show b=live.guide==null?null:live.guide.at(live.guide.resolve(c),time,true);
                 now.setText(a==null?"No listing":a.title);
                 next.setText(b==null?"—":clock.format(new Date(b.start))+"   "+b.title);
                 progress.setVisibility(a==null?View.INVISIBLE:View.VISIBLE);

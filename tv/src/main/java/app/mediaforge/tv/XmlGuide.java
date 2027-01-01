@@ -17,6 +17,10 @@ final class XmlGuide {
         int progress(long now){return (int)Math.max(0,Math.min(100,100.0*(now-start)/(end-start)));}
     }
     final Map<String,TreeMap<Long,Show>> listings=new HashMap<>();
+    private final Map<String,String> aliases=new HashMap<>();
+    String resolve(LiveList.Channel c){
+        return c.guideId.isEmpty()?aliases.get(ChannelIndex.normalize(c.name)):c.guideId;
+    }
     Show at(String id,long now,boolean next){
         TreeMap<Long,Show> row=listings.get(id);
         if(row==null)return null;
@@ -35,8 +39,13 @@ final class XmlGuide {
         if(user==null||pass==null)return null;
         return playlist.substring(0,playlist.indexOf('?')-7)+"xmltv.php?"+user+"&"+pass;
     }
-    static XmlGuide fetch(String url,Set<String> ids)throws Exception{
+    static XmlGuide fetch(String url,List<LiveList.Channel> channels)throws Exception{
         if(!LiveList.secure(url))throw new IOException();
+        Set<String> ids=new HashSet<>(),names=new HashSet<>();
+        for(LiveList.Channel row:channels){
+            if(row.guideId.isEmpty())names.add(ChannelIndex.normalize(row.name));
+            else ids.add(row.guideId);
+        }
         HttpURLConnection c=Api.open(url);
         try{
             if(c.getResponseCode()!=200)throw new IOException();
@@ -45,7 +54,7 @@ final class XmlGuide {
                 boolean gzip=in.read()==31&&in.read()==139;
                 in.reset();
                 try(InputStream data=gzip?new GZIPInputStream(in):in){
-                    return parse(data,ids,System.currentTimeMillis());
+                    return parse(data,ids,names,System.currentTimeMillis());
                 }
             }
         }finally{c.disconnect();}
@@ -59,7 +68,12 @@ final class XmlGuide {
         return d==null||pos.getIndex()!=s.length()?-1:d.getTime();
     }
     static XmlGuide parse(InputStream data,Set<String> ids,long now)throws Exception{
+        return parse(data,ids,Collections.emptySet(),now);
+    }
+    static XmlGuide parse(InputStream data,Set<String> ids,Set<String> names,long now)throws Exception{
         XmlGuide guide=new XmlGuide();
+        Set<String> wanted=new HashSet<>(ids);
+        String definition=null;
         SimpleDateFormat fmt=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US);
         fmt.setLenient(false);
         XmlPullParser p=Xml.newPullParser();
@@ -81,13 +95,22 @@ final class XmlGuide {
             if(p.getDepth()==1&&!"tv".equals(p.getName()))throw new IOException();
             if(p.getDepth()==2){
                 id=null;
+                definition="channel".equals(p.getName())?p.getAttributeValue(null,"id"):null;
                 if(!"programme".equals(p.getName()))continue;
                 String channel=p.getAttributeValue(null,"channel");
-                if(channel==null||!ids.contains(channel))continue;
+                if(channel==null||!wanted.contains(channel))continue;
                 start=time(fmt,p.getAttributeValue(null,"start"));
                 if(start<0||start>now+21600000L)continue;
                 end=time(fmt,p.getAttributeValue(null,"stop"));
                 if(end>now&&end>start)id=channel;
+            }else if(definition!=null&&!definition.isEmpty()&&p.getDepth()==3&&"display-name".equals(p.getName())){
+                String name=ChannelIndex.normalize(p.nextText());
+                if(name.isEmpty()||!names.contains(name))continue;
+                String prior=guide.aliases.get(name);
+                if(prior==null||prior.equals(definition)){
+                    guide.aliases.put(name,definition);
+                    wanted.add(definition);
+                }else guide.aliases.put(name,"");
             }else if(id!=null&&p.getDepth()==3&&"title".equals(p.getName())){
                 String title=p.nextText().trim().replace('\n',' ');
                 if(title.isEmpty())continue;
@@ -98,6 +121,9 @@ final class XmlGuide {
                 id=null;
             }
         }
+        Set<String> valid=new HashSet<>(ids);
+        valid.addAll(guide.aliases.values());
+        guide.listings.keySet().retainAll(valid);
         return guide;
     }
 }

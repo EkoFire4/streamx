@@ -25,6 +25,23 @@ public class XmlGuideTest {
         assertNull(g.at("abc",t+7200000,false));
         assertNull(g.at("missing",t,false));
     }
+    @Test public void uniqueDisplayNamesOnlyWhenIdMissing()throws Exception{
+        String definitions="<channel id='A'><display-name>News One</display-name></channel>";
+        String schedule="<programme channel='A' start='20260101000000 +0000' stop='20260101010000 +0000'><title>Today</title></programme>";
+        LiveList.Channel c=new LiveList.Channel("NEWS.ONE","UK","https://example.org/live");
+        for(boolean ambiguous:new boolean[]{false,true}){
+            String extra=ambiguous?definitions.replace("id='A'","id='B'"):"";
+            String xml="<tv>"+definitions+extra+schedule+"</tv>";
+            XmlGuide guide=XmlGuide.parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)),
+                Collections.singleton("A"),Collections.singleton("news one"),1767225600000L);
+            c.guideId="";
+            assertEquals(!ambiguous,guide.at(guide.resolve(c),1767225600000L,false)!=null);
+            c.guideId="B";
+            assertNull(guide.at(guide.resolve(c),1767225600000L,false));
+            c.guideId="A";
+            assertEquals("Today",guide.at(guide.resolve(c),1767225600000L,false).title);
+        }
+    }
     @Test public void rejectDeclarations(){
         try{parse("<!DOCTYPE tv [<!ENTITY x 'test'>]><tv/>",0);fail("DOCTYPE accepted");}
         catch(Exception expected){}

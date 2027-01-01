@@ -32,6 +32,22 @@ public class LivePlaybackTest {
             });
         }
     }
+    @Test public void searchNarrowsAndBackRestores(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                LiveTv live=new LiveTv(h);
+                live.browse(java.util.Arrays.asList(new LiveList.Channel("First","News","https://example.org/a"),
+                    new LiveList.Channel("Second","Sport","https://example.org/b")),1);
+                ((android.widget.LinearLayout)h.content.getChildAt(2)).getChildAt(2).performClick();
+                ((android.widget.EditText)h.content.getChildAt(2)).setText("sport");
+                h.content.getChildAt(3).performClick();
+                assertEquals(4,h.content.getChildCount());
+                assertTrue(((android.widget.TextView)h.content.getChildAt(3)).getText().toString().contains("Second"));
+                h.onBackPressed();
+                assertSame(h.content.getChildAt(4),h.content.findFocus());
+            });
+        }
+    }
     @Test public void decodeGeneratedHls()throws Exception{decode(false);}
     @Test public void returnToGuideAfterSwitch()throws Exception{decode(true);}
     private void decode(boolean guide)throws Exception{
@@ -45,6 +61,9 @@ public class LivePlaybackTest {
                 for(int n;(n=in.read(bytes))!=-1;)out.write(bytes,0,n);
             }
         }
+        String recentKey=Profiles.shelf(Profiles.active,"live-playlist-recent");
+        String previous=Vault.read(inst.getTargetContext(),recentKey);
+        Vault.save(inst.getTargetContext(),recentKey,null);
         CountDownLatch frame=new CountDownLatch(1);
 
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
@@ -66,11 +85,14 @@ public class LivePlaybackTest {
                     });
                 });
                 assertTrue("No rendered HLS frame",frame.await(25,TimeUnit.SECONDS));
+                String saved=Vault.read(inst.getTargetContext(),recentKey);
+                assertNotNull(saved);
+                assertFalse(saved.contains("sample.m3u8"));
                 inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_UP);
                 inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
                 inst.waitForIdleSync();
                 screen.onActivity(h->assertSame(h.content.getChildAt(guide?5:4),h.content.findFocus()));
             }finally{screen.onActivity(h->{if(h.liveDialog!=null)h.liveDialog.dismiss();});}
-        }
+        }finally{Vault.save(inst.getTargetContext(),recentKey,previous);}
     }
 }
