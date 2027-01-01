@@ -305,3 +305,6 @@ Press Up from the first source to filter by English audio when only some results
 
 ### Manual playback recovery (4.43.0)
 Play now uses only the selected file. Play with backups starts there and can try up to three other distinct HTTPS links in displayed order after failure or a stall. Each attempted source may contact its provider. The failure message uses status codes and omits private URLs.
+
+### Playback diagnostics (4.44.0)
+Settings → Playback & source quality → Provider health shows the last failure time and reason alongside current results. A successful backup restores priority without erasing the previous error. Details stay in memory on this TV until cleared, evicted or the process ends. Use Clear observations and reset priorities to remove them.

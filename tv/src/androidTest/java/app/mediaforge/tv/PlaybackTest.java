@@ -300,11 +300,12 @@ public class PlaybackTest {
             screen.onActivity(a->{
                 assertFalse(a.isFinishing());
                 assertFalse(a.view.isControllerFullyVisible());
+                assertFalse("Back must suppress auto-show while paused",a.view.getControllerAutoShow());
             });
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();
             screen.onActivity(a->{
                 assertFalse(a.isFinishing());
-                assertTrue(a.menu.dialog.isShowing());
+                assertTrue("Second Back opens exit confirmation",a.menu.dialog.isShowing());
                 a.menu.dialog.cancel();
             });
             inst.waitForIdleSync();
