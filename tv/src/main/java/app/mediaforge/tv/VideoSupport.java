@@ -21,12 +21,13 @@ final class VideoSupport {
             marker=Pattern.compile("(?i)(?<![a-z0-9])("+token+")(?![a-z0-9])");
         }
     }
-    static Set<String> scan(){
+    static Set<String> scan(){return scan("video/");}
+    static Set<String> scan(String prefix){
         Set<String> types=new HashSet<>();
         try{
             for(MediaCodecInfo info:new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos())
                 if(!info.isEncoder())for(String type:info.getSupportedTypes())
-                    if(type.startsWith("video/"))types.add(type.toLowerCase(Locale.ROOT));
+                    if(type.startsWith(prefix))types.add(type.toLowerCase(Locale.ROOT));
         }catch(RuntimeException unavailable){types.clear();}
         return types;
     }
