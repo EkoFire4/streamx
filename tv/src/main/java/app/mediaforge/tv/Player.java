@@ -73,6 +73,7 @@ public final class Player extends Activity {
         return transport!=null&&transport.getVisibility()==View.VISIBLE;
     }
     private void showTransport(){
+        view.setControllerAutoShow(true);
         view.showController();
         View play=view.findViewById(androidx.media3.ui.R.id.exo_play_pause);
         if(play!=null)play.requestFocus();
@@ -130,7 +131,13 @@ public final class Player extends Activity {
     }
     @Override public void onBackPressed(){
         if(menu==null||engine==null){super.onBackPressed();return;}
-        if(controlsVisible()){view.hideController();return;}
+        if(controlsVisible()){
+            // A pending seek can finish while paused. Do not let READY reopen
+            // dismissed controls and consume the next Back intended for exit.
+            view.setControllerAutoShow(false);
+            view.hideController();
+            return;
+        }
         boolean resume=engine.getPlayWhenReady()&&!ended;
         engine.pause();
         Runnable stay=()->{if(resume&&engine!=null&&!isFinishing())engine.play();};
@@ -334,6 +341,9 @@ public final class Player extends Activity {
                 },Timing.STALL.millis(this),getSharedPreferences("prefs",0).getBoolean("repeatStalls",false));
             }
             engine.addListener(new androidx.media3.common.Player.Listener(){
+                public void onPlayWhenReadyChanged(boolean play,int reason){
+                    if(play)view.setControllerAutoShow(true);
+                }
                 public void onRenderedFirstFrame(){
                     rendered=true;
                     if(!smartChecked){
