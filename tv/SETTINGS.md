@@ -348,3 +348,11 @@ Open Live TV → TV guide for the selected category or favourites. Compatible Xt
 This build uses exact M3U tvg-id and XMLTV channel ID matches. Use UTF-8 with full start and stop timestamps (numeric offset or UTC by default), up to 64 MiB decompressed and 50,000 matching programmes in the six-hour window. DTDs are disabled. Use Refresh for a new window. Current and upcoming titles update every 30 seconds. Missing listings do not prevent playback.
 
 Select a row with OK. Up and Down switch channels in the current list. Back returns to the selected guide row. After loading the guide, OK during playback shows available programme information.
+
+### Live TV beta (4.53.0)
+
+Choose Search above the channels to search the full playlist by name and group. Words can appear in any order. Back restores the previous list. The number badge indicates position within the displayed list. After the TV guide loads, channel rows show available current programmes.
+
+Recent shows up to 20 distinct channels after their first video frame, newest first. The profile vault stores encrypted channel identifiers. Rotating stream URLs can invalidate entries. Clear them under Categories → Manage playlist → Clear recently watched channels.
+
+Exact tvg-id remains authoritative. For an entry without an ID, the guide also accepts a unique XMLTV display-name matching its channel name, ignoring case and differences in spaces, periods, underscores and hyphens. XMLTV channel definitions should precede programmes. Ambiguous names remain unmatched.

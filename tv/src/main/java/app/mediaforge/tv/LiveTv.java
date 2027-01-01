@@ -48,11 +48,17 @@ final class LiveTv {
         h.button(h.content,"Use Xtream Codes",()->h.go(this::setup,this::xtream));
         h.button(h.content,"Link a browser   ·   Send from Ekovia Connect",()->h.go(this::setup,h.linkedTV::manage));
         if(h.getSharedPreferences("secure",0).contains(key)){
+            h.button(h.content,"Clear recently watched channels",()->new AlertDialog.Builder(h)
+                .setMessage("Clear recent channels for this profile?").setNegativeButton("Cancel",null)
+                .setPositiveButton("Clear",(d,i)->{
+                    try{Vault.save(h,key+"-recent",null);h.history.clear();setup();h.status.setText("Recently watched cleared.");}
+                    catch(Exception e){h.problem(e);}
+                }).show());
             h.button(h.content,"Reload saved playlist",this::show);
             h.button(h.content,"Remove playlist",()->new AlertDialog.Builder(h)
                 .setMessage("Remove the saved playlist from this profile?")
                 .setNegativeButton("Cancel",null).setPositiveButton("Remove",(dialog,id)->{
-                    try{Vault.save(h,key+"-xmltv",null);Vault.save(h,key+"-stars",null);Vault.save(h,key,null);h.history.clear();setup();}
+                    try{Vault.save(h,key+"-recent",null);Vault.save(h,key+"-xmltv",null);Vault.save(h,key+"-stars",null);Vault.save(h,key,null);h.history.clear();setup();}
                     catch(Exception e){h.problem(e);}
                 }).show());
         }
@@ -161,6 +167,72 @@ final class LiveTv {
             category=menu.get(i);favouritesOnly=i==1;browse(matches,0);
         }).show();
     }
+    private void search(){
+        h.screen("Search Live TV","Search all channels by name or group. Use several words in any order.");
+        EditText input=h.input("Channel or group",false);
+        Runnable submit=()->{
+            String term=input.getText().toString().trim();
+            if(ChannelIndex.normalize(term).isEmpty()){h.status.setText("Enter a channel or group.");return;}
+            List<LiveList.Channel> matches=ChannelIndex.search(all,term);
+            if(matches.isEmpty()){h.status.setText("No channels found. Try fewer words.");return;}
+            favouritesOnly=false;category="Search results";
+            browse(matches,0);
+        };
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        input.setOnEditorActionListener((v,action,event)->{
+            if(action!=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)return false;
+            submit.run();return true;
+        });
+        h.button(h.content,"Find channels",submit);
+        input.requestFocus();
+    }
+    private void remember(LiveList.Channel c){
+        try{
+            String saved=Vault.read(h,key+"-recent");
+            Vault.save(h,key+"-recent",android.text.TextUtils.join(",",ChannelIndex.remember(saved,id(c))));
+        }catch(Exception ignored){Toast.makeText(h,"Recent channels could not be saved",Toast.LENGTH_SHORT).show();}
+    }
+    private void recent(){
+        try{
+            String saved=Vault.read(h,key+"-recent");
+            Map<String,LiveList.Channel> byId=new HashMap<>();
+            for(LiveList.Channel c:all)byId.put(id(c),c);
+            List<LiveList.Channel> matches=new ArrayList<>();
+            if(saved!=null)for(String token:saved.split(",")){
+                LiveList.Channel c=byId.get(token);
+                if(c!=null)matches.add(c);
+            }
+            if(matches.isEmpty()){h.status.setText("Watch a channel to add it to Recently watched.");return;}
+            category="Recently watched";favouritesOnly=false;
+            browse(matches,0);
+        }catch(Exception e){h.problem(e);}
+    }
+    private void styleChannel(TextView row,LiveList.Channel item,int number){
+        String title=(starred(item)?"★   ":"")+item.name;
+        String sub=item.group;
+        if(guide!=null){
+            XmlGuide.Show show=guide.at(guide.resolve(item),System.currentTimeMillis(),false);
+            if(show!=null)sub=(sub.isEmpty()?"":sub+"    ·    ")+"Now   "+show.title;
+        }
+        android.text.SpannableString label=new android.text.SpannableString(title+(sub.isEmpty()?"":"\n"+sub));
+        if(!sub.isEmpty()){
+            label.setSpan(new android.text.style.RelativeSizeSpan(.84f),title.length()+1,label.length(),0);
+            label.setSpan(new android.text.style.ForegroundColorSpan(Home.MUTED),title.length()+1,label.length(),0);
+        }
+        row.setText(label);
+        row.setTextColor(Home.WHITE);
+        row.setMaxLines(sub.isEmpty()?1:2);
+        row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.setCompoundDrawables(new SourceBadge(h,String.format(Locale.US,"%02d",number),true),null,null,null);
+        row.setCompoundDrawablePadding(h.dp(12));
+        row.setContentDescription(number+"   "+label);
+        row.setOnFocusChangeListener((v,on)->{
+            android.graphics.drawable.GradientDrawable bg=h.bg(on?0xff263950:0xff131e2c);
+            if(on)bg.setStroke(h.dp(2),h.posterFocus());
+            row.setBackground(bg);
+        });
+        row.getOnFocusChangeListener().onFocusChange(row,row.isFocused());
+    }
     void browse(List<LiveList.Channel> channels,int selected){
         if(all==null)all=channels;
         stars.clear();
@@ -169,17 +241,23 @@ final class LiveTv {
             if(saved!=null&&!saved.isEmpty())Collections.addAll(stars,saved.split(","));
         }catch(Exception e){h.screen("Live TV","Unable to open favourite channels.");return;}
         int start=selected/PAGE*PAGE,end=Math.min(start+PAGE,channels.size());
-        h.screen("Live TV",(start+1)+"–"+end+" of "+channels.size()+" channels   ·   OK to watch   ·   Right to favourite");
+        h.screen("Live TV",category+"    ·    "+(start+1)+"–"+end+" of "+channels.size()+" channels   ·   OK to watch   ·   Right to favourite");
         LinearLayout tools=h.line(true);h.content.addView(tools);
         h.compactAction(h.button(tools,"TV guide",()->h.go(()->browse(channels,selected),
             ()->new GuideScreen(h,key,this,channels,selected).open())));
-        h.compactAction(h.button(tools,"Categories   /   "+category+"    ▾",()->categories(channels,selected)));
+        h.compactAction(h.button(tools,"Categories   ▾",()->categories(channels,selected)));
+        h.compactAction(h.button(tools,"Search",()->{
+            String prior=category;
+            boolean wasStars=favouritesOnly;
+            h.go(()->{category=prior;favouritesOnly=wasStars;browse(channels,selected);},this::search);
+        }));
+        h.compactAction(h.button(tools,"Recent",this::recent));
         if(start>0)h.button(h.content,"Previous channels",()->browse(channels,start-1));
+        List<Runnable> updates=new ArrayList<>();
         for(int i=start;i<end;i++){
             LiveList.Channel item=channels.get(i);
             int index=i;
-            String label=(i+1)+"    "+item.name+(item.group.isEmpty()?"":"    ·    "+item.group);
-            TextView v=h.button(h.content,(starred(item)?"★   ":"")+label,
+            TextView v=h.button(h.content,item.name,
                 ()->new Session(channels,index).open());
             View.OnKeyListener vertical=h.verticalKeys(h.content);
             v.setOnKeyListener((view,k,event)->{
@@ -189,12 +267,23 @@ final class LiveTv {
                         channels.remove(index);
                         if(channels.isEmpty()){category="All channels";favouritesOnly=false;browse(all,all.indexOf(item));}
                         else browse(channels,Math.min(index,channels.size()-1));
-                    }else v.setText((starred(item)?"★   ":"")+label);
+                    }else styleChannel(v,item,index+1);
                 }
                 return true;
             });
-            v.setSingleLine(true);v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            styleChannel(v,item,index+1);
+            if(guide!=null)updates.add(()->styleChannel(v,item,index+1));
             if(i==selected)v.requestFocus();
+        }
+        if(!updates.isEmpty()){
+            int revision=h.revision;
+            h.ui.postDelayed(new Runnable(){
+                public void run(){
+                    if(h.revision!=revision)return;
+                    for(Runnable update:updates)update.run();
+                    h.ui.postDelayed(this,30000);
+                }
+            },30000);
         }
         if(end<channels.size())h.button(h.content,"More channels",()->browse(channels,end));
     }
@@ -245,7 +334,15 @@ final class LiveTv {
             player.addListener(this);
             dialog.show();tune(0);
         }
+        boolean recorded;
+        @Override public void onRenderedFirstFrame(){
+            if(!recorded&&player.getCurrentMediaItem()!=null){
+                recorded=true;
+                remember(channels.get(index));
+            }
+        }
         void tune(int delta){
+            recorded=false;
             index=(index+delta+channels.size())%channels.size();
             player.setMediaItem(stream(channels.get(index).url));
             player.prepare();player.play();info();
@@ -261,8 +358,8 @@ final class LiveTv {
             Format f=player.getVideoFormat();
             String resolution=ready&&f!=null&&f.height>0?"   /   "+f.height+"p":"";
             long time=System.currentTimeMillis();
-            XmlGuide.Show current=guide==null?null:guide.at(c.guideId,time,false);
-            XmlGuide.Show next=guide==null?null:guide.at(c.guideId,time,true);
+            XmlGuide.Show current=guide==null?null:guide.at(guide.resolve(c),time,false);
+            XmlGuide.Show next=guide==null?null:guide.at(guide.resolve(c),time,true);
             String show=current==null?"":"\n"+current.title+"   "+current.progress(time)+"%"+(next==null?"":"    ·    Next   "+next.title);
             banner.setText((starred(c)?"★  ":"")+(index+1)+"   "+c.name+"   "+c.group+resolution+show+"\n"+hint);
             if(ready)banner.postDelayed(hide,3500);
