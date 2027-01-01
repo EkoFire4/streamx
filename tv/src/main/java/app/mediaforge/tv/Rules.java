@@ -3,12 +3,17 @@ package app.mediaforge.tv;
 import java.io.IOException;
 
 final class Rules {
-    static final String BASE="https://mediaforge.ekoile123.workers.dev";
+    static final String BASE="https://ekovia.ekoile123.workers.dev";
+    private static final String LEGACY="https://mediaforge.ekoile123.workers.dev";
+    private static String canonical(String url){
+        return url.startsWith(LEGACY+"/")?BASE+url.substring(LEGACY.length()):url;
+    }
     static boolean ticket(String url){
+        url=canonical(url);
         return url.startsWith(BASE+"/play/") && url.substring(BASE.length()+6).matches("[0-9a-f]{64,6000}");
     }
     static String account(String raw){
-        String s=raw.trim().replaceFirst("^stremio://","https://");
+        String s=canonical(raw.trim().replaceFirst("^stremio://","https://"));
         if(s.startsWith(BASE+"/u-") && s.endsWith("/manifest.json")){
             s=s.substring(BASE.length()+3,s.length()-14);
         }

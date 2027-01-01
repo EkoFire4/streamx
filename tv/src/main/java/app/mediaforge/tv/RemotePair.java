@@ -19,7 +19,7 @@ interface LinkSession extends Closeable {
 }
 
 final class RemotePair implements LinkSession {
-    static final String BASE="https://mediaforge-link.ekoile123.workers.dev";
+    static final String BASE="https://ekovia-link.ekoile123.workers.dev";
     private final byte[] key=new byte[32];
     private final String id;
     private final int mode;

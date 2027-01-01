@@ -322,3 +322,7 @@ Sources show provider and known size before sorting, with a download label for e
 Mixed search results include All, Movies and Series with counts. Change the selection without another catalogue request. Back from a title preserves that choice. The focused source expands to four lines. Home remembers your column when you cross shorter shelves.
 
 Collections use slim shelf headings and show the focused poster position. Source rows show resolution on the left and decimal file size on the right. A dash indicates missing data. Focus expands the file details.
+
+### Ekovia addresses (4.49.0)
+
+Use https://ekovia.ekoile123.workers.dev/ for configuration and https://ekovia-link.ekoile123.workers.dev/devices for browser pairing. Existing MediaForge links and download tickets remain valid until revoked or expired. Previously paired browsers can use the saved TVs link on the new page.

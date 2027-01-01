@@ -1032,7 +1032,7 @@ public final class Home extends Activity {
     void verifyInstall(int mode,String raw)throws Exception{
         if(mode==0){
             String account;
-            try{account=Rules.account(raw);}catch(Exception e){throw new Api.Failure("Use the private link from mediaforge.ekoile123.workers.dev");}
+            try{account=Rules.account(raw);}catch(Exception e){throw new Api.Failure("Use the private link from ekovia.ekoile123.workers.dev");}
             Api.get(Rules.BASE+"/u-"+account+"/manifest.json").getString("id");
             Vault.save(this,"account",account);
         }else{
