@@ -83,7 +83,10 @@ public class DiscoverTest {
                     android.view.ViewGroup strip=(android.view.ViewGroup)h.content.getChildAt(3);
                     assertTrue(strip.getChildAt(0).getContentDescription().toString().startsWith("Movie · Fargo"));
                     assertTrue(strip.getChildAt(1).getContentDescription().toString().startsWith("Series · Fargo"));
-                    strip.getChildAt(1).performClick();
+                    android.view.ViewGroup seriesCard=(android.view.ViewGroup)strip.getChildAt(1);
+                    assertEquals("Series  ·  2014",((android.widget.TextView)seriesCard.getChildAt(1)).getText().toString());
+                    assertEquals("Fargo",((android.widget.TextView)seriesCard.getChildAt(2)).getText().toString());
+                    seriesCard.performClick();
                     assertEquals("Loading episodes…",((android.widget.TextView)h.content.findFocus()).getText().toString());
                     h.onBackPressed();
                     assertTrue(h.content.findFocus().getContentDescription().toString().startsWith("Series · Fargo"));

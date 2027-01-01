@@ -20,6 +20,20 @@ public class LandingTest {
         assertEquals("app.mediaforge.tv",app.getPackageName());
         assertEquals("Ekovia",app.getApplicationInfo().loadLabel(app.getPackageManager()).toString());
     }
+    @Test public void countTracksFocusablePosters()throws Exception{
+        JSONArray titles=new JSONArray("[{id:'tt9988776',name:'First'},{id:'invalid'},{id:'tt9988777',name:'Second'}]");
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                h.screen("Home","");
+                Landing l=new Landing(h);l.draw();l.row("Movies","movie",titles,false);
+                View second=h.stage.findViewWithTag("tt9988777");
+                assertTrue(second.requestFocus());
+                java.util.ArrayList<View> matches=new java.util.ArrayList<>();
+                h.stage.findViewsWithText(matches,"2  /  2",View.FIND_VIEWS_WITH_TEXT);
+                assertFalse(matches.isEmpty());
+            });
+        }
+    }
     @Test public void menuOpensGuideAndBackRestoresPoster() throws Exception {
         JSONArray titles=new JSONArray("[{id:'tt9988776',name:'Guide Test'}]");
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){

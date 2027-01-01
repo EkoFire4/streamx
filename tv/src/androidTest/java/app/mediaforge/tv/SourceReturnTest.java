@@ -61,4 +61,21 @@ public class SourceReturnTest {
             });
         }
     }
+    @Test public void compactSourceShowsProviderSizeAndQuality()throws Exception{
+        JSONArray rows=new JSONArray().put(new JSONObject().put("provider","MediaForge")
+            .put("size",1500000000).put("label","Title\n    extended details"));
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                h.showSources("Test","Choose",rows,Collections.singletonList("1080p"),0,()->fail(),"tt1234567");
+                android.widget.TextView button=(android.widget.TextView)h.content.findFocus();
+                assertEquals(2,button.getMaxLines());
+                String text=button.getText().toString();
+                assertTrue(text.startsWith("Ekovia  ·  "));
+                assertTrue(text.endsWith("1080p\nTitle extended details"));
+                assertFalse(text.contains("Download"));
+                button.performClick();
+                assertTrue(h.status.getText().toString().contains("extended details"));
+            });
+        }
+    }
 }
