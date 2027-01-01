@@ -557,16 +557,27 @@ public final class Home extends Activity {
             }
             return android.util.Pair.create(sources,descriptions);
         },result->{
-            JSONArray list=result.first;
-            status.setText(list.length()==0?(policy.cap>0?"No known sizes within your limit. Check Settings.":"No compatible sources. Try another provider."):list.length()+" sources   /   Choose a file");
-            for(int i=0;i<list.length();i++){
-                JSONObject s=list.getJSONObject(i);
-                String hints=result.second.get(i);
-                String row=(hints.isEmpty()?"":hints+"\n")+clean(s.getString("label"));
-                TextView b=button(content,row,()->go(()->streams(id,title,base),()->actions(id,title,s)));
-                if(i==0)b.requestFocus();
-            }
+            String message=listMessage(result.first.length(),policy.cap);
+            showSources(title,message,result.first,result.second,0,()->streams(id,title,base),id);
         });
+    }
+    private String listMessage(int count,long cap){
+        if(count>0)return count+" sources   /   Choose a file";
+        return cap>0?"No known sizes within your limit. Check Settings.":"No compatible sources. Try another provider.";
+    }
+    void showSources(String title,String message,JSONArray list,List<String> hints,int selected,Runnable refresh,String id){
+        screen(title,message);
+        for(int i=0;i<list.length();i++){
+            int index=i;
+            JSONObject source=list.optJSONObject(i);
+            String row=(hints.get(i).isEmpty()?"":hints.get(i)+"\n")+clean(source.optString("label"));
+            TextView b=button(content,row,()->go(
+                ()->showSources(title,message,list,hints,index,refresh,id),
+                ()->actions(id,title,source)));
+            if(i==selected)b.requestFocus();
+        }
+        TextView reload=button(content,"Refresh sources",refresh);
+        if(list.length()==0)reload.requestFocus();
     }
     void actions(String media,String title,JSONObject s){
         screen(title,clean(s.optString("label")));
