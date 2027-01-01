@@ -252,3 +252,7 @@ The setting is off by default. It does not switch resolution mid-stream, overrid
 Open Settings → Home rows & trailers → For You · Favourite genres. Choose one or more genres and Save. Return to Home to see up to 16 movies and 16 series below the catalogue rows. Turn off clears the current profile’s choices.
 
 Matching runs on this device using genre tags from the first 100 entries of each loaded catalogue. More matching genres rank first. Favourites, My List, unfinished and finished titles are excluded, including series with an episode in viewing history. Rows without matches are hidden. Normal catalogue, artwork and trailer requests still apply.
+
+### Episode calendar (4.31.0)
+
+Open Library → Episode calendar → Check dates. Cinemeta receives the active profile’s saved series IDs from My List and Favourites in groups of up to ten. Check the next group to add its dates. The calendar uses published dates from today through the next 29 days, skips specials and undated episodes, and opens the series on selection. Dates do not confirm playback availability.
