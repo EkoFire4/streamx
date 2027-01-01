@@ -39,3 +39,7 @@ jobs:
           script: |
             gradle -p tv connectedDebugAndroidTest
             adb logcat -d -s TrailerSmoke:I
+      - name: Show failed Android test locations
+        if: failure()
+        run: |
+          find tv/build/outputs/androidTest-results -name '*.xml' -exec grep -hoE '([A-Za-z0-9]+Test[.]java:[0-9]+)' {} + | sort -u
