@@ -546,12 +546,23 @@ public final class Home extends Activity {
     void streams(String id,String title,String base){
         screen(title,"Checking available sources…");
         SourcePolicy policy=new SourcePolicy(getSharedPreferences("prefs",0));
-        work(()->Providers.choose(Providers.lookup(this,id,base,base==null?-1:Addons.installed(this).indexOf(base)),policy,
-            getSharedPreferences("prefs",0).getString("debrid","Automatic"),false),list->{
+        work(()->{
+            JSONArray sources=Providers.choose(Providers.lookup(this,id,base,base==null?-1:Addons.installed(this).indexOf(base)),policy,
+            getSharedPreferences("prefs",0).getString("debrid","Automatic"),false);
+            SourceDetails details=new SourceDetails(VideoSupport.scan(),VideoSupport.scan("audio/"));
+            List<String> descriptions=new ArrayList<>();
+            for(int i=0;i<sources.length();i++){
+                JSONObject source=sources.getJSONObject(i);
+                descriptions.add(details.describe(clean(source.optString("file")+" "+source.optString("label"))));
+            }
+            return sources;
+        },list->{
             status.setText(list.length()==0?(policy.cap>0?"No known sizes within your limit. Check Settings.":"No compatible sources. Try another provider."):list.length()+" sources   /   Choose a file");
             for(int i=0;i<list.length();i++){
                 JSONObject s=list.getJSONObject(i);
-                TextView b=button(content,clean(s.getString("label")),()->go(()->streams(id,title,base),()->actions(id,title,s)));
+                String hints=s.optString("pickerHints");
+                String row=(hints.isEmpty()?"":hints+"\n")+clean(s.getString("label"));
+                TextView b=button(content,row,()->go(()->streams(id,title,base),()->actions(id,title,s)));
                 if(i==0)b.requestFocus();
             }
         });
