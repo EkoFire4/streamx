@@ -1,5 +1,5 @@
 export function devices(nonce){return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My TVs · MediaForge</title>
+<title>My TVs · Ekovia Connect</title>
 <style>
 *{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#233044,#090e17 75%);min-height:100vh;color:#f7f9ff;font:16px/1.5 system-ui;margin:0 auto;padding:6vh 18px;max-width:540px}
 section{border-radius:20px;background:#111c2a;padding:22px;border:1px solid #304058;margin-top:16px}b,strong{color:#ffd284;letter-spacing:2px}h1{margin:8px 0;font-size:32px}h2{margin:0;font-size:20px}
@@ -7,7 +7,7 @@ input,select,button{font:inherit;border-radius:10px;padding:12px;width:100%;marg
 button{background:#ffcc72;color:#191710;font-weight:bold;border:none;cursor:pointer}button:disabled{opacity:.55}#forget{background:transparent;color:#ffbfaa;margin:0;padding:4px}
 small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb9b;overflow-wrap:anywhere}label{display:block}
 </style>
-<b>MEDIAFORGE</b><h1>Send to TV</h1>
+<b>EKOVIA CONNECT</b><h1>Send to TV</h1>
 <section id="sendBox" hidden>
 <label>Saved TV<select id="tv"></select></label>
 <label>Install<select id="kind"><option value="0">MediaForge configuration</option><option value="1">Catalogue</option><option value="2">Stream add-on</option></select></label>
@@ -20,7 +20,7 @@ small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb
 </section>
 <p id="status" role="status"></p>
 <section><details id="setup" open><summary>Link a TV</summary>
-<p>In MediaForge TV 1.9 or later, open Settings → Linked browser → Link browser. Enter the code shown on your TV.</p>
+<p>In Ekovia TV (formerly MediaForge TV, version 1.9 or later), open Settings → Linked browser → Link browser. Enter the code shown on your TV.</p>
 <label>TV name<input id="name" maxlength="40" placeholder="Living room"></label>
 <label>One-time code<input id="code" maxlength="11" autocomplete="off" placeholder="XXXXX XXXXX"></label>
 <button id="link">Link TV</button></details></section>
@@ -96,7 +96,7 @@ el('link').onclick=async()=>{
 const selected=()=>screens.find(s=>s.id===el('tv').value);
 let timer,serial=0,queuedTag='';
 const states={
-  queued:'Waiting for the TV. Open MediaForge within 24 hours.',
+  queued:'Waiting for the TV. Open Ekovia TV or MediaForge TV within 24 hours.',
   received:'Collected by the TV. Waiting for confirmation. TV versions before 2.0 cannot confirm the save.',
   saved:'Verified and saved on the TV.',
   failed:'Verification or saving failed. Check your manifest and try again.',

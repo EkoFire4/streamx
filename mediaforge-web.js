@@ -1,5 +1,29 @@
 import { installPanel, installTV, forwardTV } from "./tv-install.js";
 import { panel, configure, publicAddon } from "./web-torrentio.js";
+const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" width="48" height="36" aria-hidden="true">
+<defs>
+<linearGradient id="fold" x2=".8" y2="1"><stop stop-color="#ffc440"/><stop offset=".55" stop-color="#cf8417"/><stop offset="1" stop-color="#ffce62"/></linearGradient>
+<linearGradient id="face" x2=".3" y2="1"><stop stop-color="#ffce5d"/><stop offset=".55" stop-color="#ffbc35"/><stop offset="1" stop-color="#ffe182"/></linearGradient>
+</defs>
+<path fill="url(#face)" d="M26 5H139L119 30H26Q19 30 19 23V12Q19 5 26 5ZM26 90H119L139 115H26Q19 115 19 108V97Q19 90 26 90Z"/>
+<path fill="url(#fold)" d="M19 48H83V72H19Z"/>
+<path fill="url(#face)" d="M80 37Q80 33 84 35L127 57Q132 60 127 63L84 85Q80 87 80 83Z"/>
+</svg>`;
+
+// Only brand the setup page. Keep the service identity in manifests and provider settings.
+function connectPage(html) {
+  return html
+    .replace("<title>MediaForge configuration</title>", "<title>Ekovia Connect</title>")
+    .replace("STREAM DISCOVERY / CONFIGURATION", "EKOVIA CONNECT")
+    .replace(/<h1 class="brand">[\s\S]*?<\/h1>/, `<h1 class="brand">${mark} Ekovia</h1>`)
+    .replace(/(?:Your cinema\. Your way|Make streaming yours)\. Connect your providers and personalise your experience\./,
+      "Connect your providers and send a MediaForge configuration to your TV.")
+    .replace('</h1><p>', '</h1><p><a href="https://mediaforge-link.ekoile123.workers.dev/devices" target="_blank" rel="noopener noreferrer">My TVs</a>')
+    .replace('Download offline</a> · <a', 'Download offline</a><a')
+    .replace('Provider catalogue</a><br>', 'Provider catalogue</a>')
+    .replace("03 · Install MediaForge", "03 · Install the MediaForge add-on");
+}
+
 // Preserve the incoming origin for same-origin configuration and generated links.
 // The original service keeps all its vault, rate limiting and provider bindings.
 export default {
@@ -18,7 +42,7 @@ export default {
     if (["/", "/admin", "/admin.js", "/configure.js"].includes(path)) {
       let text = (await response.text()).replaceAll("StreamX", "MediaForge");
       if (path === "/")
-        text = text.replace(
+        text = connectPage(text).replace(
           '<section class="panel"><h2>02',
           panel + '<section class="panel"><h2>02',
         );
