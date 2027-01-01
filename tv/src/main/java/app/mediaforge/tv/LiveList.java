@@ -10,9 +10,19 @@ final class LiveList {
     static final Pattern GROUP=Pattern.compile("(?i)group-title=\"([^\"]*)\"");
     static final class Channel {
         final String name,group,url;
+        String favouriteId;
         Channel(String name,String group,String url){
             this.name=name;this.group=group;this.url=url;
         }
+    }
+    static String xtream(String server,String user,String password)throws Exception{
+        String base=server.trim().replaceFirst("/+$","");
+        if(!secure(base)||new URI(base).getRawQuery()!=null||user.trim().isEmpty()||password.isEmpty())
+            throw new IllegalArgumentException();
+        String url=base+"/get.php?username="+java.net.URLEncoder.encode(user,"UTF-8")+
+            "&password="+java.net.URLEncoder.encode(password,"UTF-8")+"&type=m3u_plus&output=m3u8";
+        if(!secure(url))throw new IllegalArgumentException();
+        return url;
     }
     static boolean secure(String url){
         try{
@@ -48,6 +58,9 @@ final class LiveList {
                 if(name!=null&&!name.isEmpty()&&name.length()<=160&&group.length()<=100){
                     try{
                         String url=URI.create(base).resolve(line).toString();
+                        if(base.contains("/get.php?")&&URI.create(url).getPath().matches("(?i)^.*/(movie|series)/.*")){
+                            name=null;continue;
+                        }
                         if(secure(url)&&!channels.containsKey(url))
                             channels.put(url,new Channel(name,group,url));
                     }catch(IllegalArgumentException ignored){}

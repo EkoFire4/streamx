@@ -332,3 +332,11 @@ Use https://ekovia.ekoile123.workers.dev/ for configuration and https://ekovia-l
 Select Live TV in the sidebar and enter a trusted, authorised final HTTPS playlist URL. One URL is encrypted per profile. Manage playlist lets you replace, reload or remove it. The TV fetches the list on opening. Import accepts UTF-8 extended M3U with named EXTINF entries and HTTPS HLS channels, or a direct HLS manifest. Limit 8 MiB and 30,000 distinct URLs. Import does not follow redirects. MPEG-TS channel URLs outside HLS, Xtream login, DRM, guide data and remote playlist delivery are outside this beta.
 
 OK opens a channel or shows its banner. Up and Down change channels. Back returns to the current row. OK retries a failed stream. Live viewing does not create movie resume entries. Use only trusted playlists since providers control the hosts the TV contacts.
+
+### Live TV beta (4.51.0)
+
+Use Live TV → Use Xtream Codes, or Categories → Manage playlist for an existing list. The provider must offer HTTPS get.php M3U Plus export with HLS output. Full player_api.php, guide, catch-up and plain HTTP are unsupported. The export URL contains credentials. Treat it like a password.
+
+In My TVs, choose Live TV on a linked browser and send an authorised playlist or Xtream export. The browser encrypts the URL before delivery. Check the host and approve on the intended TV profile, then reopen Live TV. Saving verifies the playlist structure, not playback.
+
+Press Right on a channel to toggle its star. Categories offers Favourites and playlist groups. Stars match exact channel URLs, so rotating signed URLs can reset matches. Up and Down stay within the selected list. OK shows group, favourite and video height when available.

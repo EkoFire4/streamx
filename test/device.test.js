@@ -70,3 +70,23 @@ test('saved TV installs keep their mode IDs and explain each link type',()=>{
     assert.match(fields.guide.textContent,hint);
   }
 });
+
+test('Live TV accepts HTTPS and encodes Xtream fields without mixing install types',()=>{
+  const fields={kind:{value:'4'},guide:{}};
+  const document={getElementById:id=>fields[id]??={},addEventListener(){}};
+  const live=new Function('document','window','indexedDB',client+'\nreturn liveUrl;')(document,{addEventListener(){}},{open:()=>({})});
+  assert.match(fields.guide.textContent,/HLS playlist/);
+  fields.server={value:'https://example.org:8443/'};
+  fields.user={value:'user+a'};
+  fields.pass={value:'p&=?'};
+  assert.equal(live('4'),'https://example.org:8443/get.php?username=user%2Ba&password=p%26%3D%3F&type=m3u_plus&output=m3u8');
+  fields.kind.value='3';fields.kind.onchange();
+  assert.equal(fields.pass.value,'');
+  assert.equal(fields.user.value,'');
+  for(const value of ['http://example.org','https://user@example.org','https://example.org/#a']){
+    fields.manifest.value=value;
+    assert.throws(()=>live('3'));
+  }
+  fields.manifest.value='https://example.org/live?channel=1';
+  assert.equal(live('3'),fields.manifest.value);
+});

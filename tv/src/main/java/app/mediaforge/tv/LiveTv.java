@@ -45,18 +45,33 @@ final class LiveTv {
             input.setText("");
             load(url,true);
         });
+        h.button(h.content,"Use Xtream Codes",()->h.go(this::setup,this::xtream));
+        h.button(h.content,"Link a browser   ·   Send from Ekovia Connect",()->h.go(this::setup,h.linkedTV::manage));
         if(h.getSharedPreferences("secure",0).contains(key)){
             h.button(h.content,"Reload saved playlist",this::show);
             h.button(h.content,"Remove playlist",()->new AlertDialog.Builder(h)
                 .setMessage("Remove the saved playlist from this profile?")
                 .setNegativeButton("Cancel",null).setPositiveButton("Remove",(dialog,id)->{
-                    try{Vault.save(h,key,null);h.history.clear();setup();}
+                    try{Vault.save(h,key+"-stars",null);Vault.save(h,key,null);h.history.clear();setup();}
                     catch(Exception e){h.problem(e);}
                 }).show());
         }
         input.requestFocus();
     }
-    private static List<LiveList.Channel> fetch(String url)throws Exception{
+    private void xtream(){
+        h.screen("Xtream Codes","Use the HTTPS server address with port. Requires HLS playlist export.");
+        EditText server=h.input("https://provider.example:443",false);
+        EditText user=h.input("Username",true),pass=h.input("Password",true);
+        h.button(h.content,"Connect and import",()->{
+            try{
+                String url=LiveList.xtream(server.getText().toString(),user.getText().toString(),pass.getText().toString());
+                user.setText("");pass.setText("");load(url,true);
+            }catch(Exception e){h.status.setText("Check the HTTPS server address, username and password.");}
+        });
+        server.requestFocus();
+    }
+    static List<LiveList.Channel> fetch(String url)throws Exception{
+        if(!LiveList.secure(url))throw new IllegalArgumentException();
         HttpURLConnection c=Api.open(url);
         try{
             int code=c.getResponseCode();
@@ -80,10 +95,12 @@ final class LiveTv {
         h.pool.execute(()->{
             try{
                 List<LiveList.Channel> channels=fetch(url);
+                for(LiveList.Channel c:channels)id(c);
                 h.runOnUiThread(()->{
                     if(h.revision!=revision)return;
                     try{
                         if(save)Vault.save(h,key,url);
+                        all=channels;category="All channels";favouritesOnly=false;
                         browse(channels,0);
                     }catch(Exception e){setup();h.status.setText("Could not save this playlist.");}
                 });
@@ -97,16 +114,76 @@ final class LiveTv {
             }
         });
     }
+    private List<LiveList.Channel> all;
+    private final Set<String> stars=new HashSet<>();
+    private boolean favouritesOnly;
+    private String category="All channels";
+    private static String id(LiveList.Channel c){
+        if(c.favouriteId!=null)return c.favouriteId;
+        try{
+            byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(
+                c.url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return c.favouriteId=android.util.Base64.encodeToString(hash,android.util.Base64.NO_WRAP);
+        }catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
+    }
+    private boolean starred(LiveList.Channel c){return !stars.isEmpty()&&stars.contains(id(c));}
+    private boolean toggle(LiveList.Channel c){
+        String token=id(c);
+        boolean added=stars.add(token);
+        if(!added)stars.remove(token);
+        try{
+            Vault.save(h,key+"-stars",android.text.TextUtils.join(",",stars));
+            return true;
+        }catch(Exception e){
+            if(added)stars.remove(token);else stars.add(token);
+            Toast.makeText(h,"Could not save favourites",Toast.LENGTH_SHORT).show();
+            return false;
+        }
+    }
+    private void categories(List<LiveList.Channel> current,int selected){
+        Set<String> groups=new TreeSet<>();
+        for(LiveList.Channel c:all)if(!c.group.isEmpty())groups.add(c.group);
+        List<String> menu=new ArrayList<>(Arrays.asList("All channels","★ Favourites","Manage playlist"));
+        menu.addAll(groups);
+        new AlertDialog.Builder(h).setTitle("Live TV").setItems(menu.toArray(new String[0]),(dialog,i)->{
+            if(i==2){h.go(()->browse(current,selected),this::setup);return;}
+            if(i==0){category=menu.get(0);favouritesOnly=false;browse(all,0);return;}
+            List<LiveList.Channel> matches=new ArrayList<>();
+            for(LiveList.Channel c:all)
+                if(i==1?starred(c):menu.get(i).equals(c.group))matches.add(c);
+            if(matches.isEmpty()){h.status.setText("Press Right on a channel to save it to favourites.");return;}
+            category=menu.get(i);favouritesOnly=i==1;browse(matches,0);
+        }).show();
+    }
     void browse(List<LiveList.Channel> channels,int selected){
+        if(all==null)all=channels;
+        stars.clear();
+        try{
+            String saved=Vault.read(h,key+"-stars");
+            if(saved!=null&&!saved.isEmpty())Collections.addAll(stars,saved.split(","));
+        }catch(Exception e){h.screen("Live TV","Unable to open favourite channels.");return;}
         int start=selected/PAGE*PAGE,end=Math.min(start+PAGE,channels.size());
-        h.screen("Live TV",(start+1)+"–"+end+" of "+channels.size()+" channels   ·   OK to watch");
-        h.compactAction(h.button(h.content,"Manage playlist",()->h.go(()->browse(channels,selected),this::setup)));
+        h.screen("Live TV",(start+1)+"–"+end+" of "+channels.size()+" channels   ·   OK to watch   ·   Right to favourite");
+        h.compactAction(h.button(h.content,"Categories   /   "+category+"    ▾",()->categories(channels,selected)));
         if(start>0)h.button(h.content,"Previous channels",()->browse(channels,start-1));
         for(int i=start;i<end;i++){
             LiveList.Channel item=channels.get(i);
             int index=i;
-            TextView v=h.button(h.content,(i+1)+"    "+item.name+(item.group.isEmpty()?"":"    ·    "+item.group),
+            String label=(i+1)+"    "+item.name+(item.group.isEmpty()?"":"    ·    "+item.group);
+            TextView v=h.button(h.content,(starred(item)?"★   ":"")+label,
                 ()->new Session(channels,index).open());
+            View.OnKeyListener vertical=h.verticalKeys(h.content);
+            v.setOnKeyListener((view,k,event)->{
+                if(k!=KeyEvent.KEYCODE_DPAD_RIGHT)return vertical.onKey(view,k,event);
+                if(event.getAction()==0&&event.getRepeatCount()==0&&toggle(item)){
+                    if(favouritesOnly&&!starred(item)){
+                        channels.remove(index);
+                        if(channels.isEmpty()){category="All channels";favouritesOnly=false;browse(all,all.indexOf(item));}
+                        else browse(channels,Math.min(index,channels.size()-1));
+                    }else v.setText((starred(item)?"★   ":"")+label);
+                }
+                return true;
+            });
             v.setSingleLine(true);v.setEllipsize(android.text.TextUtils.TruncateAt.END);
             if(i==selected)v.requestFocus();
         }
@@ -129,7 +206,9 @@ final class LiveTv {
             h.liveDialog=dialog;
             view.setUseController(false);view.setPlayer(player);
             view.setKeepScreenOn(true);
-            banner.setBackgroundColor(0xde111927);
+            banner.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00111927,0xf2111927,0xff0a101c}));
+            banner.setMaxLines(3);
             banner.setPadding(h.dp(28),h.dp(14),h.dp(28),h.dp(14));
             view.addView(banner,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
             dialog.setContentView(view);
@@ -168,7 +247,10 @@ final class LiveTv {
             banner.setVisibility(View.VISIBLE);
             String hint=player.getPlayerError()!=null?"Unavailable · OK to retry":
                 state==Player.STATE_ENDED?"Ended · OK to reload":ready?"Up / Down to switch · Back to channels":"Connecting…";
-            banner.setText((index+1)+"    "+channels.get(index).name+"     •     "+hint);
+            LiveList.Channel c=channels.get(index);
+            Format f=player.getVideoFormat();
+            String resolution=ready&&f!=null&&f.height>0?"   /   "+f.height+"p":"";
+            banner.setText((starred(c)?"★  ":"")+(index+1)+"   "+c.name+"   "+c.group+resolution+"\n"+hint);
             if(ready)banner.postDelayed(hide,3500);
         }
         public void onPlaybackStateChanged(int state){info();}

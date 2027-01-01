@@ -11,6 +11,27 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LivePlaybackTest {
+    @Test public void rightTogglesAndPersistsFavourite(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                String key=Profiles.shelf(Profiles.active,"live-playlist-stars");
+                try{
+                    String previous=Vault.read(h,key);
+                    try{
+                        Vault.save(h,key,null);
+                        var rows=java.util.Collections.singletonList(new LiveList.Channel("News","UK","https://example.org/news"));
+                        for(boolean expected:new boolean[]{true,false}){
+                            new LiveTv(h).browse(rows,0);
+                            h.content.getChildAt(3).dispatchKeyEvent(new android.view.KeyEvent(0,android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
+                            new LiveTv(h).browse(rows,0);
+                            String label=((android.widget.TextView)h.content.getChildAt(3)).getText().toString();
+                            assertEquals(expected,label.startsWith("★"));
+                        }
+                    }finally{Vault.save(h,key,previous);}
+                }catch(Exception e){throw new AssertionError(e);}
+            });
+        }
+    }
     @Test public void decodeGeneratedHls()throws Exception{
         var inst=InstrumentationRegistry.getInstrumentation();
         var assets=inst.getContext().getAssets();

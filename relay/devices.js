@@ -11,9 +11,14 @@ small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb
 <p id="previous" hidden>Already linked a TV? <a style="color:#ffd284" href="https://mediaforge-link.ekoile123.workers.dev/devices" rel="noreferrer">Open previously saved TVs</a> or link it here once.</p>
 <section id="sendBox" hidden>
 <label>Saved TV<select id="tv"></select></label>
-<label>Install<select id="kind"><option value="0">Ekovia configuration</option><option value="1">Catalogue</option><option value="2">Stream add-on</option></select></label>
+<label>Install<select id="kind"><option value="0">Ekovia configuration</option><option value="1">Catalogue</option><option value="2">Stream add-on</option><option value="3">Live TV · M3U or HLS</option><option value="4">Live TV · Xtream Codes</option></select></label>
 <small id="guide" aria-live="polite"></small>
-<label>Manifest link<input aria-describedby="guide" id="manifest" type="password" autocomplete="off" placeholder="Paste an installation link"></label>
+<div id="xtream" hidden>
+<label>HTTPS server<input id="server" type="url" autocomplete="off" placeholder="https://provider.example:443"></label>
+<label>Username<input id="user" type="password" autocomplete="off"></label>
+<label>Password<input id="pass" type="password" autocomplete="off"></label>
+</div>
+<label id="linkField"><span id="linkLabel">Manifest link</span><input aria-describedby="guide" id="manifest" type="password" autocomplete="off" placeholder="Paste an installation link"></label>
 <button id="send">Send to TV</button>
 <div id="delivery" hidden style="border:1px solid #42536b;padding:14px;border-radius:12px;margin-bottom:12px">
 <small>LAST INSTALL</small><div role="status" id="outcome"></div>
@@ -32,14 +37,36 @@ small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb
 export const client=String.raw`
 const el=id=>document.getElementById(id), msg=text=>el('status').textContent=text;
 function guide(){
+  const type=el('kind').value;
+  el('xtream').hidden=type!=='4';
+  el('linkField').hidden=type==='4';
+  el('linkLabel').textContent=type==='3'?'Private playlist URL':'Manifest link';
   el('guide').textContent=[
     'Paste your private Ekovia configuration link. Never paste an API key.',
     'Paste a catalogue manifest from HoneyForge or another catalogue provider.',
-    'Paste the manifest from your stream add-on provider.'
+    'Paste the manifest from your stream add-on provider.',
+    'Paste the final HTTPS playlist link. Approve it on Ekovia TV 4.51 or newer.',
+    'Use a provider with HTTPS HLS playlist export. Approve on Ekovia TV 4.51 or newer.'
   ][el('kind').value];
 }
 if(window.location?.origin==='https://ekovia-link.ekoile123.workers.dev')el('previous').hidden=false;
-el('kind').onchange=guide;
+function clearLinks(){
+  for(const id of ['manifest','server','user','pass'])el(id).value='';
+}
+function liveUrl(kind){
+  const raw=el(kind==='4'?'server':'manifest').value.trim();
+  if(!/^https:\/\//i.test(raw)||/[\s#\\]/.test(raw))throw Error();
+  const url=new URL(raw);
+  if(url.username||url.password)throw Error();
+  if(kind==='4'){
+    if(raw.includes('?')||!el('user').value.trim()||!el('pass').value)throw Error();
+    url.pathname=url.pathname.replace(/\/+$/,'')+'/get.php';
+    url.search=new URLSearchParams({username:el('user').value,password:el('pass').value,type:'m3u_plus',output:'m3u8'});
+  }
+  if(url.href.length>8192)throw Error();
+  return url.href;
+}
+el('kind').onchange=()=>{clearLinks();guide();};
 guide();
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
 const encode=s=>new TextEncoder().encode(s);
@@ -111,7 +138,7 @@ const states={
   queued:'Waiting for the TV. Open Ekovia TV within 24 hours.',
   received:'Collected by the TV. Waiting for confirmation. TV versions before 2.0 cannot confirm the save.',
   saved:'Verified and saved on the TV.',
-  failed:'Verification or saving failed. Check your manifest and try again.',
+  failed:'Verification or saving failed. Check your link and TV version, then try again.',
   dismissed:'Dismissed on the TV. Nothing was installed.',
   missed:'The TV was unavailable. Send again while the app is open.',
   cancel:'Cancelled before delivery.',
@@ -167,12 +194,16 @@ el('forget').onclick=async()=>{
   await storage('delete',s.id);await refresh();msg('TV forgotten. Choose Unlink on the TV to revoke access.');
 };
 el('send').onclick=async()=>{
-  const s=selected(),kind=el('kind').value;
+  const s=selected();let kind=el('kind').value;
   let url=el('manifest').value.trim().replace(/^(stremio|nuvio):\/\//,'https://');
   // Older TVs only recognise the original configuration host.
   if(kind==='0'&&url.startsWith('https://ekovia.ekoile123.workers.dev/u-'))
     url=url.replace('https://ekovia.', 'https://mediaforge.');
-  if(!s||!['0','1','2'].includes(kind))return;
+  if(!s||!['0','1','2','3','4'].includes(kind))return;
+  if(kind==='3'||kind==='4'){
+    try{url=liveUrl(kind);kind='3';}
+    catch{return msg('Check the HTTPS address and any required sign-in fields.');}
+  }else
   if(kind==='0'?!/^https:\/\/mediaforge\.ekoile123\.workers\.dev\/u-[a-f0-9]{64}\/manifest\.json$/.test(url):
       !/^https:\/\/[^\s@/?#]+\/[^\s?#]*manifest\.json$/.test(url)||!url.endsWith('/manifest.json'))
     return msg('Check the installation type and manifest URL. Never enter a provider API key.');
@@ -185,7 +216,7 @@ el('send').onclick=async()=>{
     if(r.status===409){watch();return msg('An install is waiting. Review it or cancel before sending another.');}
     if(r.status===410)return msg('This link expired or was revoked. Forget the TV and link again.');
     if(r.status!==201)throw Error();
-    el('manifest').value='';
+    clearLinks();
     msg('Sent to '+s.name+'. Check Last install for progress.');watch();
   }catch{msg('Unable to send. Please try again.');}
   finally{el('send').disabled=false;}
@@ -204,6 +235,6 @@ if(window.opener&&location.hash==='#install'){
   window.addEventListener('message',receive);
   for(const origin of allowed)source.postMessage('mf-ready',origin);
 }
-window.addEventListener('pagehide',()=>{el('manifest').value='';el('code').value='';});
+window.addEventListener('pagehide',()=>{clearLinks();el('code').value='';});
 refresh().catch(()=>msg('Enable browser storage to save a TV.'));
 `;
