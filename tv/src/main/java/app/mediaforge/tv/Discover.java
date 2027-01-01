@@ -226,13 +226,44 @@ final class Discover {
         h.work(()->Api.get(path).getJSONArray("metas"),rows->display(filter(rows),skip,rows.length(),null));
     }
     void display(JSONArray list,int skip,int count,String focus)throws Exception{
+        display(list,skip,count,focus,type);
+    }
+    private void display(JSONArray list,int skip,int count,String focus,String scope)throws Exception{
         h.screen((browse?GENRES[genre]:query)+"   ·   "+kind()+(year==0?"":"   ·   "+year)+(browse?"   ·   Page "+(skip/50+1):""),
             fromDetails&&!browse?"Related results may include titles about this person.":"Select a title");
-        TextView edit=h.button(h.content,fromDetails?"Back to title":"Edit filters",h::onBackPressed);
+        JSONArray visible=list;
+        LinearLayout tools=h.content;
+        if(type.equals("both")&&list.length()>0){
+            JSONArray movies=new JSONArray(),series=new JSONArray();
+            for(int i=0;i<list.length();i++){
+                JSONObject row=list.getJSONObject(i);
+                ("series".equals(row.optString("type"))?series:movies).put(row);
+            }
+            if(movies.length()>0&&series.length()>0){
+                tools=h.line(true);
+                h.content.addView(tools);
+                String[] scopes={"both","movie","series"};
+                JSONArray[] groups={list,movies,series};
+                for(int i=0;i<scopes.length;i++){
+                    String target=scopes[i];
+                    boolean active=scope.equals(target);
+                    if(active)visible=groups[i];
+                    String name=target.equals("both")?"All":label(target);
+                    TextView choice=h.button(tools,(active?"✓  ":"")+name+"  "+groups[i].length(),()->{
+                        try{display(list,skip,count,null,target);}catch(Exception e){h.problem(e);}
+                    });
+                    choice.setSelected(active);
+                    choice.setTextSize(13);
+                    choice.setSingleLine(true);
+                    if(active)choice.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                }
+            }
+        }
+        TextView edit=h.button(tools,fromDetails?"Back to title":"Edit filters",h::onBackPressed);
         if(!warning.isEmpty())h.content.addView(h.text(warning,14,GOLD));
         if(skip>0)h.button(h.content,"←  Previous page",()->request(Math.max(0,skip-50)));
-        h.titles(list,type,selected->{
-            try{display(list,skip,count,selected);}catch(Exception e){h.problem(e);}
+        h.titles(visible,type,selected->{
+            try{display(list,skip,count,selected,scope);}catch(Exception e){h.problem(e);}
         },focus);
         if(browse&&count>=50){
             TextView next=h.button(h.content,"Next page  →",()->request(skip+count));

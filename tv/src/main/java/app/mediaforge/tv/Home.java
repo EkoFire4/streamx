@@ -239,9 +239,32 @@ public final class Home extends Activity {
         history.clear();returnIndex=-1;sidebar.select(type.equals("movie")?0:1);
         catalogs(type,true);
     }
+    TextView compactAction(TextView b){
+        LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)b.getLayoutParams();
+        lp.width=-2;b.setLayoutParams(lp);
+        b.setMinHeight(dp(33));b.setTextSize(13);
+        b.setPadding(dp(14),dp(5),dp(14),dp(5));
+        return b;
+    }
+    TextView shelfHeading(String name,Runnable open){
+        TextView b=button(content,name+"    ›",open);
+        b.setTextSize(17);b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setSingleLine(true);b.setEllipsize(TextUtils.TruncateAt.END);
+        b.setMinHeight(dp(35));b.setPadding(dp(10),dp(4),dp(8),dp(4));
+        b.setOnFocusChangeListener((v,on)->{
+            b.setTextColor(on?posterFocus():WHITE);
+            b.setBackgroundColor(Color.TRANSPARENT);
+            GradientDrawable line=bg(on?posterFocus():0xff435268);
+            line.setBounds(0,0,dp(3),dp(17));
+            b.setCompoundDrawables(line,null,null,null);
+            b.setCompoundDrawablePadding(dp(10));
+        });
+        b.getOnFocusChangeListener().onFocusChange(b,false);
+        return b;
+    }
     void catalogs(String type,boolean featured){
         screen(featured?(type.equals("movie")?"Movies":"TV series"):"Collections","Loading catalogue…");
-        button(content,"Search "+Discover.label(type),()->go(()->catalogs(type,featured),()->search(type)));
+        compactAction(button(content,"Search "+Discover.label(type),()->go(()->catalogs(type,featured),()->search(type))));
         work(()->{
             String custom=Vault.read(this,"catalog");
             if(custom==null&&builtin==null)builtin=Addons.defaults();
@@ -255,7 +278,7 @@ public final class Home extends Activity {
                 JSONObject row=rows.getJSONObject(i);if(!type.equals(row.optString("type")))continue;
                 String name=row.getString("name"),id=row.getString("id");
                 if(featured){collection(base,type,name,id,0);return;}
-                TextView b=button(content,name,()->go(()->catalogs(type,false),()->collection(base,type,name,id,0)));
+                TextView b=shelfHeading(name,()->go(()->catalogs(type,false),()->collection(base,type,name,id,0)));
                 if(previews++<4)previewRow(base,type,id,()->catalogs(type,false));
                 if(first){b.requestFocus();first=false;}
             }
@@ -557,10 +580,16 @@ public final class Home extends Activity {
                     tile.setContentDescription(name);tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
                     tile.setPadding(dp(3),dp(3),dp(3),dp(3));tile.setFocusable(true);
                     tile.setClipToOutline(true);tile.setBackground(posterBg(PANEL));
-                    tile.setOnFocusChangeListener((v,f)->{v.setBackground(posterBg(f?posterFocus():PANEL));if(f)status.setText(name);});
+                    tile.setOnFocusChangeListener((v,f)->{
+                        GradientDrawable ring=posterBg(Color.TRANSPARENT);
+                        if(f)focusRing(ring);
+                        tile.setForeground(ring);
+                        movePoster(tile,f,false);
+                        if(f)status.setText(name+"   ·   "+(strip.indexOfChild(tile)+1)+" / "+strip.getChildCount());
+                    });
                     tile.setOnClickListener(v->go(parent,()->openTitle(key,type,name)));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(posterSize(95)),dp(posterSize(142)));
-                    lp.setMargins(posterGap(4),0,posterGap(4),0);strip.addView(tile,lp);
+                    lp.setMargins(posterGap(4),dp(4),posterGap(4),0);strip.addView(tile,lp);
                     posters.fetch(tile,m.optString("poster",""));
                 }
                 if(strip.getChildCount()>1)strip.removeView(hint);else hint.setText(seed==null?"No previews":"No new matches for this profile");
@@ -625,26 +654,36 @@ public final class Home extends Activity {
             return Long.compare(x>0?x:Long.MAX_VALUE,y>0?y:Long.MAX_VALUE);
         });
         if(known&&order.size()>1){
-            button(content,smallest?"Restore original order":"Smallest first",
-                ()->showSources(title,message,list,hints,-1,refresh,id,!smallest,englishOnly));
+            compactAction(button(content,smallest?"Restore original order":"Smallest first",
+                ()->showSources(title,message,list,hints,-1,refresh,id,!smallest,englishOnly)));
         }
         if(tagged>0&&tagged<list.length()){
-            button(content,englishOnly?"Show all sources":"English audio tags only · "+tagged,
-                ()->showSources(title,message,list,hints,-1,refresh,id,smallest,!englishOnly));
+            compactAction(button(content,englishOnly?"Show all sources":"English audio tags only · "+tagged,
+                ()->showSources(title,message,list,hints,-1,refresh,id,smallest,!englishOnly)));
         }
+        int position=0;
         for(int index:order){
+            int number=++position;
             JSONObject source=list.optJSONObject(index);
             String detail=hints.get(index);
             String provider=clean(Providers.displayName(source.optString("provider")));
             boolean save=Providers.downloadable(source);
-            if(smallest||source.optLong("size")>0){
-                long bytes=source.optLong("size");
-                String size=bytes>0?android.text.format.Formatter.formatFileSize(this,bytes):"Size unknown";
-                detail=size+(detail.isEmpty()?"":" · "+detail);
+            String size=SourceBadge.size(source.optLong("size"));
+            String quality;
+            int height=SourcePolicy.height(detail);
+            quality=height==2160?"4K":height>0?height+"p":"—";
+            if(height>0)detail=detail.replaceFirst("^(?:4K|[0-9]+p)(?: · )?","");
+            String description=clean(source.optString("label")).replaceAll("\\s+"," ").trim();
+            String file=clean(source.optString("file")).trim();
+            if(!file.isEmpty()&&description.contains(" • ")&&description.endsWith(file)){
+                String[] parts=description.substring(description.indexOf(" • ")+3).split(" · ");
+                if(parts.length>=3&&parts[0].matches("[0-9.]+ (GB|MB)")){
+                    provider+="  /  "+parts[parts.length-2];
+                    description=file.substring(file.lastIndexOf('/')+1);
+                }
             }
             if(!provider.isEmpty())detail=provider+(detail.isEmpty()?"":"  ·  "+detail);
-            if(save)detail="↓ Download  ·  "+detail;
-            String description=clean(source.optString("label")).replaceAll("\\s+"," ").trim();
+            if(save)detail+="  ·  ↓ Download";
             String row=(detail.isEmpty()?"":detail+"\n")+description;
             TextView b=button(content,row,()->go(
                 ()->showSources(title,message,list,hints,index,refresh,id,smallest,englishOnly),
@@ -656,8 +695,27 @@ public final class Home extends Activity {
                 SpannableString styled=new SpannableString(row);
                 styled.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),0,detail.length(),0);
                 styled.setSpan(new android.text.style.RelativeSizeSpan(.86f),detail.length()+1,row.length(),0);
+                styled.setSpan(new android.text.style.ForegroundColorSpan(0xffbfcddd),detail.length()+1,row.length(),0);
                 b.setText(styled);
             }
+            b.setCompoundDrawables(new SourceBadge(this,quality,true),null,new SourceBadge(this,size,false),null);
+            b.setCompoundDrawablePadding(dp(14));
+            b.setContentDescription(quality+"  "+row+"  "+size);
+            b.setTextColor(WHITE);
+            b.setBackground(bg(0xff141e2d));
+            b.setOnFocusChangeListener((v,focused)->{
+                GradientDrawable surface=bg(focused?0xff253449:0xff141e2d);
+                surface.setStroke(dp(focused?2:1),focused?posterFocus():0xff243247);
+                b.setBackground(surface);
+                b.setMaxLines(focused?4:2);
+                if(focused){
+                    status.setText("Source "+number+" of "+order.size()+(smallest?"   ·   Smallest first":"")
+                        +(englishOnly?"   ·   English audio tags":""));
+                    b.post(()->{
+                        if(b.hasFocus())b.requestRectangleOnScreen(new Rect(0,0,b.getWidth(),b.getHeight()));
+                    });
+                }else status.setText(englishOnly?order.size()+" sources tagged with English audio":message);
+            });
             if(index==(selected<0?order.get(0):selected))b.requestFocus();
         }
         TextView reload=button(content,"Refresh sources",refresh);

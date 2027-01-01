@@ -24,6 +24,8 @@ final class Landing {
     private final Map<ImageView,Entry> personalImages=new HashMap<>();
     private int generation;
     private View current;
+    private int preferredColumn;
+    private boolean movingVertically;
     private String source;
     private List<JSONObject> catalogues;
     private int nextIndex;
@@ -347,6 +349,7 @@ final class Landing {
                 counter.setTextColor(f?WHITE:MUTED);
                 counter.setText(f?(x+1)+"  /  "+cards.size():String.valueOf(cards.size()));
                 if(!f){preview.stop();return;}
+                if(!movingVertically)preferredColumn=x;
                 show(a,v);preview.schedule(a.details(),v);
                 scroller.post(()->scroller.scrollTo(0,section.getTop()));
             });
@@ -357,7 +360,11 @@ final class Landing {
                 if(k==KeyEvent.KEYCODE_DPAD_UP&&y==0)return play.requestFocus();
                 int target=y+(k==KeyEvent.KEYCODE_DPAD_DOWN?1:k==KeyEvent.KEYCODE_DPAD_UP?-1:0);
                 if(target==y||target<0||target>=rows.size())return false;
-                ArrayList<View> next=rows.get(target);return next.get(Math.min(x,next.size()-1)).requestFocus();
+                ArrayList<View> next=rows.get(target);
+                // Crossing a shorter shelf should not reset the horizontal position.
+                movingVertically=true;
+                try{return next.get(Math.min(preferredColumn,next.size()-1)).requestFocus();}
+                finally{movingVertically=false;}
             });
             if(active==null)show(a,card);
         }

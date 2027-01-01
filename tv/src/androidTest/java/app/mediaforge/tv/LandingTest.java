@@ -20,6 +20,29 @@ public class LandingTest {
         assertEquals("app.mediaforge.tv",app.getPackageName());
         assertEquals("Ekovia",app.getApplicationInfo().loadLabel(app.getPackageManager()).toString());
     }
+    @Test public void verticalNavigationRemembersColumnAcrossShortShelf()throws Exception{
+        JSONArray first=new JSONArray("[{id:'tt9988701'},{id:'tt9988702'},{id:'tt9988703'}]");
+        JSONArray shortRow=new JSONArray("[{id:'tt9988704'}]");
+        JSONArray last=new JSONArray("[{id:'tt9988705'},{id:'tt9988706'},{id:'tt9988707'}]");
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                h.screen("Home","");
+                Landing l=new Landing(h);l.draw();
+                l.row("First","movie",first,false);
+                l.row("Short","movie",shortRow,false);
+                l.row("Last","movie",last,false);
+            });
+            android.app.Instrumentation remote=InstrumentationRegistry.getInstrumentation();
+            remote.waitForIdleSync();
+            screen.onActivity(h->assertTrue(h.stage.findViewWithTag("tt9988703").requestFocus()));
+            for(String id:new String[]{"tt9988704","tt9988707"}){
+                remote.waitForIdleSync();
+                remote.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+                remote.waitForIdleSync();
+                screen.onActivity(h->assertEquals(id,h.getCurrentFocus().getTag()));
+            }
+        }
+    }
     @Test public void countTracksFocusablePosters()throws Exception{
         JSONArray titles=new JSONArray("[{id:'tt9988776',name:'First'},{id:'invalid'},{id:'tt9988777',name:'Second'}]");
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){

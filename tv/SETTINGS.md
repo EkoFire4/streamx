@@ -317,3 +317,8 @@ On a series page, choose Find episode and enter part of a title, S02E03 or 2x03.
 
 ### Browsing updates (4.47.0)
 Sources show provider and known size before sorting, with a download label for eligible files. Select a source to read its full description. Search cards separate type and year from the title. Home shows the focused shelf position and counts only available cards.
+
+### Remote browsing (4.48.0)
+Mixed search results include All, Movies and Series with counts. Change the selection without another catalogue request. Back from a title preserves that choice. The focused source expands to four lines. Home remembers your column when you cross shorter shelves.
+
+Collections use slim shelf headings and show the focused poster position. Source rows show resolution on the left and decimal file size on the right. A dash indicates missing data. Focus expands the file details.
