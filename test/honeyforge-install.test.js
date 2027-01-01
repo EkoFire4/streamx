@@ -7,6 +7,7 @@ test('HoneyForge retains manifest generation and offers catalogue pairing only',
   assert.match(page,/id="lnk">profile/);
   assert.match(page,/data-mode="catalogue"/);
   assert.match(page,/Import HoneyForge/);
+  assert.match(page,/Install HoneyForge in Ekovia TV/);
   assert.throws(()=>integrate(page));
   assert.doesNotThrow(()=>new Function(page.split('<script>')[1].split('</script>')[0]));
 });

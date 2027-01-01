@@ -1,8 +1,8 @@
 export const installPanel = `
-<button type="button" id="mf-tv" style="background:#ffcd70;color:#151922;margin:12px 0">Install in MediaForge</button>
+<button type="button" id="mf-tv" style="background:#ffcd70;color:#151922;margin:12px 0">Install in Ekovia</button>
 <dialog id="mf-dialog" style="max-width:min(90vw,440px);background:#101e2c;color:#eef5ff;border:1px solid #40556c;border-radius:18px" aria-labelledby="mf-heading">
-<h2 id="mf-heading">Install in MediaForge TV</h2>
-<p>Use the current configuration or paste a different manifest below. Link once with a TV code, then select your saved TV.</p>
+<h2 id="mf-heading">Install in Ekovia TV</h2>
+<p>On older TVs, open MediaForge. Use the current configuration or paste a different manifest below. Link once with a TV code, then select your saved TV.</p>
 <label>Optional manifest URL<input type="password" autocomplete="off" placeholder="Use current configuration" id="mf-manual"></label>
 <button type="button" id="mf-direct">Choose a saved TV</button>
 <details style="margin:10px 0"><summary>One-time QR install · TV 1.6+</summary>

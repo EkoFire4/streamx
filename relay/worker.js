@@ -112,12 +112,12 @@ export default {
   }
 };
 function page(nonce){return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Link your TV · MediaForge</title>
+<title>Link your TV · Ekovia Connect</title>
 <style>body{background:#0a101a;color:#eef3fa;font:17px/1.55 system-ui;margin:12vh auto;padding:20px;max-width:440px}b{color:#f2c36d;letter-spacing:2px}input,button{font:inherit;width:100%;padding:14px;border-radius:10px;box-sizing:border-box;margin-top:12px}input{background:#162233;color:white;border:1px solid #607088}button{background:#f2c36d;color:#121821;font-weight:bold;border:none}button:disabled{opacity:.5}</style>
-<b>MEDIAFORGE</b><h1 id="title">Link your TV</h1>
-<p id="status" role="status">Scan the remote QR code in MediaForge TV settings to begin.</p>
+<b>EKOVIA CONNECT</b><h1 id="title">Link your TV</h1>
+<p id="status" role="status">Scan the remote QR code in Ekovia TV settings (MediaForge on older versions) to begin.</p>
 <input type="password" autocomplete="off" aria-label="Manifest URL" placeholder="Paste manifest URL" id="link" hidden>
-<button id="send" hidden>Send to MediaForge TV</button>
+<button id="send" hidden>Send to Ekovia TV</button>
 <button id="copy-pair" hidden>Copy pairing link</button>
 <script nonce="${nonce}">
 const fragment=location.hash.slice(1);
@@ -134,7 +134,7 @@ if(/^[012][a-f0-9]{64}$/.test(fragment)){
     copy.onclick=async()=>{
       try{
         await navigator.clipboard.writeText(location.origin+'/#'+fragment);
-        msg.textContent='Private pairing link copied. Paste it under Install in MediaForge on '+(mode==='1'?'HoneyForge':'the MediaForge website')+'. Keep it private.';
+        msg.textContent='Private pairing link copied. Paste it under Install in Ekovia on '+(mode==='1'?'HoneyForge':'Ekovia Connect')+'. Keep it private.';
       }catch{msg.textContent='Clipboard unavailable. Paste your manifest here instead.';}
     };
   }
