@@ -733,6 +733,8 @@ public final class Home extends Activity {
             toggle(SmartDownloads.pref("unmetered"),"Start only on unmetered networks",true);
             toggle(SmartDownloads.pref("cleanup"),"Remove finished Smart Downloads on exit",false);
             content.addView(text("Requires MediaForge. Checks Cinemeta for the next episode, including during offline playback when connected. Downloads are shared. Manual saves are kept.",14,MUTED));
+            choice(StorageReserve.KEY,"Keep free on download drive",StorageReserve.LABELS);
+            content.addView(text("Applies to all profiles. Downloads pause if the remaining file would use this space.",14,MUTED));
             content.addView(text("Download location   /   App files are removed on uninstall",15,MUTED));
             for(File dir:Transfers.locations(this)){
                 boolean active=dir.getAbsolutePath().equals(getSharedPreferences("prefs",0).getString("storage",getFilesDir().getAbsolutePath()));
@@ -869,7 +871,7 @@ public final class Home extends Activity {
     void enqueue(List<JSONObject> items){
         try{
             File dir=storage();
-            if(dir.getUsableSpace()<=33554432L)throw new Api.Failure("Not enough space. Check storage in Settings.");
+            StorageReserve.check(this,dir.getUsableSpace(),1);
             boolean start=DownloadQueue.ids(this).isEmpty();
             int count=DownloadQueue.add(this,items,dir);
             if(count==0){status.setText("Already listed in Downloads. Resume or remove the existing entry.");return;}
@@ -885,7 +887,7 @@ public final class Home extends Activity {
             File dir=storage();
             String free=android.text.format.Formatter.formatFileSize(this,dir.getUsableSpace());
             new AlertDialog.Builder(this).setTitle(scope==null?"Download season "+season+"?":"Download "+scope+" episodes from season "+season+"?")
-                .setMessage(items.size()+" episodes  ·  "+free+" free\n\nSkip existing titles. For each authorised episode, use the best matching MediaForge source. This may add cached files to TorBox. Total size depends on source availability.").setNegativeButton("Cancel",null)
+                .setMessage(items.size()+" episodes  ·  "+free+" free  ·  Keep "+StorageReserve.label(this)+" free\n\nSkip existing titles. For each authorised episode, use the best matching MediaForge source. This may add cached files to TorBox. Total size depends on source availability.").setNegativeButton("Cancel",null)
                 .setPositiveButton(scope==null?"Queue season":"Queue episodes",(d,w)->enqueue(items)).show();
         }catch(Exception e){problem(e);}
     }
@@ -923,7 +925,7 @@ public final class Home extends Activity {
                 long capacity=dir.getTotalSpace(),free=dir.getUsableSpace();
                 used.setProgress(capacity>0?(int)(100d*(capacity-free)/capacity):0);
                 space.setText((dir.equals(getFilesDir())?"Internal":"USB")+(target?"   ·   Download location":"")
-                    +"   ·   "+amount(free)+" free of "+amount(capacity));
+                    +"   ·   "+amount(free)+" free of "+amount(capacity)+(target?"   ·   Keep "+StorageReserve.label(this)+" free":""));
             });
         }
         if(!connected)dashboard.addView(text("Download location disconnected. Reconnect storage or change it in Settings.",14,GOLD));

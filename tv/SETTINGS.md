@@ -232,3 +232,7 @@ The counter shows the current row and total options. Tap Up from the first row t
 ### Back in playback options (4.26.0)
 
 Press Back from a dialog opened in the playback panel to return to the same row. Inside Seek & restart, Audio & sync or Subtitle settings, Back from a choice dialog returns to its group first. Back on the panel closes it.
+
+### Storage reserve (4.27.0)
+
+Settings → Downloads & storage → Keep free on download drive applies to all profiles and both manual and Smart Downloads. Choose 32 MiB (existing default), 256 MiB, 512 MiB, 1 GiB, 2 GiB or 5 GiB. Transfers check remaining bytes before starting or resuming and every 8 MiB. Other apps can still use space between checks. If the queue pauses, free space or lower the reserve and resume. Existing files are kept.

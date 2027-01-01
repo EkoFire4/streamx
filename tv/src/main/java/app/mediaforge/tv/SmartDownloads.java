@@ -31,7 +31,7 @@ final class SmartDownloads {
                         ||!owner.equals(Profiles.active)||!allowed(player))return;
                     try{
                         File dir=storage(player);
-                        if(dir.getUsableSpace()<=33554432L)throw new Api.Failure("Check free space");
+                        StorageReserve.check(player,dir.getUsableSpace(),1);
                         boolean idle=DownloadQueue.ids(player).isEmpty();
                         if(queue(player,next,dir)&&idle&&Transfers.running.isEmpty())Transfers.launch(player);
                     }catch(Exception e){notice(player);}
