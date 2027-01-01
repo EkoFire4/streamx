@@ -59,6 +59,7 @@ public final class Player extends Activity {
     String playbackTitle(){return title==null?getString(R.string.app_name):title;}
     private boolean rendered,ended,smartChecked;
     String media;
+    SkipRanges skips;
     PlaybackMenu menu;
     private PlaybackBar playbackBar;
     android.app.AlertDialog countdown;
@@ -296,6 +297,7 @@ public final class Player extends Activity {
             engine=new ExoPlayer.Builder(this,timing).setSeekBackIncrementMs(skip).setSeekForwardIncrementMs(skip).build();
             if(id==null&&getSharedPreferences("prefs",0).getBoolean("bandwidthQuick",false))
                 engine.addAnalyticsListener(new PlaybackBandwidth(this));
+            skips=new SkipRanges(this,engine);
             menu=new PlaybackMenu(this,engine);
             menu.applyAudioPreference();
             menu.applySubtitlePreference();
@@ -313,6 +315,7 @@ public final class Player extends Activity {
                     public void switching(MediaItem next,long ms){
                         checkpoint();
                         if(preview!=null)preview.reset();
+                        skips.reset();
                         rendered=false;position=ms;timing.set(0);timing.audio(0);
                         menu.close();
                         String current=next.localConfiguration.uri.toString();
@@ -336,7 +339,9 @@ public final class Player extends Activity {
                         SmartDownloads.start(Player.this,media,title);
                     }
                     Providers.playback(getIntent().getStringExtra("provider"),true);}
+                public void onTracksChanged(androidx.media3.common.Tracks tracks){skips.chapters(tracks);}
                 public void onPlaybackStateChanged(int state){
+                    if(state==androidx.media3.common.Player.STATE_READY)skips.ready();
                     ended=state==androidx.media3.common.Player.STATE_ENDED;
                     if(ended){checkpoint();checkNext();}else cancelNext();
                 }
@@ -369,6 +374,7 @@ public final class Player extends Activity {
         if(recovery!=null){recovery.close();recovery=null;}
         if(view==null){super.onStop();return;}
         if(preview!=null){preview.close();preview=null;}
+        if(skips!=null)skips.close();
         playbackBar.stop();
         sleepAfter(0);menu=null;view.removeCallbacks(tick);checkpoint();
         boolean finishedOffline=engine!=null&&rendered&&ended&&isFinishing();
