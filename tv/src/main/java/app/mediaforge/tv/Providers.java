@@ -10,6 +10,8 @@ import java.util.concurrent.*;
 final class Providers {
     static final String[] NAMES={"Automatic","TorBox","Real-Debrid","EasyDebrid","AllDebrid","Premiumize","Debrid-Link"};
     private static final Map<String,String> observations=new LinkedHashMap<>();
+    // Keep only sanitised text, never the exception or its request data.
+    private static final Map<String,String> lastErrors=new HashMap<>();
     private static final Map<String,Long> failures=new HashMap<>();
     private static final ExecutorService workers=Executors.newFixedThreadPool(4);
 
@@ -29,7 +31,20 @@ final class Providers {
     static synchronized void note(String name,String status){
         if(name==null||name.isEmpty())return;
         observations.put(name,status);
-        if(observations.size()>50)observations.remove(observations.keySet().iterator().next());
+        if(observations.size()>50){
+            String oldest=observations.keySet().iterator().next();
+            observations.remove(oldest);
+            lastErrors.remove(oldest);
+        }
+    }
+    static synchronized void failed(String name,androidx.media3.common.PlaybackException error){
+        if(name==null||name.isEmpty())return;
+        playback(name,false);
+        String time=android.text.format.DateFormat.format("HH:mm",System.currentTimeMillis()).toString();
+        lastErrors.put(name,"Last failure at "+time+" · "+PlaybackFailure.describe(error));
+    }
+    static synchronized String lastFailure(String name){
+        return lastErrors.get(name);
     }
     static synchronized void playback(String name,boolean rendered){
         if(name==null||name.isEmpty())return;
@@ -44,7 +59,7 @@ final class Providers {
         failures.remove(name);
         return false;
     }
-    static synchronized void clear(){observations.clear();failures.clear();}
+    static synchronized void clear(){observations.clear();failures.clear();lastErrors.clear();}
     static String displayName(String name){return name.replaceFirst("^MediaForge\\b","Ekovia");}
     static void health(Home h){
         h.screen("Provider health","Latest observations on this TV. A source count confirms discovery only.");
@@ -53,6 +68,8 @@ final class Providers {
             for(String name:observations.keySet()){
                 h.content.addView(h.text(displayName(name),16,Home.GOLD));
                 h.content.addView(h.text(observations.get(name),15,Home.WHITE));
+                String error=lastFailure(name);
+                if(error!=null)h.content.addView(h.text(error,14,Home.MUTED));
             }
         }
         h.button(h.content,"Clear observations and reset priorities",()->{clear();health(h);}).requestFocus();

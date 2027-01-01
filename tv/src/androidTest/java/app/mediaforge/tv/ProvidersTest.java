@@ -46,4 +46,21 @@ public class ProvidersTest {
             assertFalse(Providers.degraded("EasyDebrid"));
         }finally{Providers.clear();}
     }
+    @Test public void fallbackRetainsOnlySafeLastFailure(){
+        Providers.clear();
+        try{
+            String name="Add-on 1";
+            Providers.failed(name,new androidx.media3.common.PlaybackException("secret link",new Exception("secret token"),
+                androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FAILED));
+            Providers.playback(name,true);
+            assertFalse(Providers.degraded(name));
+            assertTrue(Providers.lastFailure(name).contains("Decoder"));
+            assertFalse(Providers.lastFailure(name).contains("secret"));
+            Providers.failed(name,null);
+            assertTrue(Providers.lastFailure(name).contains("stalled"));
+            assertNull(Providers.lastFailure("Add-on 2"));
+            Providers.clear();
+            assertNull(Providers.lastFailure(name));
+        }finally{Providers.clear();}
+    }
 }

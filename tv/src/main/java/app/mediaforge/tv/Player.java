@@ -321,7 +321,7 @@ public final class Player extends Activity {
                         rendered=false;position=ms;timing.set(0);timing.audio(0);
                         menu.close();
                         String current=next.localConfiguration.uri.toString();
-                        if(!recovery.manual)Providers.playback(getIntent().getStringExtra("provider"),false);
+                        if(!recovery.manual)Providers.failed(getIntent().getStringExtra("provider"),engine.getPlayerError());
                         int index=urls.indexOf(current);
                         java.util.ArrayList<String> providers=getIntent().getStringArrayListExtra("backupProviders");
                         String nextName=providers!=null&&index>=0&&index<providers.size()?providers.remove(index):"";
@@ -364,7 +364,7 @@ public final class Player extends Activity {
         }catch(Exception e){finish();}
     }
     private void playbackFailed(PlaybackException error){
-        Providers.playback(getIntent().getStringExtra("provider"),false);
+        Providers.failed(getIntent().getStringExtra("provider"),error);
         String reason=PlaybackFailure.describe(error);
         setResult(RESULT_CANCELED,new android.content.Intent().putExtra("failure",reason));
         Toast.makeText(this,reason,Toast.LENGTH_LONG).show();
