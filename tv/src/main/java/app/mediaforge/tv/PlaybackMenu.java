@@ -26,9 +26,23 @@ final class PlaybackMenu {
         player.seekTo(Math.max(0,player.getCurrentPosition()-15000));
         player.play();
     }
+    // Only cancellation walks back. A selection or lifecycle dismissal must not reopen UI.
+    private void openChild(Runnable action,Runnable back){
+        android.app.Dialog parent=dialog;
+        action.run();
+        android.app.Dialog child=dialog;
+        if(child==parent||child==null||!child.isShowing())return;
+        child.setOnCancelListener(d->{
+            if(dialog==child&&host.menu==this&&!host.isFinishing()&&!host.isDestroyed())back.run();
+        });
+    }
     private void options(String title,String[] labels,Runnable... actions){
         dialog=new AlertDialog.Builder(host).setTitle(title)
-            .setItems(labels,(d,i)->actions[i].run()).show();
+            .setItems(labels,(d,i)->openChild(actions[i],()->{
+                dialog=(AlertDialog)d;
+                dialog.show();
+                ((AlertDialog)dialog).getListView().setSelection(i);
+            })).show();
     }
     private int dp(int value){return Math.round(value*host.getResources().getDisplayMetrics().density);}
     private TextView line(String text,int size,int color){
@@ -51,7 +65,8 @@ final class PlaybackMenu {
         }
         status.setText(state+(left>0?"   ·   "+Library.clock(left)+" left":"")+"   ·   "+speed+"×");
     }
-    void show(){
+    void show(){show(0);}
+    private void show(int selectedRow){
         if(host.isFinishing()||dialog!=null&&dialog.isShowing())return;
         int backups=host.recovery==null?0:host.recovery.available();
         LinkedHashMap<String,Runnable> actions=new LinkedHashMap<>();
@@ -134,7 +149,7 @@ final class PlaybackMenu {
         list.setOnItemClickListener((parent,row,index,id)->{
             host.view.setUseController(true);
             panel.dismiss();
-            commands.get(index).run();
+            openChild(commands.get(index),()->show(index));
         });
         card.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         TextView position=line("1 / "+adapter.getCount(),12,Home.MUTED);
@@ -181,7 +196,7 @@ final class PlaybackMenu {
         panel.show();
         list.setPadding(dp(7),0,dp(7),dp(8));
         list.setSelector(new ColorDrawable(0));list.setDivider(null);
-        list.requestFocus();list.setSelection(0);
+        list.requestFocus();list.setSelection(Math.min(selectedRow,adapter.getCount()-1));
         Runnable refresh=new Runnable(){
             public void run(){
                 if(!panel.isShowing()||dialog!=panel)return;

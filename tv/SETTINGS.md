@@ -228,3 +228,7 @@ Press Down from fullscreen to open options. Left and Right place the panel on th
 ### Playback options navigation (4.25.0)
 
 The counter shows the current row and total options. Tap Up from the first row to jump to TV remote guide. Tap Down from the last row to return to the first. Holding an arrow stops at the edge until you release and press again.
+
+### Back in playback options (4.26.0)
+
+Press Back from a dialog opened in the playback panel to return to the same row. Inside Seek & restart, Audio & sync or Subtitle settings, Back from a choice dialog returns to its group first. Back on the panel closes it.

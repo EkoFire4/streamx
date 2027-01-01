@@ -326,6 +326,14 @@ public class PlaybackTest {
                 a.menu.dialog.dispatchKeyEvent(new KeyEvent(0,0,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_DOWN,1));
                 assertEquals("TV remote guide",list.getSelectedItem());
             });
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);inst.waitForIdleSync();
+            screen.onActivity(a->assertTrue(a.menu.dialog instanceof android.app.AlertDialog));
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();
+            screen.onActivity(a->{
+                ListView restored=a.menu.dialog.findViewById(android.R.id.list);
+                assertEquals("TV remote guide",restored.getSelectedItem());
+                assertFalse(a.menu.player.getPlayWhenReady());
+            });
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);inst.waitForIdleSync();
             screen.onActivity(a->{
                 ListView list=a.menu.dialog.findViewById(android.R.id.list);
