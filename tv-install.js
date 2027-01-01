@@ -6,7 +6,7 @@ export const installPanel = `
 <label>Optional manifest URL<input type="password" autocomplete="off" placeholder="Use current configuration" id="mf-manual"></label>
 <button type="button" id="mf-direct">Choose a saved TV</button>
 <details style="margin:10px 0"><summary>One-time QR install · TV 1.6+</summary>
-<p id="mf-guide">On your TV, open Settings → Connect MediaForge → Remote install. Use the QR code on your own TV only.</p>
+<p id="mf-guide">On your TV, open Settings → Connect Ekovia → Remote install. Use the QR code on your own TV only.</p>
 <video id="mf-camera" muted playsinline hidden style="width:100%"></video>
 <button type="button" id="mf-scan" hidden>Scan TV QR code</button>
 <label id="mf-label">Or paste the private pairing link from the TV QR code
@@ -39,7 +39,7 @@ export const installTV=String.raw`(function installTV(){
     return true;
   }
   const manifest=()=>catalogue?(document.getElementById('lnk')?.textContent||''):document.getElementById('url').value;
-  const invalid=()=>catalogue?(manifest().length>32000?'Catalogue too large for TV. Remove some rows and try again.':'Choose at least one catalogue row first.'):'Create a private MediaForge configuration first.';
+  const invalid=()=>catalogue?(manifest().length>32000?'Catalogue too large for TV. Remove some rows and try again.':'Choose at least one catalogue row first.'):'Create a private Ekovia configuration first.';
   const valid=url=>catalogue?
     url.length<=32000&&url.startsWith(location.origin+'/a/')&&/^\/a\/[A-Za-z0-9_-]+\/manifest\.json$/.test(url.slice(location.origin.length))&&document.getElementById('mf-tv')?.dataset.ready==='yes':
     url.startsWith(location.origin+'/u-')&&/^\/u-[a-f0-9]{64}\/manifest\.json$/.test(url.slice(location.origin.length));
@@ -96,7 +96,7 @@ export const installTV=String.raw`(function installTV(){
   el('send').onclick=async()=>{
     const url=manifest();
     if(!valid(url)){result.textContent=invalid();return;}
-    if(!session&&!accept(field.value.trim())){result.textContent=catalogue?'Use the pairing link from Import HoneyForge on your TV.':'Use the pairing link from Connect MediaForge on your TV.';return;}
+    if(!session&&!accept(field.value.trim())){result.textContent=catalogue?'Use the pairing link from Import HoneyForge on your TV.':'Use the pairing link from Connect Ekovia on your TV.';return;}
     const run=generation;
     el('send').disabled=true;
     try{

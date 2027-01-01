@@ -115,7 +115,7 @@ function page(nonce){return `<!doctype html><meta name="viewport" content="width
 <title>Link your TV · Ekovia Connect</title>
 <style>body{background:#0a101a;color:#eef3fa;font:17px/1.55 system-ui;margin:12vh auto;padding:20px;max-width:440px}b{color:#f2c36d;letter-spacing:2px}input,button{font:inherit;width:100%;padding:14px;border-radius:10px;box-sizing:border-box;margin-top:12px}input{background:#162233;color:white;border:1px solid #607088}button{background:#f2c36d;color:#121821;font-weight:bold;border:none}button:disabled{opacity:.5}</style>
 <b>EKOVIA CONNECT</b><h1 id="title">Link your TV</h1>
-<p id="status" role="status">Scan the remote QR code in Ekovia TV settings (MediaForge on older versions) to begin.</p>
+<p id="status" role="status">Scan the remote QR code in Ekovia TV settings to begin.</p>
 <input type="password" autocomplete="off" aria-label="Manifest URL" placeholder="Paste manifest URL" id="link" hidden>
 <button id="send" hidden>Send to Ekovia TV</button>
 <button id="copy-pair" hidden>Copy pairing link</button>
@@ -125,7 +125,7 @@ history.replaceState(null,'','/');
 const field=document.querySelector('#link'),send=document.querySelector('#send'),msg=document.querySelector('#status');
 if(/^[012][a-f0-9]{64}$/.test(fragment)){
   const mode=fragment[0],raw=Uint8Array.from(fragment.slice(1).match(/../g),x=>parseInt(x,16));
-  document.querySelector('#title').textContent=['Connect MediaForge','Install catalogue','Install stream add-on'][mode];
+  document.querySelector('#title').textContent=['Connect Ekovia','Install catalogue','Install stream add-on'][mode];
   msg.textContent='Paste your trusted manifest link. Never enter a provider API key. Confirm on the TV within three minutes.';
   field.hidden=send.hidden=false;
   const copy=document.querySelector('#copy-pair');

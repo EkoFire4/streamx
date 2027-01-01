@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Link} from '../relay/worker.js';
-import {client} from '../relay/devices.js';
+import {client,devices} from '../relay/devices.js';
 
 test('one-use link, repeat deliveries, queue expiry and unlink',async()=>{
   new Function(client);
@@ -53,5 +53,20 @@ test('TV receipts follow the latest ciphertext and cannot overwrite a newer inst
     assert.equal(await (await run('status')).text(),tag+':'+outcome);
     assert.equal(db.get('session').data,undefined);
     previous=tag;
+  }
+});
+
+test('saved TV installs keep their mode IDs and explain each link type',()=>{
+  const html=devices('test');
+  assert.match(html,/<option value="0">Ekovia configuration<\/option>/);
+  assert.doesNotMatch(html,/MediaForge configuration/);
+  const fields={kind:{value:'0'},guide:{}};
+  const document={getElementById:id=>fields[id]??={},addEventListener(){}};
+  new Function('document','window','indexedDB',client)(document,{addEventListener(){}},{open:()=>({})});
+  assert.match(fields.guide.textContent,/private Ekovia/);
+  for(const [value,hint] of [['1',/HoneyForge/],['2',/stream add-on/]]){
+    fields.kind.value=value;
+    fields.kind.onchange();
+    assert.match(fields.guide.textContent,hint);
   }
 });

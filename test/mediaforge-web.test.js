@@ -119,7 +119,7 @@ test("Ekovia Connect links directly to saved TVs and retains the MediaForge serv
     const body = await response.text();
     assert.match(body, /<title>Ekovia Connect<\/title>/);
     assert.match(body, /Ekovia<\/h1>/);
-    assert.match(body, /send a MediaForge configuration/);
+    assert.match(body, /send an Ekovia configuration/);
     assert.match(body, /Install in Ekovia TV/);
     assert.equal(body.match(/id="mf-tv"/g).length, 1);
     const url = body.match(/href="([^"]+)"[^>]*>My TVs</)[1];
