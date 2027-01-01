@@ -1,0 +1,10 @@
+name = "ekovia-link"
+main = "alias.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+# Keep one pairing namespace and one rate limiter across both origins.
+[[services]]
+binding = "RELAY"
+service = "mediaforge-link"
