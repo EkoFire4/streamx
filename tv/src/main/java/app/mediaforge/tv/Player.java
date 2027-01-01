@@ -55,6 +55,7 @@ public final class Player extends Activity {
         view.setResizeMode(MODES[preference("picture",MODES.length)]);
     }
     private long position;
+    private double importedPercent;
     private String key,title;
     String playbackTitle(){return title==null?getString(R.string.app_name):title;}
     private boolean rendered,ended,smartChecked;
@@ -252,6 +253,7 @@ public final class Player extends Activity {
                 media=record.optString("media","");
             }
             JSONObject row=key==null?null:Library.find(this,Library.WATCH,key);
+            if(row!=null&&b==null)importedPercent=row.optDouble("traktPercent",0);
             if(row!=null)position=Math.max(0,row.optLong("position")-Timing.REWIND.millis(this));
         }catch(Exception ignored){}
         if(b!=null)position=b.getLong("position");
@@ -341,7 +343,14 @@ public final class Player extends Activity {
                     Providers.playback(getIntent().getStringExtra("provider"),true);}
                 public void onTracksChanged(androidx.media3.common.Tracks tracks){skips.chapters(tracks);}
                 public void onPlaybackStateChanged(int state){
-                    if(state==androidx.media3.common.Player.STATE_READY)skips.ready();
+                    if(state==androidx.media3.common.Player.STATE_READY){
+                        skips.ready();
+                        if(TraktProgress.valid(importedPercent)&&engine.isCurrentMediaItemSeekable()&&engine.getDuration()>0){
+                            long target=TraktProgress.position(importedPercent,engine.getDuration());
+                            importedPercent=0;
+                            engine.seekTo(Math.max(0,target-Timing.REWIND.millis(Player.this)));
+                        }
+                    }
                     ended=state==androidx.media3.common.Player.STATE_ENDED;
                     if(ended){checkpoint();checkNext();}else cancelNext();
                 }
