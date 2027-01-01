@@ -294,45 +294,78 @@ final class LiveTv {
         final List<LiveList.Channel> channels;
         final Dialog dialog=new Dialog(h,android.R.style.Theme_Material_NoActionBar_Fullscreen);
         final PlayerView view=new PlayerView(h);
-        final TextView banner=h.text("",16,Color.WHITE);
+        final LivePanel banner=new LivePanel(h);
         final ExoPlayer player=new ExoPlayer.Builder(h).setMediaSourceFactory(
             new DefaultMediaSourceFactory(source)).build();
         GuideScreen returnGuide;
         int index;
-        final Runnable hide=()->banner.setVisibility(View.GONE);
+        int previous=-1,cursor=-1,attempts;
+        boolean pending,closed,stalled;
+        final Runnable reconnect=()->{
+            if(!closed&&pending)start();
+        };
+        final Runnable reset=()->attempts=0;
+        final Runnable watchdog=()->{
+            if(!closed&&player.getPlaybackState()==Player.STATE_BUFFERING){
+                player.stop();
+                stalled=true;
+                scheduleRetry();
+            }
+        };
         Session(List<LiveList.Channel> list,int start){channels=list;index=start;}
         void open(){
             h.liveDialog=dialog;
             view.setUseController(false);view.setPlayer(player);
             view.setKeepScreenOn(true);
-            banner.setBackground(new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00111927,0xf2111927,0xff0a101c}));
-            banner.setMaxLines(3);
-            banner.setPadding(h.dp(28),h.dp(14),h.dp(28),h.dp(14));
             view.addView(banner,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
             dialog.setContentView(view);
             dialog.setOnDismissListener(d->{
-                banner.removeCallbacks(hide);
+                closed=true;cancelTimers();banner.stop();
                 player.removeListener(this);view.setPlayer(null);player.release();
                 if(h.liveDialog==dialog)h.liveDialog=null;
             });
             dialog.setOnKeyListener((d,k,event)->{
                 if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                if(cursor>=0){
+                    if(k==KeyEvent.KEYCODE_BACK){cursor=-1;info();return true;}
+                    if(k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_RIGHT||
+                        k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN){
+                        int step=(k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_UP)?-1:1;
+                        cursor=(cursor+step+channels.size())%channels.size();
+                        info();return true;
+                    }
+                    if(k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER){
+                        int target=cursor;cursor=-1;
+                        if(target==index)info();else tune(target);
+                        return true;
+                    }
+                }
                 if(event.getRepeatCount()>0)return true;
                 switch(k){
-                    case KeyEvent.KEYCODE_DPAD_UP:case KeyEvent.KEYCODE_CHANNEL_UP:tune(1);return true;
-                    case KeyEvent.KEYCODE_DPAD_DOWN:case KeyEvent.KEYCODE_CHANNEL_DOWN:tune(-1);return true;
+                    case KeyEvent.KEYCODE_DPAD_UP:case KeyEvent.KEYCODE_CHANNEL_UP:
+                        tune((index+1)%channels.size());return true;
+                    case KeyEvent.KEYCODE_DPAD_DOWN:case KeyEvent.KEYCODE_CHANNEL_DOWN:
+                        tune((index+channels.size()-1)%channels.size());return true;
+                    case KeyEvent.KEYCODE_DPAD_LEFT:
+                        if(previous>=0)tune(previous);else info();
+                        return true;
+                    case KeyEvent.KEYCODE_DPAD_RIGHT:
+                        if(channels.size()>1)cursor=index;
+                        info();return true;
                     case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_ENTER:
-                        if(player.getPlayerError()!=null||player.getPlaybackState()==Player.STATE_ENDED)tune(0);
+                        if(pending||stalled||player.getPlayerError()!=null||player.getPlaybackState()==Player.STATE_ENDED)tune(index);
                         else info();
                         return true;
-                    case KeyEvent.KEYCODE_BACK:dialog.dismiss();if(returnGuide!=null)returnGuide.draw(index);else browse(channels,index);return true;
+                    case KeyEvent.KEYCODE_BACK:
+                        dialog.dismiss();
+                        if(returnGuide!=null)returnGuide.draw(index);else browse(channels,index);
+                        return true;
                     default:return false;
                 }
             });
             player.setAudioAttributes(AudioAttributes.DEFAULT,true);
             player.addListener(this);
-            dialog.show();tune(0);
+            dialog.show();tune(index);
         }
         boolean recorded;
         @Override public void onRenderedFirstFrame(){
@@ -341,30 +374,82 @@ final class LiveTv {
                 remember(channels.get(index));
             }
         }
-        void tune(int delta){
+        void cancelTimers(){
+            h.ui.removeCallbacks(reconnect);h.ui.removeCallbacks(watchdog);h.ui.removeCallbacks(reset);
+            pending=false;
+        }
+        void tune(int target){
+            cursor=-1;
+            if(target!=index){previous=index;index=target;}
+            attempts=0;
+            start();
+        }
+        void start(){
+            cancelTimers();
+            stalled=false;
             recorded=false;
-            index=(index+delta+channels.size())%channels.size();
             player.setMediaItem(stream(channels.get(index).url));
             player.prepare();player.play();info();
         }
+        void scheduleRetry(){
+            if(closed||pending)return;
+            h.ui.removeCallbacks(watchdog);h.ui.removeCallbacks(reset);
+            if(attempts<3){
+                pending=true;
+                h.ui.postDelayed(reconnect,2000L<<attempts++);
+            }
+            info();
+        }
         void info(){
+            if(closed)return;
             int state=player.getPlaybackState();
             boolean ready=state==Player.STATE_READY;
-            banner.removeCallbacks(hide);
-            banner.setVisibility(View.VISIBLE);
-            String hint=player.getPlayerError()!=null?"Unavailable · OK to retry":
-                state==Player.STATE_ENDED?"Ended · OK to reload":ready?"Up / Down to switch · Back to channels":"Connecting…";
+            String hint;
+            if(pending)hint="Reconnecting   "+attempts+" / 3    ·    OK Retry now";
+            else if(stalled||player.getPlayerError()!=null)hint="Unavailable   ·   OK Retry";
+            else if(state==Player.STATE_ENDED)hint="Ended   ·   OK Reload";
+            else if(!ready)hint="Connecting…";
+            else hint=channels.size()==1?"Back Channels":"↑ ↓ Switch     ·     → Quick pick     ·     Back Channels"+
+                (previous<0?"":"     ·     ← "+channels.get(previous).name);
             LiveList.Channel c=channels.get(index);
             Format f=player.getVideoFormat();
             String resolution=ready&&f!=null&&f.height>0?"   /   "+f.height+"p":"";
             long time=System.currentTimeMillis();
             XmlGuide.Show current=guide==null?null:guide.at(guide.resolve(c),time,false);
             XmlGuide.Show next=guide==null?null:guide.at(guide.resolve(c),time,true);
-            String show=current==null?"":"\n"+current.title+"   "+current.progress(time)+"%"+(next==null?"":"    ·    Next   "+next.title);
-            banner.setText((starred(c)?"★  ":"")+(index+1)+"   "+c.name+"   "+c.group+resolution+show+"\n"+hint);
-            if(ready)banner.postDelayed(hide,3500);
+            String heading=(starred(c)?"★  ":"")+(index+1)+"   "+c.name+
+                (c.group.isEmpty()?"":"    /    "+c.group)+resolution;
+            banner.show(channels,index,cursor,heading,hint,current,next,ready);
         }
-        public void onPlaybackStateChanged(int state){info();}
-        public void onPlayerError(PlaybackException error){info();}
+        @Override public void onPlaybackStateChanged(int state){
+            if(closed)return;
+            h.ui.removeCallbacks(watchdog);h.ui.removeCallbacks(reset);
+            if(state==Player.STATE_BUFFERING)h.ui.postDelayed(watchdog,25000);
+            if(state==Player.STATE_READY){
+                pending=false;h.ui.removeCallbacks(reconnect);
+                h.ui.postDelayed(reset,30000);
+            }
+            info();
+        }
+        @Override public void onPlayerError(PlaybackException error){
+            if(retryable(error))scheduleRetry();
+            else info();
+        }
+    }
+    static boolean retryable(PlaybackException error){
+        switch(error.errorCode){
+            case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED:
+            case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT:
+            case PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW:
+            case PlaybackException.ERROR_CODE_TIMEOUT:return true;
+            case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS:
+                for(Throwable t=error;t!=null;t=t.getCause()){
+                    if(t instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException){
+                        int status=((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)t).responseCode;
+                        return status==408||status>=500&&status<=599;
+                    }
+                }
+            default:return false;
+        }
     }
 }
