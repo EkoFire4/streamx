@@ -566,23 +566,33 @@ public final class Home extends Activity {
         return cap>0?"No known sizes within your limit. Check Settings.":"No compatible sources. Try another provider.";
     }
     void showSources(String title,String message,JSONArray list,List<String> hints,int selected,Runnable refresh,String id){
-        showSources(title,message,list,hints,selected,refresh,id,false);
+        showSources(title,message,list,hints,selected,refresh,id,false,false);
     }
-    private void showSources(String title,String message,JSONArray list,List<String> hints,int selected,Runnable refresh,String id,boolean smallest){
+    private void showSources(String title,String message,JSONArray list,List<String> hints,int selected,Runnable refresh,String id,boolean smallest,boolean englishOnly){
         screen(title,message);
         List<Integer> order=new ArrayList<>();
         boolean known=false;
+        int tagged=0;
         for(int i=0;i<list.length();i++){
+            JSONObject source=list.optJSONObject(i);
+            boolean english=SourcePolicy.englishAudio(clean(source.optString("file")+" "+source.optString("label")));
+            if(english)tagged++;
+            if(englishOnly&&!english)continue;
             order.add(i);
-            known|=list.optJSONObject(i).optLong("size")>0;
+            known|=source.optLong("size")>0;
         }
+        if(englishOnly)status.setText(tagged+" of "+list.length()+" sources tagged with English audio");
         if(smallest)Collections.sort(order,(a,b)->{
             long x=list.optJSONObject(a).optLong("size"),y=list.optJSONObject(b).optLong("size");
             return Long.compare(x>0?x:Long.MAX_VALUE,y>0?y:Long.MAX_VALUE);
         });
         if(known&&order.size()>1){
             button(content,smallest?"Restore original order":"Smallest first",
-                ()->showSources(title,message,list,hints,-1,refresh,id,!smallest));
+                ()->showSources(title,message,list,hints,-1,refresh,id,!smallest,englishOnly));
+        }
+        if(tagged>0&&tagged<list.length()){
+            button(content,englishOnly?"Show all sources":"English audio tags only · "+tagged,
+                ()->showSources(title,message,list,hints,-1,refresh,id,smallest,!englishOnly));
         }
         for(int index:order){
             JSONObject source=list.optJSONObject(index);
@@ -594,7 +604,7 @@ public final class Home extends Activity {
             }
             String row=(detail.isEmpty()?"":detail+"\n")+clean(source.optString("label"));
             TextView b=button(content,row,()->go(
-                ()->showSources(title,message,list,hints,index,refresh,id,smallest),
+                ()->showSources(title,message,list,hints,index,refresh,id,smallest,englishOnly),
                 ()->actions(id,title,source)));
             if(index==(selected<0?order.get(0):selected))b.requestFocus();
         }

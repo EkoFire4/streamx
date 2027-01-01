@@ -299,3 +299,6 @@ Ekovia is the TV app. MediaForge remains the service name in Settings. Install o
 
 ### Ekovia 4.42.0
 Choose Connect Ekovia in Settings to use your existing private MediaForge link. Keep the app installed when updating. The older update URL and package identity remain valid.
+
+### English audio tags (4.43.0)
+Press Up from the first source to filter by English audio when only some results have that tag. Provider labels and filenames may be incomplete. Show all sources restores untagged files. The filter works with Smallest first and resets on refresh.
