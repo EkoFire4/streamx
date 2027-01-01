@@ -41,4 +41,24 @@ public class SourceReturnTest {
             });
         }
     }
+    @Test public void englishFilterCombinesWithSizeAndBack()throws Exception{
+        JSONArray rows=new JSONArray()
+            .put(new JSONObject().put("label","English subtitles").put("size",1))
+            .put(new JSONObject().put("label","English audio").put("size",500))
+            .put(new JSONObject().put("label","Small").put("file","Movie.ENG.AAC.mp4").put("size",100));
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                h.showSources("Test","Choose",rows,Arrays.asList("","",""),0,()->fail(),"tt1234567");
+                h.content.getChildAt(2).performClick();
+                h.content.getChildAt(3).performClick();
+                assertEquals(7,h.content.getChildCount());
+                assertTrue(((android.widget.TextView)h.content.findFocus()).getText().toString().endsWith("Small"));
+                h.content.getChildAt(5).performClick();
+                h.onBackPressed();
+                assertSame(h.content.getChildAt(5),h.content.findFocus());
+                h.content.getChildAt(3).performClick();
+                assertTrue(((android.widget.TextView)h.content.findFocus()).getText().toString().endsWith("English subtitles"));
+            });
+        }
+    }
 }

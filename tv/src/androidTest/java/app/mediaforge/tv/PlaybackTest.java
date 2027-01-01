@@ -358,6 +358,16 @@ public class PlaybackTest {
             screen.onActivity(a->assertEquals(android.view.Gravity.LEFT,
                 a.menu.dialog.getWindow().getAttributes().gravity&android.view.Gravity.HORIZONTAL_GRAVITY_MASK));
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);inst.waitForIdleSync();
+            // Moving the panel can schedule a later layout even after the input queue idles.
+            boolean[] laidOut={false};
+            for(int i=0;i<100&&!laidOut[0];i++){
+                screen.onActivity(a->{
+                    var decor=a.menu.dialog.getWindow().getDecorView();
+                    laidOut[0]=decor.hasWindowFocus()&&decor.isLaidOut()&&!decor.isLayoutRequested();
+                });
+                if(!laidOut[0])Thread.sleep(50);
+            }
+            assertTrue("Playback panel did not finish layout after moving right",laidOut[0]);
             screen.onActivity(a->{
                 assertTrue("Playback menu did not open",a.menu.dialog.isShowing());
                 ListView panel=a.menu.dialog.findViewById(android.R.id.list);

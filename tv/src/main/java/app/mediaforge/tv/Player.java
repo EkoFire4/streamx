@@ -330,7 +330,7 @@ public final class Player extends Activity {
                         getIntent().putExtra("url",current).putStringArrayListExtra("backups",urls);
                         Toast.makeText(Player.this,"Trying another source at "+Library.clock(ms),Toast.LENGTH_SHORT).show();
                     }
-                    public void exhausted(){playbackFailed();}
+                    public void exhausted(){playbackFailed(engine.getPlayerError());}
                 },Timing.STALL.millis(this),getSharedPreferences("prefs",0).getBoolean("repeatStalls",false));
             }
             engine.addListener(new androidx.media3.common.Player.Listener(){
@@ -355,7 +355,7 @@ public final class Player extends Activity {
                     if(ended){checkpoint();checkNext();}else cancelNext();
                 }
                 public void onPlayerError(PlaybackException error){
-                    if(recovery==null)playbackFailed();
+                    if(recovery==null)playbackFailed(error);
                 }
             });
             rendered=false;view.postDelayed(tick,15000);
@@ -363,9 +363,11 @@ public final class Player extends Activity {
             external.start();
         }catch(Exception e){finish();}
     }
-    private void playbackFailed(){
+    private void playbackFailed(PlaybackException error){
         Providers.playback(getIntent().getStringExtra("provider"),false);
-        Toast.makeText(this,"Playback failed. Choose another source or check your connection.",Toast.LENGTH_LONG).show();
+        String reason=PlaybackFailure.describe(error);
+        setResult(RESULT_CANCELED,new android.content.Intent().putExtra("failure",reason));
+        Toast.makeText(this,reason,Toast.LENGTH_LONG).show();
         finish();
     }
     protected void onSaveInstanceState(Bundle b){b.putLong("position",engine==null?position:engine.getCurrentPosition());super.onSaveInstanceState(b);}

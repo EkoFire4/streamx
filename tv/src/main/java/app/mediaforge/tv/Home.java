@@ -441,6 +441,7 @@ public final class Home extends Activity {
         if(!Profiles.unlocked){profiles.choose();return;}
         if(result!=RESULT_OK||data==null){
             if(visibleLanding!=null)visibleLanding.restore();
+            else if(status!=null&&data!=null&&data.hasExtra("failure"))status.setText(data.getStringExtra("failure"));
             return;
         }
         String job=data.getStringExtra("job"),id=data.getStringExtra("media");
@@ -451,8 +452,18 @@ public final class Home extends Activity {
             quick(id,title,streak);
         }
     }
-    void play(String id,String title,JSONObject stream){
-        launchPlayer(new Intent(this,Player.class).putExtra("media",id).putExtra("title",title).putExtra("provider",stream.optString("provider")).putExtra("url",stream.optString("url")));
+    static Intent withBackups(Intent intent,JSONArray list,List<Integer> order,int selected){
+        ArrayList<String> urls=new ArrayList<>(),providers=new ArrayList<>();
+        String first=list.optJSONObject(selected).optString("url");
+        for(int index:order){
+            JSONObject item=list.optJSONObject(index);
+            String url=item.optString("url");
+            if(url.equals(first)||urls.contains(url)||url.length()>8192||!Addons.https(url))continue;
+            urls.add(url);
+            providers.add(item.optString("provider"));
+            if(urls.size()==3)break;
+        }
+        return intent.putStringArrayListExtra("backups",urls).putStringArrayListExtra("backupProviders",providers);
     }
     void quick(String id,String title){quick(id,title,0);}
     private void quick(String id,String title,int streak){
@@ -566,23 +577,33 @@ public final class Home extends Activity {
         return cap>0?"No known sizes within your limit. Check Settings.":"No compatible sources. Try another provider.";
     }
     void showSources(String title,String message,JSONArray list,List<String> hints,int selected,Runnable refresh,String id){
-        showSources(title,message,list,hints,selected,refresh,id,false);
+        showSources(title,message,list,hints,selected,refresh,id,false,false);
     }
-    private void showSources(String title,String message,JSONArray list,List<String> hints,int selected,Runnable refresh,String id,boolean smallest){
+    private void showSources(String title,String message,JSONArray list,List<String> hints,int selected,Runnable refresh,String id,boolean smallest,boolean englishOnly){
         screen(title,message);
         List<Integer> order=new ArrayList<>();
         boolean known=false;
+        int tagged=0;
         for(int i=0;i<list.length();i++){
+            JSONObject source=list.optJSONObject(i);
+            boolean english=SourcePolicy.englishAudio(clean(source.optString("file")+" "+source.optString("label")));
+            if(english)tagged++;
+            if(englishOnly&&!english)continue;
             order.add(i);
-            known|=list.optJSONObject(i).optLong("size")>0;
+            known|=source.optLong("size")>0;
         }
+        if(englishOnly)status.setText(tagged+" of "+list.length()+" sources tagged with English audio");
         if(smallest)Collections.sort(order,(a,b)->{
             long x=list.optJSONObject(a).optLong("size"),y=list.optJSONObject(b).optLong("size");
             return Long.compare(x>0?x:Long.MAX_VALUE,y>0?y:Long.MAX_VALUE);
         });
         if(known&&order.size()>1){
             button(content,smallest?"Restore original order":"Smallest first",
-                ()->showSources(title,message,list,hints,-1,refresh,id,!smallest));
+                ()->showSources(title,message,list,hints,-1,refresh,id,!smallest,englishOnly));
+        }
+        if(tagged>0&&tagged<list.length()){
+            button(content,englishOnly?"Show all sources":"English audio tags only · "+tagged,
+                ()->showSources(title,message,list,hints,-1,refresh,id,smallest,!englishOnly));
         }
         for(int index:order){
             JSONObject source=list.optJSONObject(index);
@@ -594,16 +615,22 @@ public final class Home extends Activity {
             }
             String row=(detail.isEmpty()?"":detail+"\n")+clean(source.optString("label"));
             TextView b=button(content,row,()->go(
-                ()->showSources(title,message,list,hints,index,refresh,id,smallest),
-                ()->actions(id,title,source)));
+                ()->showSources(title,message,list,hints,index,refresh,id,smallest,englishOnly),
+                ()->actions(id,title,list,order,index)));
             if(index==(selected<0?order.get(0):selected))b.requestFocus();
         }
         TextView reload=button(content,"Refresh sources",refresh);
         if(list.length()==0)reload.requestFocus();
     }
-    void actions(String media,String title,JSONObject s){
+    void actions(String media,String title,JSONArray list,List<Integer> order,int index){
+        JSONObject s=list.optJSONObject(index);
         screen(title,clean(s.optString("label")));
-        button(content,"▶   Play now",()->play(media,title,s)).requestFocus();
+        Intent play=new Intent(this,Player.class).putExtra("media",media).putExtra("title",title)
+            .putExtra("provider",s.optString("provider")).putExtra("url",s.optString("url"));
+        button(content,"▶   Play now",()->launchPlayer(new Intent(play))).requestFocus();
+        Intent fallback=withBackups(new Intent(play),list,order,index);
+        int count=fallback.getStringArrayListExtra("backups").size();
+        if(count>0)button(content,"Play with "+count+(count==1?" backup":" backups"),()->launchPlayer(new Intent(fallback)));
         if(Providers.downloadable(s)){
             button(content,"↓   Download for offline viewing",()->{
                 try{enqueue(Collections.singletonList(new JSONObject(s.toString()).put("title",title)));}
