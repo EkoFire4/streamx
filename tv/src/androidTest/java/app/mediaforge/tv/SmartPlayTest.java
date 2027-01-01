@@ -15,6 +15,25 @@ public class SmartPlayTest {
     JSONObject source(String path,String label,long bytes)throws Exception{
         return new JSONObject().put("url","https://example.org/"+path).put("label",label).put("size",bytes);
     }
+    @Test public void bandwidthRankingKeepsFallbacksAndPreferences()throws Exception{
+        SourcePolicy normal=new SourcePolicy("2160p","2 GB",true);
+        JSONArray input=new JSONArray().put(source("4k","2160p",1500000000))
+            .put(source("dub","720p English audio",900000000)).put(source("720","720p",600000000))
+            .put(source("big","720p English audio",3000000000L));
+        JSONArray ranked=normal.forBandwidth(6000000).rank(input);
+        assertEquals(3,ranked.length());
+        assertEquals("720p English audio",ranked.getJSONObject(0).getString("label"));
+        assertEquals("2160p",normal.rank(input).getJSONObject(0).getString("label"));
+        assertEquals(480,normal.forBandwidth(3999999).preferred);
+        assertEquals(1080,normal.forBandwidth(10000000).preferred);
+        assertSame(normal,normal.forBandwidth(30000000));
+        assertSame(normal,normal.forBandwidth(PlaybackBandwidth.fresh(1000000,900001)));
+        assertEquals(1000000,PlaybackBandwidth.fresh(1000000,900000));
+        SourcePolicy ordered=new SourcePolicy("Provider order","Unlimited");
+        assertSame(ordered,ordered.forBandwidth(1000000));
+        SourcePolicy low=new SourcePolicy("480p","Unlimited");
+        assertSame(low,low.forBandwidth(9000000));
+    }
     @Test public void englishAudioRankingRetainsFallbacks()throws Exception{
         JSONArray input=new JSONArray().put(source("subs","1080p English subtitles",100))
             .put(source("dub","1080p English audio",200))

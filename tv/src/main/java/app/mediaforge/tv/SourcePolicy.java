@@ -26,6 +26,12 @@ final class SourcePolicy {
         preferred=height(resolution);
         cap=limit.endsWith(" GB")?Long.parseLong(limit.split(" ")[0])*1000000000L:0;
     }
+    SourcePolicy forBandwidth(long bps){
+        // Resolution is a proxy when add-ons supply no bitrate or duration.
+        int target=bps<4000000?480:bps<10000000?720:bps<30000000?1080:2160;
+        if(bps<=0||preferred<=target)return this;
+        return new SourcePolicy(target+"p",cap==0?"Unlimited":cap/1000000000L+" GB",english);
+    }
     static int height(String label){
         Matcher m=PIXELS.matcher(label);
         if(!m.find())return 0;
