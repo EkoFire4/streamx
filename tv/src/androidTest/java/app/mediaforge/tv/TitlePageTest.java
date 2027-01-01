@@ -164,4 +164,33 @@ public class TitlePageTest {
             });
         }
     }
+    @Test public void findEpisodesAcrossSeasons()throws Exception{
+        JSONArray rows=new JSONArray("[{season:0,episode:3,name:'Extra'},{season:1,episode:3,title:'Pilot'},"
+            +"{season:2,episode:3,title:'The Return'}]");
+        TitlePage page=new TitlePage(null,"tt1234567","series","Test");
+        page.index(rows);
+        java.util.Set<String> watched=java.util.Collections.singleton("tt1234567:1:3");
+        assertEquals(3,page.matches("E03",false,watched).size());
+        assertEquals(0,page.matches("S00E03",false,watched).get(0).season);
+        assertEquals(2,page.matches("RETURN",false,watched).get(0).season);
+        assertTrue(page.matches("Return",true,watched).isEmpty());
+        assertEquals("S2 E3",page.matches("2x03",true,watched).get(0).label);
+        assertEquals(1,page.matches("pilot",true,watched).size());
+        assertTrue(page.matches("S02E30",false,watched).isEmpty());
+    }
+    @Test public void findEpisodeRestoresQuery()throws Exception{
+        JSONArray rows=new JSONArray();
+        for(int i=1;i<=31;i++)rows.put(new JSONObject().put("season",2).put("episode",i));
+        JSONObject data=new JSONObject().put("videos",rows);
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                TitlePage page=new TitlePage(h,"tt1234567","series","Test");
+                page.meta=data;page.index(rows);page.episodeSearch("S02E29");
+                h.content.getChildAt(3).performClick();
+                assertEquals("tt1234567:2:29",h.getCurrentFocus().getTag());
+                h.onBackPressed();
+                assertEquals("S02E29",((TextView)h.getCurrentFocus()).getText().toString());
+            });
+        }
+    }
 }
