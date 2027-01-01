@@ -160,7 +160,14 @@ public final class Home extends Activity {
         TextView t=text(value,15,WHITE);selectable(t,action);
         // ScrollView can consume vertical navigation when the next item is
         // outside its viewport. Route adjacent menu rows explicitly.
-        if(parent==content)t.setOnKeyListener((view,key,event)->{
+        if(parent==content)t.setOnKeyListener(verticalKeys(parent));
+        t.setTypeface(Typeface.create("sans-serif-medium",0));t.setGravity(Gravity.CENTER_VERTICAL);t.setMinHeight(dp(43));
+        t.setPadding(dp(14),dp(8),dp(14),dp(8));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(parent.getOrientation()==0?-2:-1,-2);
+        p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(t,p);return t;
+    }
+    View.OnKeyListener verticalKeys(LinearLayout parent){
+        return (view,key,event)->{
             if(event.getAction()!=KeyEvent.ACTION_DOWN||
                 (key!=KeyEvent.KEYCODE_DPAD_DOWN&&key!=KeyEvent.KEYCODE_DPAD_UP))return false;
             int step=key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1;
@@ -171,11 +178,7 @@ public final class Home extends Activity {
             if(!next.requestFocus())return false;
             next.requestRectangleOnScreen(new Rect(0,0,next.getWidth(),next.getHeight()));
             return true;
-        });
-        t.setTypeface(Typeface.create("sans-serif-medium",0));t.setGravity(Gravity.CENTER_VERTICAL);t.setMinHeight(dp(43));
-        t.setPadding(dp(14),dp(8),dp(14),dp(8));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(parent.getOrientation()==0?-2:-1,-2);
-        p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(t,p);return t;
+        };
     }
     Landing visibleLanding;
     void screen(String title,String subtitle){

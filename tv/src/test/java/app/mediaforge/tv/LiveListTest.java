@@ -17,6 +17,14 @@ public class LiveListTest {
         assertEquals("https://example.org/list/feed.m3u8",rows.get(0).url);
         assertEquals("",rows.get(1).group);
     }
+    @Test public void xtreamEncodesCredentialsAndSkipsVod()throws Exception{
+        String url=LiveList.xtream("https://example.org:8443/","user+a","p&=?");
+        assertEquals("https://example.org:8443/get.php?username=user%2Ba&password=p%26%3D%3F&type=m3u_plus&output=m3u8",url);
+        for(String bad:new String[]{"http://example.org","https://x@y.org","https://example.org?x"})
+            assertThrows(IllegalArgumentException.class,()->LiveList.xtream(bad,"user","pass"));
+        String body="#EXTM3U\n#EXTINF:-1,Movie\n/movie/a.mp4\n#EXTINF:-1,News\n/live/a.m3u8";
+        assertEquals("News",LiveList.parse(body.getBytes(),url).get(0).name);
+    }
     @Test public void hlsIsOneChannel(){
         for(String tag:new String[]{"#EXT-X-TARGETDURATION:6","#EXT-X-STREAM-INF:BANDWIDTH=500000"})
             assertEquals(BASE,LiveList.parse(("#EXTM3U\n"+tag+"\npart.ts").getBytes(),BASE).get(0).url);

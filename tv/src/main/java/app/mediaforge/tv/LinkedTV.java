@@ -133,8 +133,10 @@ final class LinkedTV {
             String host;
             if(mode==0){Rules.account(link);host=android.net.Uri.parse(Rules.BASE).getHost();}
             else if(mode==1||mode==2)host=new java.net.URI(Addons.base(link)).getHost();
+            else if(mode==3&&LiveList.secure(link))host=new java.net.URI(link).getHost();
             else throw new java.io.IOException();
-            String name=new String[]{"Ekovia configuration","catalogue","stream add-on"}[mode];
+            String profile=Profiles.active;
+            String name=new String[]{"Ekovia configuration","catalogue","stream add-on","Live TV playlist"}[mode];
             String action=mode==2?"Add a stream source":"Replace the active "+name;
             h.pairingDialog=new AlertDialog.Builder(h).setTitle("Incoming "+name)
                 .setMessage(action+" from "+host+"? Only approve requests you sent.")
@@ -147,7 +149,11 @@ final class LinkedTV {
                         boolean ok=false;
                         try{
                             if(saved.equals(Vault.read(h,SLOT))){
-                                h.verifyInstall(mode,link);
+                                if(mode==3){
+                                    LiveTv.fetch(link);
+                                    if(!saved.equals(Vault.read(h,SLOT)))throw new java.io.IOException();
+                                    Vault.save(h,Profiles.shelf(profile,"live-playlist"),link);
+                                }else h.verifyInstall(mode,link);
                                 ok=true;
                             }
                         }catch(Exception ignored){}
@@ -156,7 +162,7 @@ final class LinkedTV {
                         catch(Exception unavailable){if(!h.pool.isShutdown())report(channel,tag,installed?"saved":"failed");}
                         h.ui.post(()->{
                             busy=false;
-                            notifyUser(installed?"Saved "+name+".":"Could not verify or save. Check the link and send again.");
+                            notifyUser(installed?"Saved "+name+(mode==3?". Reopen Live TV.":"."):"Could not verify or save. Check the link and send again.");
                             if(installed&&active&&Profiles.unlocked&&h.visibleLanding!=null)h.landing();
                         });
                     });
