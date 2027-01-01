@@ -68,7 +68,11 @@ public class SourceReturnTest {
             screen.onActivity(h->{
                 h.showSources("Test","Choose",rows,Collections.singletonList("1080p"),0,()->fail(),"tt1234567");
                 android.widget.TextView button=(android.widget.TextView)h.content.findFocus();
+                assertEquals(4,button.getMaxLines());
+                assertEquals("Source 1 of 1",h.status.getText().toString());
+                h.content.getChildAt(3).requestFocus();
                 assertEquals(2,button.getMaxLines());
+                button.requestFocus();
                 String text=button.getText().toString();
                 assertTrue(text.startsWith("Ekovia  ·  "));
                 assertTrue(text.endsWith("1080p\nTitle extended details"));

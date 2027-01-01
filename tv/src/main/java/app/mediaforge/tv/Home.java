@@ -632,7 +632,9 @@ public final class Home extends Activity {
             button(content,englishOnly?"Show all sources":"English audio tags only · "+tagged,
                 ()->showSources(title,message,list,hints,-1,refresh,id,smallest,!englishOnly));
         }
+        int position=0;
         for(int index:order){
+            int number=++position;
             JSONObject source=list.optJSONObject(index);
             String detail=hints.get(index);
             String provider=clean(Providers.displayName(source.optString("provider")));
@@ -658,6 +660,18 @@ public final class Home extends Activity {
                 styled.setSpan(new android.text.style.RelativeSizeSpan(.86f),detail.length()+1,row.length(),0);
                 b.setText(styled);
             }
+            View.OnFocusChangeListener highlight=b.getOnFocusChangeListener();
+            b.setOnFocusChangeListener((v,focused)->{
+                highlight.onFocusChange(v,focused);
+                b.setMaxLines(focused?4:2);
+                if(focused){
+                    status.setText("Source "+number+" of "+order.size()+(smallest?"   ·   Smallest first":"")
+                        +(englishOnly?"   ·   English audio tags":""));
+                    b.post(()->{
+                        if(b.hasFocus())b.requestRectangleOnScreen(new Rect(0,0,b.getWidth(),b.getHeight()));
+                    });
+                }else status.setText(englishOnly?order.size()+" sources tagged with English audio":message);
+            });
             if(index==(selected<0?order.get(0):selected))b.requestFocus();
         }
         TextView reload=button(content,"Refresh sources",refresh);
