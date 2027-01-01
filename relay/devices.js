@@ -8,6 +8,7 @@ button{background:#ffcc72;color:#191710;font-weight:bold;border:none;cursor:poin
 small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb9b;overflow-wrap:anywhere}label{display:block}#guide{display:block;margin:0 0 14px} :focus-visible{outline:3px solid #ffcc72;outline-offset:3px}
 </style>
 <b>EKOVIA CONNECT</b><h1>Send to TV</h1>
+<p id="previous" hidden>Already linked a TV? <a style="color:#ffd284" href="https://mediaforge-link.ekoile123.workers.dev/devices" rel="noreferrer">Open previously saved TVs</a> or link it here once.</p>
 <section id="sendBox" hidden>
 <label>Saved TV<select id="tv"></select></label>
 <label>Install<select id="kind"><option value="0">Ekovia configuration</option><option value="1">Catalogue</option><option value="2">Stream add-on</option></select></label>
@@ -37,6 +38,7 @@ function guide(){
     'Paste the manifest from your stream add-on provider.'
   ][el('kind').value];
 }
+if(window.location?.origin==='https://ekovia-link.ekoile123.workers.dev')el('previous').hidden=false;
 el('kind').onchange=guide;
 guide();
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
@@ -166,7 +168,10 @@ el('forget').onclick=async()=>{
 };
 el('send').onclick=async()=>{
   const s=selected(),kind=el('kind').value;
-  const url=el('manifest').value.trim().replace(/^(stremio|nuvio):\/\//,'https://');
+  let url=el('manifest').value.trim().replace(/^(stremio|nuvio):\/\//,'https://');
+  // Older TVs only recognise the original configuration host.
+  if(kind==='0'&&url.startsWith('https://ekovia.ekoile123.workers.dev/u-'))
+    url=url.replace('https://ekovia.', 'https://mediaforge.');
   if(!s||!['0','1','2'].includes(kind))return;
   if(kind==='0'?!/^https:\/\/mediaforge\.ekoile123\.workers\.dev\/u-[a-f0-9]{64}\/manifest\.json$/.test(url):
       !/^https:\/\/[^\s@/?#]+\/[^\s?#]*manifest\.json$/.test(url)||!url.endsWith('/manifest.json'))
@@ -185,7 +190,7 @@ el('send').onclick=async()=>{
   }catch{msg('Unable to send. Please try again.');}
   finally{el('send').disabled=false;}
 };
-const allowed=['https://mediaforge.ekoile123.workers.dev','https://honeyforge.vercel.app'];
+const allowed=['https://mediaforge.ekoile123.workers.dev','https://honeyforge.vercel.app','https://ekovia.ekoile123.workers.dev'];
 if(window.opener&&location.hash==='#install'){
   const source=window.opener;
   const receive=e=>{

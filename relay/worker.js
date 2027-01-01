@@ -139,7 +139,10 @@ if(/^[012][a-f0-9]{64}$/.test(fragment)){
     };
   }
   send.onclick=async()=>{
-    const text=field.value.trim(),bytes=new TextEncoder().encode(text);
+    let text=field.value.trim();
+    if(mode==='0'&&text.startsWith('https://ekovia.ekoile123.workers.dev/u-'))
+      text=text.replace('https://ekovia.','https://mediaforge.');
+    const bytes=new TextEncoder().encode(text);
     if(bytes.length>32000||!(/^(https|stremio):\\/\\/.+\\/manifest[.]json$/.test(text)||(mode==='0'&&/^[a-f0-9]{64}$/.test(text)))){
       msg.textContent='Check the manifest link and try again.';return;
     }

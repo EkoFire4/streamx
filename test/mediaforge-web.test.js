@@ -131,3 +131,16 @@ test("Ekovia Connect links directly to saved TVs and retains the MediaForge serv
     }
   }
 });
+
+test('Ekovia setup opens the new TV origin and offers access to browser-local legacy TVs', async () => {
+  const res = await web.fetch(new Request('https://ekovia.ekoile123.workers.dev/'), {
+    ADDON: {fetch:()=>new Response(page(true))}
+  });
+  const url = (await res.text()).match(/href="([^"]+)"[^>]*>My TVs</)[1];
+  assert.equal(url,'https://ekovia-link.ekoile123.workers.dev/devices');
+  const {default:alias}=await import('../relay/alias.js');
+  const devices=await alias.fetch(new Request(url),{RELAY:relay});
+  assert.ok((await devices.text()).includes('Open previously saved TVs'));
+  const denied=await alias.fetch(new Request(new URL('/link',url),{method:'POST',headers:{Origin:'https://example.org'}}),{RELAY:relay});
+  assert.equal(denied.status,403);
+});
