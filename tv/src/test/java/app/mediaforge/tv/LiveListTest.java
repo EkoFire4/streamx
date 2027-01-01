@@ -25,6 +25,12 @@ public class LiveListTest {
         String body="#EXTM3U\n#EXTINF:-1,Movie\n/movie/a.mp4\n#EXTINF:-1,News\n/live/a.m3u8";
         assertEquals("News",LiveList.parse(body.getBytes(),url).get(0).name);
     }
+    @Test public void guideUsesOnlyXtreamCredentials()throws Exception{
+        assertEquals("https://example.org/sub/xmltv.php?username=a&password=x%26y",
+            XmlGuide.automatic(LiveList.xtream("https://example.org/sub","a","x&y")));
+        assertNull(XmlGuide.automatic("https://example.org/feed.m3u"));
+        assertNull(XmlGuide.automatic("http://example.org/get.php?username=a&password=x"));
+    }
     @Test public void hlsIsOneChannel(){
         for(String tag:new String[]{"#EXT-X-TARGETDURATION:6","#EXT-X-STREAM-INF:BANDWIDTH=500000"})
             assertEquals(BASE,LiveList.parse(("#EXTM3U\n"+tag+"\npart.ts").getBytes(),BASE).get(0).url);

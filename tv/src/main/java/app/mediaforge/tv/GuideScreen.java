@@ -1,0 +1,144 @@
+package app.mediaforge.tv;
+
+import android.graphics.Typeface;
+import android.text.TextUtils;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import static app.mediaforge.tv.Home.*;
+
+final class GuideScreen {
+    private final Home h;
+    private final String key;
+    private final LiveTv live;
+    private final List<LiveList.Channel> rows;
+    private final int initial;
+    private String automatic;
+    private final java.text.DateFormat clock;
+    private static final int PAGE=30;
+    GuideScreen(Home h,String playlist,LiveTv live,List<LiveList.Channel> channels,int index){
+        this.h=h;this.key=playlist+"-xmltv";this.live=live;rows=channels;initial=index;
+        clock=android.text.format.DateFormat.getTimeFormat(h);
+        try{automatic=XmlGuide.automatic(Vault.read(h,playlist));}catch(Exception ignored){}
+    }
+    void open(){
+        if(live.guide!=null){draw(initial);return;}
+        try{
+            String url=Vault.read(h,key);
+            if(url==null)url=automatic;
+            if(url==null)edit("Add your provider’s XMLTV or XMLTV.gz link.");
+            else load(url,false,initial);
+        }catch(Exception e){edit("Could not open the saved guide.");}
+    }
+    void edit(String message){
+        h.screen("Programme guide",message);
+        EditText field=h.input("Private HTTPS XMLTV link",true);
+        h.button(h.content,"Verify and save",()->{
+            String url=field.getText().toString().trim();
+            if(!LiveList.secure(url)){h.status.setText("Enter a final HTTPS link.");return;}
+            field.setText("");load(url,true,initial);
+        });
+        if(automatic!=null)h.button(h.content,"Use Xtream guide",()->load(automatic,true,initial));
+        h.button(h.content,"Forget custom guide",()->{
+            try{Vault.save(h,key,null);live.guide=null;h.onBackPressed();}
+            catch(Exception e){h.problem(e);}
+        });
+        h.button(h.content,"Browse without listings",()->draw(initial)).requestFocus();
+    }
+    void load(String url,boolean save,int index){
+        h.screen("TV guide","Matching listings to your channels…");
+        h.button(h.content,"Cancel",h::onBackPressed).requestFocus();
+        int rev=h.revision;
+        Set<String> ids=new HashSet<>();
+        for(LiveList.Channel c:live.all)if(!c.guideId.isEmpty())ids.add(c.guideId);
+        if(ids.isEmpty()){edit("No tvg-id tags in this playlist. Channels are still available.");return;}
+        h.pool.execute(()->{
+            try{
+                XmlGuide result=XmlGuide.fetch(url,ids);
+                h.runOnUiThread(()->{
+                    if(h.revision!=rev)return;
+                    if(result.listings.isEmpty()){edit("No matching programmes in the next six hours. Check channel IDs.");return;}
+                    try{
+                        if(save)Vault.save(h,key,url.equals(automatic)?null:url);
+                        live.guide=result;draw(index);
+                    }catch(Exception e){h.problem(e);}
+                });
+            }catch(Exception e){
+                h.runOnUiThread(()->{if(h.revision==rev)edit("Guide unavailable. Check the link, XMLTV format and 64 MiB limit.");});
+            }
+        });
+    }
+    private TextView cell(LinearLayout parent,int weight,int size){
+        TextView t=h.text("",size,WHITE);
+        t.setSingleLine();t.setEllipsize(TextUtils.TruncateAt.END);
+        parent.addView(t,new LinearLayout.LayoutParams(0,-2,weight));return t;
+    }
+    void draw(int index){
+        int start=index/PAGE*PAGE,end=Math.min(start+PAGE,rows.size());
+        h.screen("TV guide",(start+1)+"–"+end+" of "+rows.size()+"    ·    OK to watch    ·    Back to channels");
+        LinearLayout tools=h.line(true);h.content.addView(tools);
+        h.compactAction(h.button(tools,"Guide settings",()->edit("Use an HTTPS XMLTV feed with matching channel IDs.")));
+        h.compactAction(h.button(tools,"Refresh",()->{
+            try{
+                String url=Vault.read(h,key);
+                if(url==null)url=automatic;
+                if(url==null)edit("Add an XMLTV link first.");else load(url,false,index);
+            }catch(Exception e){h.problem(e);}
+        }));
+        if(start>0)h.compactAction(h.button(tools,"Previous",()->draw(start-1)));
+        if(end<rows.size())h.compactAction(h.button(tools,"More",()->draw(end)));
+        LinearLayout head=h.line(true);h.content.addView(head);
+        cell(head,3,12).setText("CHANNEL");
+        cell(head,5,12).setText("NOW");
+        cell(head,4,12).setText("NEXT");
+        List<Runnable> updates=new ArrayList<>();
+        for(int i=start;i<end;i++){
+            int position=i;
+            LiveList.Channel c=rows.get(i);
+            LinearLayout tile=h.line(false),line=h.line(true);
+            tile.setPadding(h.dp(8),h.dp(8),h.dp(8),h.dp(8));
+            tile.addView(line);
+            TextView name=cell(line,3,15),now=cell(line,5,14),next=cell(line,4,14);
+            name.setText(c.name);name.setTypeface(Typeface.DEFAULT_BOLD);
+            ProgressBar progress=new ProgressBar(h,null,android.R.attr.progressBarStyleHorizontal);
+            progress.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+            tile.addView(progress,new LinearLayout.LayoutParams(-1,h.dp(5)));
+            updates.add(()->{
+                long time=System.currentTimeMillis();
+                XmlGuide.Show a=live.guide==null?null:live.guide.at(c.guideId,time,false);
+                XmlGuide.Show b=live.guide==null?null:live.guide.at(c.guideId,time,true);
+                now.setText(a==null?"No listing":a.title);
+                next.setText(b==null?"—":clock.format(new Date(b.start))+"   "+b.title);
+                progress.setVisibility(a==null?View.INVISIBLE:View.VISIBLE);
+                progress.setProgress(a==null?0:a.progress(time));
+                if(tile.isFocused())h.status.setText(a==null?c.name+"   ·   OK to watch":c.name+"   ·   "+a.title+"   ·   "+((a.end-time+59999)/60000)+" min left");
+            });
+            updates.get(position-start).run();
+            tile.setFocusableInTouchMode(true);
+            tile.setOnClickListener(v->live.playGuide(rows,position,this));
+            tile.setOnFocusChangeListener((v,on)->{
+                android.graphics.drawable.GradientDrawable bg=h.bg(on?0xff283a50:PANEL);
+                if(on){bg.setStroke(h.dp(2),h.posterFocus());h.status.setText(c.name+"   ·   OK to watch");updates.get(position-start).run();}
+                tile.setBackground(bg);
+                if(on)tile.requestRectangleOnScreen(new android.graphics.Rect(0,0,tile.getWidth(),tile.getHeight()));
+            });
+            tile.setBackground(h.bg(PANEL));
+            tile.setOnKeyListener((v,k,e)->{
+                if(e.getAction()!=0)return false;
+                if(k==KeyEvent.KEYCODE_DPAD_DOWN&&position==end-1&&end<rows.size()){draw(end);return true;}
+                return false;
+            });
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,h.dp(3),0,0);
+            h.content.addView(tile,lp);
+            if(position==index)tile.requestFocus();
+        }
+        int rev=h.revision;
+        h.ui.post(new Runnable(){
+            public void run(){
+                if(rev!=h.revision)return;
+                for(Runnable update:updates)update.run();
+                h.ui.postDelayed(this,30000);
+            }
+        });
+    }
+}

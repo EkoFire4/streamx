@@ -32,7 +32,9 @@ public class LivePlaybackTest {
             });
         }
     }
-    @Test public void decodeGeneratedHls()throws Exception{
+    @Test public void decodeGeneratedHls()throws Exception{decode(false);}
+    @Test public void returnToGuideAfterSwitch()throws Exception{decode(true);}
+    private void decode(boolean guide)throws Exception{
         var inst=InstrumentationRegistry.getInstrumentation();
         var assets=inst.getContext().getAssets();
         File dir=new File(inst.getTargetContext().getCacheDir(),"live-test");
@@ -52,7 +54,11 @@ public class LivePlaybackTest {
                     LiveTv live=new LiveTv(h,new FileDataSource.Factory());
                     live.browse(java.util.Arrays.asList(new LiveList.Channel("One","Test",url),
                         new LiveList.Channel("Two","Test",url)),0);
-                    h.content.getChildAt(3).performClick();
+                    if(guide){
+                        live.guide=new XmlGuide();
+                        ((android.widget.LinearLayout)h.content.getChildAt(2)).getChildAt(0).performClick();
+                    }
+                    h.content.getChildAt(guide?4:3).performClick();
                     android.view.ViewGroup root=h.liveDialog.findViewById(android.R.id.content);
                     PlayerView view=(PlayerView)root.getChildAt(0);
                     view.getPlayer().addListener(new Player.Listener(){
@@ -63,7 +69,7 @@ public class LivePlaybackTest {
                 inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_UP);
                 inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
                 inst.waitForIdleSync();
-                screen.onActivity(h->assertSame(h.content.getChildAt(4),h.content.findFocus()));
+                screen.onActivity(h->assertSame(h.content.getChildAt(guide?5:4),h.content.findFocus()));
             }finally{screen.onActivity(h->{if(h.liveDialog!=null)h.liveDialog.dismiss();});}
         }
     }
