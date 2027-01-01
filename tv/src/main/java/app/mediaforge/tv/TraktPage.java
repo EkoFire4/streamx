@@ -12,6 +12,9 @@ final class TraktPage {
     void show(){
         h.screen("Trakt","Applies to the current profile. Only titles you explicitly send are uploaded.");
         if(!api.linked()){connect();return;}
+        TraktProgress progress=new TraktProgress(h,api);
+        h.button(h.content,"Send resume point to Trakt",()->h.go(this::show,()->progress.show(true)));
+        h.button(h.content,"Get resume point from Trakt",()->h.go(this::show,()->progress.show(false)));
         for(String type:new String[]{"movies","shows"}){
             String label=type.equals("movies")?"Movies":"Series";
             h.content.addView(h.text(label,18,GOLD));

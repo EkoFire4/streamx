@@ -47,7 +47,7 @@ Library → For You uses a title you choose from Favourites, My List or Recently
 
 The optional Trakt integration requires your own registered Trakt OAuth application with redirect URI `urn:ietf:wg:oauth:2.0:oob`. Under Settings → Account, profiles & linked browser → Trakt enter its client ID and client secret directly on your trusted TV. Never share them or the activation code. Approve at https://trakt.tv/activate then select I approved access. Credentials and tokens use the profile's encrypted vault. Disconnect removes the local copy. Revoke access from your Trakt account separately.
 
-Library → Trakt reads your online watchlist, recommendations and history on demand. Use a title's Trakt watchlist action to add or remove it across linked devices. My List stays local. Send a finished title explicitly to publish its IMDb ID, episode number when applicable and completion time. Sending twice may create duplicate plays. There is no background upload, resume-position sync or automatic merging of local and cloud lists. Trakt items without IMDb IDs are skipped.
+Library → Trakt reads your online watchlist, recommendations and history on demand. Use a title's Trakt watchlist action to add or remove it across linked devices. My List stays local. Send a finished title explicitly to publish its IMDb ID, episode number when applicable and completion time. Sending twice may create duplicate plays. There is no background upload or automatic merging of local and cloud lists. Trakt items without IMDb IDs are skipped.
 
 ## Downloads in 2.7
 
@@ -278,3 +278,9 @@ Settings → Playback & source quality → Audio decoder report lists local Andr
 Settings → Playback & source quality offers separate profile toggles for intros and credits. Both start off. MediaForge uses selected-track ID3 chapters named Intro, Opening credits, Credits, End credits or Closing credits when Media3 exposes them. Many streams lack these markers.
 
 For manual timing, pause at the boundary, hide the bar with Back and press Down → Intro & credits → Mark intro start. Repeat at the end with Mark intro end. The position is captured when you open Intro & credits. Credits work the same way. The next playback of the same ID and exact duration uses your encrypted profile marks. Cuts of identical length can still differ. Clear both saved ranges removes them. Each marked segment skips once per playback source, allowing rewind. Seeking requires a known duration and a seekable source.
+
+### Trakt resume handoff (4.37.0)
+
+Link the same Trakt account on both devices. Under Library → Trakt choose Send resume point, select a streaming title and confirm. On the second device choose Get resume point, select the title and confirm before replacing local progress. Open Continue Watching. Only the selected title identifier and progress are sent for the pause. Trakt may associate activity with your account. No automatic uploads.
+
+Import checks up to 50 playback entries. Titles need an IMDb ID, runtime and progress above 0% and below 97%. Offline jobs are excluded. The displayed time uses Trakt runtime until playback uses the actual seekable duration and configured rewind. Different edits can resume at different scenes.
