@@ -23,4 +23,22 @@ public class SourceReturnTest {
             });
         }
     }
+    @Test public void sizeSortKeepsHintsSelectionAndOriginalOrder()throws Exception{
+        JSONArray rows=new JSONArray();
+        for(int size:new int[]{0,900,100,100})
+            rows.put(new JSONObject().put("label","File "+rows.length()).put("size",size));
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                h.showSources("Test","Choose",rows,Arrays.asList("A","B","C","D"),0,()->fail(),"tt1234567");
+                h.content.getChildAt(2).performClick();
+                assertTrue(((android.widget.TextView)h.content.findFocus()).getText().toString().endsWith("C\nFile 2"));
+                assertTrue(((android.widget.TextView)h.content.getChildAt(6)).getText().toString().endsWith("File 0"));
+                h.content.getChildAt(4).performClick();
+                h.onBackPressed();
+                assertSame(h.content.getChildAt(4),h.content.findFocus());
+                h.content.getChildAt(2).performClick();
+                assertEquals("A\nFile 0",((android.widget.TextView)h.content.findFocus()).getText().toString());
+            });
+        }
+    }
 }
