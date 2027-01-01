@@ -466,7 +466,11 @@ public final class Home extends Activity {
             ?normal.forBandwidth(PlaybackBandwidth.recent(this)):normal;
         if(policy!=normal)status.setText("Recent streaming speed favours "+policy.preferred+"p. Looking for sources…");
         button(content,"Provider health",()->go(()->sources(id,title),()->Providers.health(this)));
-        work(()->Providers.quick(this,id,generation,policy),list->{
+        work(()->{
+            JSONArray ranked=Providers.quick(this,id,generation,policy);
+            if(policy.preferred==0||!prefs.getBoolean("decoderQuick",true))return ranked;
+            return VideoSupport.prioritize(ranked,VideoSupport.scan());
+        },list->{
             status.setText("Select another source if playback fails.");
             ArrayList<String> backups=new ArrayList<>(),providers=new ArrayList<>();
             if(prefs.getBoolean("fallback",true)){
@@ -710,6 +714,10 @@ public final class Home extends Activity {
                         restore.run();
                     }).show());
             choice("resolution","Preferred resolution",SourcePolicy.RES);
+            button(content,"Video decoder report",()->work(VideoSupport::report,report->
+                new AlertDialog.Builder(this).setTitle("Video decoders on this device")
+                    .setMessage(report).setPositiveButton("Done",null).show()));
+            toggle("decoderQuick","Quick Play   ·   Prefer available video decoders",true);
             toggle("bandwidthQuick","Quick Play   ·   Adapt to recent streaming speed",false);
             content.addView(text("May favour lower resolutions for 15 minutes on this network. Manual choices and downloads stay unchanged.",14,MUTED));
             choice("sizeCap","Maximum file size",SourcePolicy.CAPS);

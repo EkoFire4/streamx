@@ -264,3 +264,7 @@ Library → Episode calendar → Check dates updates Home for the checked series
 ### Cast credits (4.33.0)
 
 Select Explore cast on a title and choose a performer. Switch between movies and series or choose Check more to check another eight candidates. Cinemeta receives the name and candidate IMDb IDs. Matches require the same full name in the cast list. This is a partial filmography and people with identical names may overlap. Search by name opens broader results.
+
+### Device video decoders (4.34.0)
+
+Settings → Playback & source quality → Video decoder report lists Android decoders for AVC, HEVC, VP9, AV1 and Dolby Vision. Quick Play moves candidates labelled with a missing decoder to the end of its ranked list by default. Turn off Prefer available video decoders to disable this. Provider order, manual browsing and downloads are unchanged. Missing labels or an unavailable inventory preserve existing relative order. The check cannot predict smooth playback or HDR support.
