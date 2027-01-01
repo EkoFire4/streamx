@@ -48,15 +48,17 @@ final class Landing {
         next.source=source;next.catalogues=catalogues;next.nextIndex=nextIndex;
         next.offlineItems=offlineItems;next.begin();
         for(Shelf shelf:loaded)next.row(shelf.heading,shelf.type,shelf.items,false);
+        int firstCatalogue=next.rows.size()-loaded.size();
+        if(catalogues!=null)next.load(catalogues,nextIndex);
         if(active!=null){
-            int index=active.resume||active.savedTitle||active.offline?next.personalRow(active.shelf.type):loaded.indexOf(active.shelf)+next.rows.size()-loaded.size();
+            int index=active.resume||active.savedTitle||active.offline||active.shelf.type.startsWith(HomePicks.PREFIX)
+                ?next.personalRow(active.shelf.type):loaded.indexOf(active.shelf)+firstCatalogue;
             if(index>=0&&index<next.rows.size()){
                 for(View tile:next.rows.get(index)){
                     if(active.id.equals(tile.getTag())){tile.requestFocus();break;}
                 }
             }
         }
-        if(catalogues!=null)next.load(catalogues,nextIndex);
     }
     private final class Entry {
         final String id,type,name;
@@ -66,7 +68,7 @@ final class Landing {
         Entry(JSONObject m,String kind,boolean watching){
             data=m;offline=OFFLINE.equals(kind);resume=watching;savedTitle=kind.startsWith("collection:")||SAVED.equals(kind)||Library.FAV.equals(kind);
             id=(watching||savedTitle)?m.optString("key"):m.optString("imdb_id",m.optString("id"));
-            type=savedTitle?m.optString("type","movie"):kind;name=m.optString((watching||savedTitle)?"title":"name",id);
+            type=savedTitle?m.optString("type","movie"):kind.startsWith(HomePicks.PREFIX)?kind.substring(HomePicks.PREFIX.length()):kind;name=m.optString((watching||savedTitle)?"title":"name",id);
         }
         JSONObject details(){JSONObject item=(resume||savedTitle)?known.get(id.split(":")[0]):null;return item==null?data:item;}
     }
@@ -117,6 +119,7 @@ final class Landing {
     private void load(List<JSONObject> chosen,int index){
         nextIndex=index;
         if(index>=chosen.size()){
+            picks();
             if(active==null){
                 h.status.setText("No featured titles. Choose Movies, Series or Search.");
                 h.button(h.content,"Setup guide",()->h.go(h::landing,h::setupGuide));
@@ -138,6 +141,20 @@ final class Landing {
                 load(chosen,index+1);
             });
         });
+    }
+    private void picks(){
+        try{
+            Set<String> genres=HomePicks.genres(h);
+            if(genres.isEmpty())return;
+            Set<String> excluded=ForYou.excluded(h,"");
+            for(String type:new String[]{"movie","series"}){
+                JSONArray items=new JSONArray();
+                for(Shelf shelf:loaded)if(type.equals(shelf.type))
+                    for(int i=0;i<Math.min(100,shelf.items.length());i++)items.put(shelf.items.opt(i));
+                row("For You   ·   "+(type.equals("movie")?"Movies":"Series"),
+                    HomePicks.PREFIX+type,HomePicks.rank(items,genres,excluded),false);
+            }
+        }catch(Exception e){h.status.setText("Could not load For You rows.");}
     }
     void draw(){
         FrameLayout frame=new FrameLayout(h);
@@ -327,7 +344,7 @@ final class Landing {
             if(active==null)show(a,card);
         }
         if(cards.isEmpty())return;
-        if(resume||type.startsWith("collection:")||SAVED.equals(type)||Library.FAV.equals(type)||OFFLINE.equals(type))personalIndex.put(type,y);
+        if(resume||type.startsWith(HomePicks.PREFIX)||type.startsWith("collection:")||SAVED.equals(type)||Library.FAV.equals(type)||OFFLINE.equals(type))personalIndex.put(type,y);
         else loaded.add(shelf);
         rows.add(cards);shelves.addView(section);
         if(y==0){

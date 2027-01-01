@@ -726,6 +726,8 @@ public final class Home extends Activity {
             Timing.REWIND.show(this);
             break;
         case 3:
+            button(content,"For You   ·   Favourite genres",()->HomePicks.edit(this));
+            content.addView(text("Add matching movies and series below your Home catalogues for this profile. Only titles with genre tags qualify.",14,MUTED));
             button(content,"Arrange personal rows",()->go(restore,()->HomeRows.edit(this,true)));
             button(content,"Arrange catalogue rows",()->go(restore,()->HomeRows.edit(this,false)));
             toggle("trailers","Autoplay trailers",true);
