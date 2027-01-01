@@ -240,3 +240,9 @@ Settings → Downloads & storage → Keep free on download drive applies to all 
 ### Queue forecast (4.28.0)
 
 Downloads shows remaining queued bytes after subtracting partial files, across all filters. Once every size is known, the queue estimate uses the current transfer rate. It excludes future connection and retry delays. Unknown sizes are counted separately.
+
+### Connection-aware Quick Play (4.29.0)
+
+Enable Settings → Playback & source quality → Quick Play · Adapt to recent streaming speed. The first stream uses normal preferences. After at least two seconds and 256 KiB of network samples, subsequent Quick Play searches on that network can lower the preferred resolution for 15 minutes. Below 4 Mbps the target is 480p, below 10 Mbps it is 720p, and below 30 Mbps it is 1080p. A lower user preference wins. These are estimates because bitrate varies by release. No extra speed test runs. Samples stay in memory.
+
+The setting is off by default. It does not switch resolution mid-stream, override Provider order or change manual browsing and offline downloads. File size limits, English audio preferences, provider priority and fallback sources still apply.

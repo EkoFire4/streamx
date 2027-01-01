@@ -460,7 +460,10 @@ public final class Home extends Activity {
         button(content,"Retry Quick Play",()->quick(id,title,streak));
         int generation=revision;
         SharedPreferences prefs=getSharedPreferences("prefs",0);
-        SourcePolicy policy=new SourcePolicy(prefs);
+        SourcePolicy normal=new SourcePolicy(prefs);
+        SourcePolicy policy=prefs.getBoolean("bandwidthQuick",false)
+            ?normal.forBandwidth(PlaybackBandwidth.recent(this)):normal;
+        if(policy!=normal)status.setText("Recent streaming speed favours "+policy.preferred+"p. Looking for sources…");
         button(content,"Provider health",()->go(()->sources(id,title),()->Providers.health(this)));
         work(()->Providers.quick(this,id,generation,policy),list->{
             status.setText("Select another source if playback fails.");
@@ -706,6 +709,8 @@ public final class Home extends Activity {
                         restore.run();
                     }).show());
             choice("resolution","Preferred resolution",SourcePolicy.RES);
+            toggle("bandwidthQuick","Quick Play   ·   Adapt to recent streaming speed",false);
+            content.addView(text("May favour lower resolutions for 15 minutes on this network. Manual choices and downloads stay unchanged.",14,MUTED));
             choice("sizeCap","Maximum file size",SourcePolicy.CAPS);
             content.addView(text("A size limit hides unknown sizes too. Uses provider-reported bytes.",14,MUTED));
             toggle("fallback","Quick Play   ·   Try up to 3 alternatives",true);
