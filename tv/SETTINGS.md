@@ -308,3 +308,6 @@ Play now uses only the selected file. Play with backups starts there and can try
 
 ### Playback diagnostics (4.44.0)
 Settings → Playback & source quality → Provider health shows the last failure time and reason alongside current results. A successful backup restores priority without erasing the previous error. Details stay in memory on this TV until cleared, evicted or the process ends. Use Clear observations and reset priorities to remove them.
+
+### Title search (4.45.0)
+Sidebar Search looks for both movies and series. Choose Type to narrow results. Select a Series poster to browse seasons and episodes. Search from Collections starts with that collection type. Release year for series means the premiere year.

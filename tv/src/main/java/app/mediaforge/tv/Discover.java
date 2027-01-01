@@ -21,7 +21,7 @@ final class Discover {
     int genre,year,rating,sort;
     EditText input;
 
-    Discover(Home h,boolean browse){this.h=h;this.browse=browse;}
+    Discover(Home h,boolean browse){this.h=h;this.browse=browse;if(!browse)type="both";}
     static String historyKey(){return Profiles.shelf(Profiles.active,"recent-searches");}
     static JSONArray recent(Context c)throws Exception{
         String data=Vault.read(c,historyKey());
@@ -66,13 +66,16 @@ final class Discover {
             if(index>=0&&index<h.content.getChildCount())h.content.getChildAt(index).requestFocus();
         }).show();
     }
-    String kind(){return type.equals("movie")?"Movies":"Series";}
+    static String label(String category){
+        return category.equals("both")?"Movies & Series":category.equals("movie")?"Movies":"Series";
+    }
+    String kind(){return label(type);}
     void show(){
         h.sidebar.select(browse?7:2);
         h.screen(browse?"Discover":"Search",browse?"Browse Cinemeta by genre, premiere year and IMDb rating.":
             "Enter a title, actor, IMDb ID or episode ID. The last 10 searches are saved for this profile.");
         if(!browse){
-            input=h.input("Title, actor or IMDb ID",false);
+            input=h.input("Movie, series, actor or IMDb ID",false);
             h.button(h.content,"Voice input   ·   Use device speech service",()->h.dictate(input));
             input.setText(query);input.setSelection(query.length());
             input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
@@ -81,8 +84,15 @@ final class Discover {
                 submit();return true;
             });
         }
-        TextView media=h.button(h.content,"Type   ·   "+kind(),()->pick("Type",new String[]{"Movies","Series"},
-            type.equals("movie")?0:1,i->{type=i==0?"movie":"series";if(i==0&&genre>19)genre=0;if(browse&&i==1&&year<1960)year=0;}));
+        String[] types=browse?new String[]{"movie","series"}:new String[]{"both","movie","series"};
+        String[] labels=new String[types.length];
+        for(int i=0;i<types.length;i++)labels[i]=label(types[i]);
+        TextView media=h.button(h.content,"Type   ·   "+kind(),()->pick("Type",labels,
+            Arrays.asList(types).indexOf(type),i->{
+                type=types[i];
+                if(type.equals("movie")&&genre>19)genre=0;
+                if(browse&&type.equals("series")&&year<1960)year=0;
+            }));
         if(browse)h.button(h.content,"Genre   ·   "+GENRES[genre],()->pick("Genre",
             type.equals("movie")?Arrays.copyOf(GENRES,20):GENRES,genre,i->genre=i));
         h.button(h.content,"Release year   ·   "+(year==0?"Any year":year),()->{
@@ -109,7 +119,7 @@ final class Discover {
                 JSONObject entry=entries.getJSONObject(i);
                 String text=entry.getString("q"),category=entry.getString("type");
                 LinearLayout row=h.line(true);h.content.addView(row);
-                TextView item=h.button(row,text+"   ·   "+(category.equals("movie")?"Movies":"Series"),()->{
+                TextView item=h.button(row,text+"   ·   "+label(category),()->{
                     type=category;query=text;input.setText(text);submit();
                 });
                 item.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
@@ -128,6 +138,11 @@ final class Discover {
             query=input.getText().toString().trim();
             if(!safe(query)){h.status.setText("Enter a title or IMDb ID. Keep private links and keys out of search.");return;}
             if(Rules.id(query)&&query.contains(":"))type="series";
+            if(Rules.id(query)&&type.equals("both")){
+                new AlertDialog.Builder(h).setTitle("Open IMDb ID as").setItems(new String[]{"Movie","Series"},
+                    (dialog,index)->{type=index==0?"movie":"series";submit();}).show();
+                return;
+            }
             try{remember(h,type,query,false);}catch(Exception e){h.problem(e);return;}
             if(Rules.id(query)){h.go(this::show,()->h.openTitle(query,type,query));return;}
         }
@@ -169,16 +184,52 @@ final class Discover {
         });
         return new JSONArray(out);
     }
+    static JSONArray combined(JSONArray movies,JSONArray series)throws JSONException{
+        JSONArray result=new JSONArray();
+        for(int i=0;i<Math.max(movies.length(),series.length());i++){
+            JSONObject movie=movies.optJSONObject(i),show=series.optJSONObject(i);
+            if(movie!=null)result.put(movie.put("type","movie"));
+            if(show!=null)result.put(show.put("type","series"));
+        }
+        return result;
+    }
+    String warning="";
+    private void searchBoth(){
+        // Both callbacks run on the UI thread. Home ignores stale results after Back.
+        JSONArray[] rows=new JSONArray[2];
+        String text=query;
+        for(int i=0;i<2;i++){
+            int slot=i;
+            h.work(()->{
+                try{return Api.search(slot==0?"movie":"series",text);}
+                catch(Exception e){return null;}
+            },matches->{
+                if(matches==null)warning=!warning.isEmpty()?"Movie and series search unavailable":
+                    slot==0?"Movie search unavailable":"Series search unavailable";
+                rows[slot]=matches==null?new JSONArray():matches;
+                if(rows[1-slot]==null)return;
+                if(!warning.isEmpty()&&rows[0].length()+rows[1].length()==0){
+                    h.status.setText("No results available. "+warning+". Edit filters to retry.");
+                    return;
+                }
+                JSONArray all=combined(rows[0],rows[1]);
+                display(filter(all),0,all.length(),null);
+            });
+        }
+    }
     void request(int skip){
-        String path=url(skip);
+        warning="";
         h.screen(kind(),"Checking Cinemeta…");
         h.button(h.content,fromDetails?"Back to title":"Edit filters",h::onBackPressed).requestFocus();
+        if(type.equals("both")){searchBoth();return;}
+        String path=url(skip);
         h.work(()->Api.get(path).getJSONArray("metas"),rows->display(filter(rows),skip,rows.length(),null));
     }
     void display(JSONArray list,int skip,int count,String focus)throws Exception{
         h.screen((browse?GENRES[genre]:query)+"   ·   "+kind()+(year==0?"":"   ·   "+year)+(browse?"   ·   Page "+(skip/50+1):""),
             fromDetails&&!browse?"Related results may include titles about this person.":"Select a title");
         TextView edit=h.button(h.content,fromDetails?"Back to title":"Edit filters",h::onBackPressed);
+        if(!warning.isEmpty())h.content.addView(h.text(warning,14,GOLD));
         if(skip>0)h.button(h.content,"←  Previous page",()->request(Math.max(0,skip-50)));
         h.titles(list,type,selected->{
             try{display(list,skip,count,selected);}catch(Exception e){h.problem(e);}
@@ -187,6 +238,6 @@ final class Discover {
             TextView next=h.button(h.content,"Next page  →",()->request(skip+count));
             if(list.length()==0)next.requestFocus();
         }else if(list.length()==0)edit.requestFocus();
-        if(list.length()==0)h.status.setText("No matches on this page. Try another page or broaden your filters.");
+        if(list.length()==0)h.status.setText(browse?"No matches on this page. Try another page or broaden your filters.":"No matches. Try another title or release year.");
     }
 }

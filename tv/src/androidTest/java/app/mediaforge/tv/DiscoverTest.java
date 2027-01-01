@@ -66,4 +66,37 @@ public class DiscoverTest {
             });
         }
     }
+    @Test public void sameNameMovieAndSeriesOpenDifferentScreens()throws Exception{
+        JSONArray movies=new JSONArray("[{name:'Fargo',id:'tt0116282',releaseInfo:'1996'}]");
+        JSONArray series=new JSONArray("[{name:'Fargo',id:'tt2802850',releaseInfo:'2014–'}]");
+        JSONArray rows=Discover.combined(movies,series);
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                Discover d=new Discover(h,false);
+                assertEquals("both",d.type);
+                d.query="Fargo";
+                d.year=2014;
+                assertEquals(1,d.filter(rows).length());
+                d.year=0;
+                try{
+                    d.display(d.filter(rows),0,2,null);
+                    android.view.ViewGroup strip=(android.view.ViewGroup)h.content.getChildAt(3);
+                    assertTrue(strip.getChildAt(0).getContentDescription().toString().startsWith("Movie · Fargo"));
+                    assertTrue(strip.getChildAt(1).getContentDescription().toString().startsWith("Series · Fargo"));
+                    strip.getChildAt(1).performClick();
+                    assertEquals("Loading episodes…",((android.widget.TextView)h.content.findFocus()).getText().toString());
+                    h.onBackPressed();
+                    assertTrue(h.content.findFocus().getContentDescription().toString().startsWith("Series · Fargo"));
+                    ((android.view.ViewGroup)h.content.getChildAt(3)).getChildAt(0).performClick();
+                    assertTrue(((android.widget.TextView)h.content.findFocus()).getText().toString().contains("Quick Play"));
+                    h.onBackPressed();
+                }catch(Exception e){throw new AssertionError(e);}
+            });
+        }
+    }
+    @Test public void seriesTitleRequestEncodesWords(){
+        Discover d=new Discover(null,false);
+        d.type="series";d.query="Law & Order";
+        assertEquals(Api.META+"/catalog/series/top/search=Law%20%26%20Order.json",d.url(0));
+    }
 }
