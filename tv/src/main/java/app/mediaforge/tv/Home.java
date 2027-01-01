@@ -103,7 +103,9 @@ public final class Home extends Activity {
     Sidebar sidebar;
     final Profiles profiles=new Profiles(this);
     private boolean playing;
+    android.app.Dialog liveDialog;
     @Override protected void onStop(){
+        if(liveDialog!=null)liveDialog.dismiss();
         if(!playing&&!isFinishing()&&Profiles.unlocked){
             try{if(Profiles.current(this).has("pin"))profiles.choose();}
             catch(Exception e){profiles.choose();}
