@@ -15,7 +15,7 @@ public class LiveProvidersTest {
         String first="https://example.org/one",second="https://example.org/two";
         try{
             Vault.save(c,a,first);
-            for(String s:new String[]{"-stars","-recent","-xmltv","-sort","-name"})Vault.save(c,a+s,"original");
+            for(String s:new String[]{"-health","-stars","-recent","-xmltv","-sort","-name"})Vault.save(c,a+s,"original");
             assertEquals(a,p.active());
             assertEquals(a,p.target(first));
             assertEquals(b,p.target(second));
@@ -25,13 +25,21 @@ public class LiveProvidersTest {
             assertTrue(p.compatibility(b));
             assertFalse(p.compatibility(a));
             assertEquals(b,new LiveProviders(c,profile).active());
-            for(String s:new String[]{"-stars","-recent","-xmltv","-sort","-name"})assertNull(Vault.read(c,b+s));
+            for(String s:new String[]{"-health","-stars","-recent","-xmltv","-sort","-name"})assertNull(Vault.read(c,b+s));
             p.select(a);
             p.guide(b,second,"https://example.org/guide");
             assertEquals("original",Vault.read(c,a+"-xmltv"));
             assertEquals("https://example.org/guide",Vault.read(c,b+"-xmltv"));
             assertFalse(new LiveProviders(c,profile+"x").exists(Profiles.shelf(profile+"x","live-playlist")));
+            FeedHistory history=new FeedHistory(null,0);
+            String token=android.util.Base64.encodeToString(new byte[32],android.util.Base64.NO_WRAP);
+            history.put(token,2,10);
+            Vault.save(c,b+"-health",history.encode());
+            assertEquals(2,new FeedHistory(Vault.read(c,b+"-health"),20).score(token));
+            assertFalse(c.getSharedPreferences("secure",0).getString(b+"-health","").contains(token));
             p.remove(b);
+            assertNull(Vault.read(c,b+"-health"));
+            assertEquals("original",Vault.read(c,a+"-health"));
             assertNull(Vault.read(c,b+"-xmltv"));
             assertEquals(a,p.active());
             assertEquals("original",Vault.read(c,a+"-stars"));
