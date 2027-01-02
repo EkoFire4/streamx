@@ -421,3 +421,12 @@ Opening a playlist restores matching encrypted listings from the TV cache. Saved
 
 ### Channel ratings 4.69 beta
 Live TV restores ratings on playlist load. Each profile and provider keeps up to 256 feed fingerprints, scores and timestamps in the encrypted vault. Entries older than seven days are ignored on load. A changed stream URL starts unrated. Live TV → Providers → Reset channel ratings clears the current provider’s ratings without affecting favourites or recent channels. Removing a provider deletes its history.
+
+### Match Centre 4.70 beta
+The featured fixture stays above a horizontal strip. Left and Right change the featured fixture. Down moves to the selected compact card, Up returns to the featured match, and OK checks coverage. Up from the featured match opens the controls. Team colours, logos, venue and league artwork depend on the selected competition’s ESPN feed.
+Sports Hub is also in the sidebar. Choose yesterday through seven days ahead. My Sports uses follows saved on the active profile. Select Follow on the top row or under a fixture, or select a team in Tables. Live Now and Starting Soon (next two hours) filter the selected date. All Events covers the six listed football competitions. Fight Night uses cached XMLTV listings and League Networks groups cached sports channels by provider category. Load Live TV and its guide first for coverage.
+
+### Timeline guide 4.70 beta
+Live TV → TV guide opens a 90-minute timeline when listings are available. Browse with the arrow keys. OK tunes the live channel, including when a future programme is selected. Use Jump to now to reset time, or Now / Next for the compact view and manual refresh. Channel filters use playlist names and groups.
+
+Guide settings → Auto guide · UK requests the public EPGShare UK1 feed without sending the provider playlist. The TV matches IDs first, then unique normalised display names. Selecting this option replaces the current guide after a successful match. The existing playlist and Xtream automatic guides remain available. Public coverage varies.

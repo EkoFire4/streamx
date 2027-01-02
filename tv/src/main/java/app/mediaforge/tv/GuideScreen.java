@@ -60,8 +60,13 @@ final class GuideScreen {
     }
     private boolean sports;
     void openSports(){sports=true;open();}
+    private void present(int index){
+        if(sports)new SportsHub(h,rows,live).draw(0);
+        else if(live.guide!=null&&!live.guide.listings.isEmpty())timeline(index);
+        else draw(index);
+    }
     void open(){
-        if(live.guide!=null){draw(initial);return;}
+        if(live.guide!=null){present(initial);return;}
         try{
             String url=Vault.read(h,key);
             if(url==null)url=automatic;
@@ -77,6 +82,7 @@ final class GuideScreen {
             if(!LiveList.secure(url)){h.status.setText("Enter a final HTTPS link.");return;}
             field.setText("");load(url,true,initial);
         });
+        h.button(h.content,"Auto guide   ·   UK   ·   epgshare01.online",()->load(XmlGuide.UK,true,initial));
         if(external!=null)h.button(h.content,"Approve guide from "+java.net.URI.create(external).getHost(),()->load(external,true,initial));
         if(automatic!=null)h.button(h.content,"Use automatic guide",()->load(automatic,true,initial));
         h.button(h.content,"Forget custom guide",()->{
@@ -98,7 +104,7 @@ final class GuideScreen {
                     h.runOnUiThread(()->{
                         if(h.revision!=rev)return;
                         live.guide=fallback;
-                        if(sports)new SportsHub(h,rows,live).draw(0);else draw(index);
+                        present(index);
                     });
                     return;
                 }
@@ -114,7 +120,7 @@ final class GuideScreen {
                         if(save)Vault.save(h,key,url.equals(automatic)?null:url);
                         h.pool.execute(()->GuideCache.save(h,slot,base,url,automatic,result,System.currentTimeMillis()));
                         live.guide=result;
-                        if(sports)new SportsHub(h,rows,live).draw(0);else draw(index);
+                        present(index);
                     }catch(Exception e){h.problem(e);}
                 });
             }catch(Exception e){
@@ -132,6 +138,144 @@ final class GuideScreen {
         t.setSingleLine();t.setEllipsize(TextUtils.TruncateAt.END);
         parent.addView(t,new LinearLayout.LayoutParams(0,-2,weight));return t;
     }
+    private List<LiveList.Channel> shown;
+    private int selected,offset;
+    private String filter="All";
+    private static final long HALF=1800000L;
+    private void timeline(int index){
+        shown=rows;filter="All";offset=0;
+        grid(index);
+    }
+    private void filter(String name,String query){
+        List<LiveList.Channel> matches=new ArrayList<>();
+        for(var c:rows){
+            String text=c.name+" "+c.group;
+            boolean include;
+            switch(name){
+                case "All":include=true;break;
+                case "Favourites":include=live.starred(c);break;
+                case "Sports":include=SportsHub.SPORT.matcher(text).find()||SportsHub.NETWORK.matcher(text).find();break;
+                case "Movies":include=text.matches("(?i).*(movies?|cinema|films?).*");break;
+                case "Kids":include=text.matches("(?i).*(kids|junior|cartoon|children|disney|nickelodeon).*");break;
+                case "News":include=text.matches("(?i).*news.*");break;
+                case "Groups":include=c.group.equals(query);break;
+                default:include=c.searchText.contains(ChannelIndex.normalize(query));
+            }
+            if(include)matches.add(c);
+        }
+        if(matches.isEmpty()){Toast.makeText(h,"No matching channels",Toast.LENGTH_SHORT).show();return;}
+        filter=query.isEmpty()?name:query;shown=matches;grid(0);
+    }
+    private void options(String name){
+        if(name.equals("Groups")){
+            Set<String> groups=new TreeSet<>();
+            for(var c:rows)if(!c.group.isEmpty())groups.add(c.group);
+            String[] items=groups.toArray(new String[0]);
+            new android.app.AlertDialog.Builder(h).setTitle("Channel groups")
+                .setItems(items,(d,i)->filter(name,items[i])).show();
+        }else if(name.equals("Search")){
+            EditText input=new EditText(h);input.setSingleLine();
+            new android.app.AlertDialog.Builder(h).setTitle("Find a channel").setView(input)
+                .setPositiveButton("Search",(d,i)->filter(name,input.getText().toString().trim())).show();
+        }else filter(name,"");
+    }
+    private TextView guideText(String text,int size,int colour){
+        TextView t=h.text(text,size,colour);
+        t.setSingleLine();t.setEllipsize(TextUtils.TruncateAt.END);t.setGravity(Gravity.CENTER_VERTICAL);
+        return t;
+    }
+    private void grid(int index){
+        selected=index;
+        h.screen("TV guide","");
+        h.scroll.setVisibility(View.GONE);h.stage.setVisibility(View.VISIBLE);
+        LinearLayout root=h.line(false);root.setPadding(h.dp(14),h.dp(8),h.dp(14),h.dp(8));
+        h.stage.addView(root,-1,-1);
+        int rev=h.revision;
+        long now=System.currentTimeMillis(),from=now-now%HALF+offset*HALF,to=from+3*HALF;
+        LinearLayout top=h.line(true),details=h.line(false);
+        top.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+        TextView channel=guideText("",13,GOLD),title=guideText("",22,WHITE),info=guideText("",13,MUTED);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        details.addView(channel);details.addView(title);details.addView(info);
+        h.compactAction(h.button(top,"▶  Watch live",()->live.playGuide(shown,selected,this)));
+        h.compactAction(h.button(top,"Guide settings",()->edit("Choose a guide or paste a private HTTPS XMLTV link.")));
+        root.addView(top,-1,h.dp(96));
+        HorizontalScrollView scroll=new HorizontalScrollView(h);scroll.setFocusable(false);scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout tabs=h.line(true);scroll.addView(tabs);root.addView(scroll,-1,h.dp(45));
+        for(String name:new String[]{"All","Favourites","Sports","Movies","News","Kids","Groups","Search"})
+            h.compactAction(h.button(tabs,(filter.equals(name)?"● ":"")+name,()->options(name)));
+        h.compactAction(h.button(tabs,"Jump to now",()->{offset=0;grid(selected);}));
+        h.compactAction(h.button(tabs,"Now / Next",()->draw(rows.indexOf(shown.get(selected)))));
+        LinearLayout scale=h.line(true);root.addView(scale,-1,h.dp(32));
+        int width=h.dp(218);
+        scale.addView(guideText(filter+"   ·   "+new java.text.SimpleDateFormat("EEE d MMM",Locale.getDefault()).format(new Date(from)),13,GOLD),width,-1);
+        for(int j=0;j<3;j++)scale.addView(guideText(clock.format(new Date(from+j*HALF)),13,WHITE),new LinearLayout.LayoutParams(0,-1,1));
+        FrameLayout area=new FrameLayout(h);root.addView(area,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout list=h.line(false);area.addView(list,-1,-1);
+        int start=index/6*6;
+        for(int i=start;i<start+6;i++){
+            LinearLayout row=h.line(true);list.addView(row,new LinearLayout.LayoutParams(-1,0,1));
+            if(i>=shown.size())continue;
+            int position=i;
+            LiveList.Channel c=shown.get(i);
+            row.addView(guideText((i+1)+"   "+c.name,13,WHITE),width,-1);
+            TreeMap<Long,XmlGuide.Show> shows=live.guide==null?null:live.guide.listings.get(live.guide.resolve(c));
+            long cursor=from;
+            boolean first=true;
+            if(shows!=null)for(XmlGuide.Show show:shows.values()){
+                if(show.end<=cursor||show.start>=to)continue;
+                if(show.start>cursor)row.addView(new Space(h),new LinearLayout.LayoutParams(0,-1,(show.start-cursor)/1000f));
+                long end=Math.min(to,show.end);
+                programme(row,position,show,(end-Math.max(cursor,show.start))/1000f,first,index,channel,title,info);
+                cursor=end;first=false;
+            }
+            if(first)programme(row,position,null,5400,true,index,channel,title,info);
+            else if(cursor<to)row.addView(new Space(h),new LinearLayout.LayoutParams(0,-1,(to-cursor)/1000f));
+        }
+        View marker=new View(h);marker.setBackgroundColor(0xddff5864);
+        area.addView(marker,h.dp(2),-1);
+        area.post(new Runnable(){
+            public void run(){
+                if(rev!=h.revision)return;
+                float fraction=(System.currentTimeMillis()-from)/(3f*HALF);
+                marker.setVisibility(fraction>=0&&fraction<1?View.VISIBLE:View.GONE);
+                marker.setTranslationX(width+fraction*(area.getWidth()-width));
+                area.postDelayed(this,30000);
+            }
+        });
+        root.addView(guideText("↑ ↓ Channels    ·    ← → Programmes    ·    OK Watch live    ·    "+(start+1)+"–"+Math.min(shown.size(),start+6)+" / "+shown.size(),12,MUTED),-1,h.dp(26));
+    }
+    private void programme(LinearLayout row,int position,XmlGuide.Show show,float weight,boolean first,int index,
+                           TextView channel,TextView title,TextView info){
+        LiveList.Channel c=shown.get(position);
+        String label=show==null?"No listing":show.title;
+        TextView cell=guideText(label,13,WHITE);
+        h.selectable(cell,()->live.playGuide(shown,position,this));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,Math.max(1,weight));
+        lp.setMargins(1,h.dp(2),1,h.dp(2));row.addView(cell,lp);
+        android.view.View.OnFocusChangeListener style=cell.getOnFocusChangeListener();
+        cell.setOnFocusChangeListener((v,on)->{
+            style.onFocusChange(v,on);
+            if(!on)return;
+            selected=position;
+            channel.setText(c.name+"    ·    "+c.group);
+            title.setText(label);
+            info.setText(show==null?"OK to watch this channel":clock.format(new Date(show.start))+" – "+clock.format(new Date(show.end))+
+                (show.start>System.currentTimeMillis()?"    ·    Upcoming":"    ·    On air"));
+        });
+        cell.setOnKeyListener((v,k,e)->{
+            if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
+            if(k==KeyEvent.KEYCODE_DPAD_DOWN&&position%6==5&&position+1<shown.size()){grid(position+1);return true;}
+            if(k==KeyEvent.KEYCODE_DPAD_UP&&position%6==0&&position>0){grid(position-1);return true;}
+            if(k==KeyEvent.KEYCODE_DPAD_RIGHT&&row.indexOfChild(cell)>=row.getChildCount()-2&&
+                row.getChildAt(row.getChildCount()-1) instanceof Space&&offset<9){offset+=3;grid(position);return true;}
+            if(k==KeyEvent.KEYCODE_DPAD_RIGHT&&row.indexOfChild(cell)==row.getChildCount()-1&&offset<9){offset+=3;grid(position);return true;}
+            if(k==KeyEvent.KEYCODE_DPAD_LEFT&&first&&offset>0){offset-=3;grid(position);return true;}
+            return false;
+        });
+        if(first&&position==index)cell.requestFocus();
+    }
+    void resume(int index){if(shown==null)draw(index);else grid(index);}
     void draw(int index){
         int start=index/PAGE*PAGE,end=Math.min(start+PAGE,rows.size());
         String source=live.guide!=null&&live.guide.cachedAt>0?"Saved "+clock.format(new Date(live.guide.cachedAt))+"   ·   ":"";
@@ -146,6 +290,7 @@ final class GuideScreen {
                 if(url==null)edit("Add an XMLTV link first.");else load(url,false,index);
             }catch(Exception e){h.problem(e);}
         }));
+        h.compactAction(h.button(tools,"Timeline",()->timeline(index)));
         if(start>0)h.compactAction(h.button(tools,"Previous",()->draw(start-1)));
         if(end<rows.size())h.compactAction(h.button(tools,"More",()->draw(end)));
         LinearLayout head=h.line(true);h.content.addView(head);

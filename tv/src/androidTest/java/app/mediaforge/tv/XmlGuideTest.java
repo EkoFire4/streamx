@@ -65,6 +65,10 @@ public class XmlGuideTest {
             screen.onActivity(h->{
                 LiveTv live=new LiveTv(h);live.browse(rows,0);live.guide=guide;
                 ((LinearLayout)h.content.getChildAt(2)).getChildAt(0).performClick();
+                assertTrue(h.stage.hasFocus());
+                assertEquals("sky sports news hd",XmlGuide.ukName("UK | SKY SPORTS NEWS HD"));
+                assertEquals("sky sports news hd",XmlGuide.ukName("SkySp News HD"));
+                new GuideScreen(h,"example",live,rows,0).draw(0);
                 LinearLayout tile=(LinearLayout)h.content.getChildAt(4);
                 assertTrue(tile.hasFocus());
                 LinearLayout row=(LinearLayout)tile.getChildAt(0);
@@ -145,7 +149,15 @@ public class XmlGuideTest {
     }
     @Test public void independentMatchCardAndGuideMatching()throws Exception{
         var data=new org.json.JSONObject("{events:[{date:'2027-01-01T20:00Z',status:{type:{state:'in',shortDetail:'60 min'}},competitions:[{competitors:[{homeAway:'away',score:'1',team:{displayName:'Everton'}},{homeAway:'home',score:'3',team:{displayName:'Leeds United',shortDisplayName:'Leeds'}}]}]}]}");
+        data.put("leagues",new org.json.JSONArray("[{name:'Premier League',logos:[{href:'https://a.espncdn.com/test.png'}]}]"));
+        var second=new org.json.JSONObject(data.getJSONArray("events").getJSONObject(0).toString());
+        second.getJSONArray("competitions").getJSONObject(0).getJSONArray("competitors").getJSONObject(1)
+            .getJSONObject("team").put("displayName","Arsenal").put("color","ef0107");
+        data.getJSONArray("events").put(second);
         var matches=MatchCentre.parse(data);
+        assertEquals("Premier League",matches.get(1).competition);
+        assertEquals(0xffef0107,matches.get(1).home.color);
+        assertFalse(matches.get(1).logo.isEmpty());
         var m=matches.get(0);
         assertEquals("3  –  1",m.score());
         assertEquals(1798833600000L,m.time);
@@ -154,13 +166,31 @@ public class XmlGuideTest {
         assertFalse(m.matches(new XmlGuide.Show(m.time+7200000,m.time+7200001,"Leeds v Everton")));
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(h->{
-                new MatchCentre(h,new LiveTv(h),Collections.emptyList()).draw(matches,null);
-                LinearLayout card=(LinearLayout)h.content.getChildAt(3);
+                var centre=new MatchCentre(h,new LiveTv(h),Collections.emptyList());
+                String follow="Team · Test "+java.util.UUID.randomUUID();
+                centre.follow(follow);
+                assertTrue(new MatchCentre(h,new LiveTv(h),Collections.emptyList()).following.contains(follow));
+                centre.follow(follow);
+                assertFalse(new MatchCentre(h,new LiveTv(h),Collections.emptyList()).following.contains(follow));
+                centre.draw(matches,null);
+                LinearLayout root=(LinearLayout)h.stage.getChildAt(0);
+                LinearLayout card=(LinearLayout)root.getChildAt(2);
+                HorizontalScrollView strip=(HorizontalScrollView)root.getChildAt(4);
+                LinearLayout rail=(LinearLayout)strip.getChildAt(0);
+                root.measure(android.view.View.MeasureSpec.makeMeasureSpec(h.dp(880),1073741824),
+                    android.view.View.MeasureSpec.makeMeasureSpec(h.dp(540),1073741824));
+                assertTrue(card.getMeasuredHeight()>strip.getMeasuredHeight()*2);
+                root.layout(0,0,root.getMeasuredWidth(),root.getMeasuredHeight());
                 assertTrue(card.hasFocus());
-                assertEquals(3,card.getChildCount());
-                assertTrue(card.getMinimumHeight()>=h.dp(230));
-                card.clearFocus();
-                if(!card.hasFocus())assertEquals(0,card.getMinimumHeight());
+                assertEquals(2,rail.getChildCount());
+                assertEquals(4,((LinearLayout)rail.getChildAt(0)).getChildCount());
+                assertTrue(card.getContentDescription().toString().contains("Leeds"));
+                card.dispatchKeyEvent(new android.view.KeyEvent(0,android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
+                assertTrue(card.getContentDescription().toString().contains("Arsenal"));
+                card.dispatchKeyEvent(new android.view.KeyEvent(0,android.view.KeyEvent.KEYCODE_DPAD_DOWN));
+                assertTrue(rail.getChildAt(1).hasFocus());
+                rail.getChildAt(0).requestFocus();
+                assertTrue(card.getContentDescription().toString().contains("Leeds"));
             });
         }
     }

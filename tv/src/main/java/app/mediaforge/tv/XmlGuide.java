@@ -17,9 +17,20 @@ final class XmlGuide {
         int progress(long now){return (int)Math.max(0,Math.min(100,100.0*(now-start)/(end-start)));}
     }
     final Map<String,TreeMap<Long,Show>> listings=new HashMap<>();
+    static final String UK="https://epgshare01.online/epgshare01/epg_ripper_UK1.xml.gz";
+    static String ukName(String value){
+        String name=ChannelIndex.normalize(value).replaceFirst("^(uk|gb|united kingdom) *[|:]? *","");
+        if(name.startsWith("skysp")&&!name.startsWith("skysports"))
+            name="sky sports "+name.substring(5).trim();
+        return name.replace("skysports","sky sports").replace("sky sports pl ","sky sports premier league ")
+            .replace("sky sports mainevhd","sky sports main event hd").replace("sky sports fball","sky sports football")
+            .replaceFirst("([a-z])hd$","$1 hd").replaceFirst(" sd$","");
+    }
     long cachedAt;
     final Map<String,String> aliases=new HashMap<>();
     String resolve(LiveList.Channel c){
+        if(!c.guideId.isEmpty()&&listings.containsKey(c.guideId))return c.guideId;
+        if(aliases.containsKey("#uk"))return aliases.get(ukName(c.name));
         return c.guideId.isEmpty()?aliases.get(ChannelIndex.normalize(c.name)):c.guideId;
     }
     Show at(String id,long now,boolean next){
@@ -61,9 +72,11 @@ final class XmlGuide {
         if(!LiveList.secure(url))throw new IOException();
         Set<String> ids=new HashSet<>(),names=new HashSet<>();
         for(LiveList.Channel row:channels){
+            if(UK.equals(url))names.add(ukName(row.name));
             if(row.guideId.isEmpty())names.add(ChannelIndex.normalize(row.name));
             else ids.add(row.guideId);
         }
+        if(UK.equals(url))names.add("#uk");
         for(int hop=0;hop<=5;hop++){
             HttpURLConnection c=Api.open(url);
             try{
@@ -101,6 +114,7 @@ final class XmlGuide {
     }
     static XmlGuide parse(InputStream data,Set<String> ids,Set<String> names,long now)throws Exception{
         XmlGuide guide=new XmlGuide();
+        if(names.contains("#uk"))guide.aliases.put("#uk","");
         Set<String> wanted=new HashSet<>(ids);
         String definition=null;
         SimpleDateFormat fmt=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US);
@@ -133,7 +147,7 @@ final class XmlGuide {
                 end=time(fmt,p.getAttributeValue(null,"stop"));
                 if(end>now&&end>start)id=channel;
             }else if(definition!=null&&!definition.isEmpty()&&p.getDepth()==3&&"display-name".equals(p.getName())){
-                String name=ChannelIndex.normalize(p.nextText());
+                String name=names.contains("#uk")?ukName(p.nextText()):ChannelIndex.normalize(p.nextText());
                 if(name.isEmpty()||!names.contains(name))continue;
                 String prior=guide.aliases.get(name);
                 if(prior==null||prior.equals(definition)){

@@ -109,6 +109,32 @@ final class LiveTv {
             });
         }catch(Exception e){h.problem(e);}
     }
+    void sports(){
+        h.screen("Sports Hub","Opening fixtures…");
+        int revision=h.revision;
+        h.pool.execute(()->{
+            try{
+                String url=Vault.read(h,key);
+                if(url!=null){
+                    ChannelCache.Snapshot snapshot=ChannelCache.read(h,key,url,System.currentTimeMillis());
+                    if(snapshot!=null){
+                        all=snapshot.rows;
+                        for(LiveList.Channel row:all)id(row);
+                        restoreHistory(readHistory(key),url,all);
+                        String guideUrl=Vault.read(h,key+"-xmltv");
+                        if(guideUrl==null){
+                            String link=all.get(0).playlistGuide;
+                            guideUrl=link!=null&&LiveList.sameProvider(url,link)?link:XmlGuide.automatic(url);
+                        }
+                        if(guideUrl!=null)guide=GuideCache.read(h,key,guideUrl,System.currentTimeMillis());
+                    }
+                }
+            }catch(Exception ignored){/* Fixtures are independent of the TV provider. */}
+            h.ui.post(()->{
+                if(revision==h.revision)new MatchCentre(h,this,all==null?Collections.emptyList():all).open();
+            });
+        });
+    }
     void show(){
         try{
             alphabetical="az".equals(Vault.read(h,key+"-sort"));
@@ -277,7 +303,7 @@ final class LiveTv {
             return c.favouriteId=android.util.Base64.encodeToString(hash,android.util.Base64.NO_WRAP);
         }catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
     }
-    private boolean starred(LiveList.Channel c){return !stars.isEmpty()&&stars.contains(id(c));}
+    boolean starred(LiveList.Channel c){return !stars.isEmpty()&&stars.contains(id(c));}
     private boolean toggle(LiveList.Channel c){
         String token=id(c);
         boolean added=stars.add(token);
@@ -614,7 +640,7 @@ final class LiveTv {
                         return true;
                     case KeyEvent.KEYCODE_BACK:
                         dialog.dismiss();
-                        if(returnSport!=null)returnSport.run();else if(returnGuide!=null)returnGuide.draw(index);else browse(channels,index);
+                        if(returnSport!=null)returnSport.run();else if(returnGuide!=null)returnGuide.resume(index);else browse(channels,index);
                         return true;
                     default:return false;
                 }
