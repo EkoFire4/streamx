@@ -15,7 +15,7 @@ final class LiveList {
         private InvalidPlaylist(String reason){super(reason);}
     }
     static String problem(Exception e){
-        if(e instanceof InvalidPlaylist)return e.getMessage();
+        if(e instanceof InvalidPlaylist||e instanceof PlaylistFetch.Timeout)return e.getMessage();
         if(e instanceof java.net.SocketTimeoutException)return "Playlist request timed out. Retry or check the provider.";
         if(e instanceof javax.net.ssl.SSLException)return "Secure connection failed. Check the TV clock and provider certificate.";
         if(e instanceof java.net.UnknownHostException)return "Provider address not found. Check the server name and connection.";

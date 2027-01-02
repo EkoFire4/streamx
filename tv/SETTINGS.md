@@ -377,3 +377,6 @@ Open Live TV → TV guide → Sports Hub with a loaded XMLTV guide. Cards show s
 
 ### Sports Hub 4.58 beta
 Press Up from the first card for All, On air, Upcoming and Search. Search matches words in the programme title, channel name or group within the current guide. Clear filters resets both time and text. Use Update times to recalculate the list.
+
+### Playlist recovery 4.59 beta
+Live TV allows 20 seconds to connect and 60 seconds of read inactivity. After a socket timeout it retries once from the beginning with a 90-second read timeout. These limits apply to local and linked playlist imports. On the TV, Retry playlist reuses the address without saving it until verification succeeds. HTTP errors and invalid playlists do not trigger an automatic retry.
