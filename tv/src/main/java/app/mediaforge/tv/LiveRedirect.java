@@ -24,8 +24,28 @@ final class LiveRedirect implements DataSource {
         }catch(IllegalArgumentException ignored){}
         throw new IOException("Invalid channel redirect");
     }
+    private static final class Stage extends IOException {
+        Stage(String stage){super(stage);}
+    }
+    static String stage(Throwable failure){
+        for(Throwable t=failure;t!=null;t=t.getCause())
+            for(Throwable detail:t.getSuppressed())if(detail instanceof Stage)return detail.getMessage();
+        return "";
+    }
+    private String route;
     @Override public long open(DataSpec spec)throws IOException{
+        route="Original request";
+        try{return follow(spec);}
+        catch(IOException failure){failure.addSuppressed(new Stage(route));throw failure;}
+    }
+    private long follow(DataSpec spec)throws IOException{
         String standardPort=null;
+        if("http".equalsIgnoreCase(spec.uri.getScheme())){
+            route="HTTP media link upgraded to HTTPS";
+            if(spec.uri.getHost()==null||spec.httpMethod!=DataSpec.HTTP_METHOD_GET)throw new IOException("Invalid media address");
+            String secure=target(spec.uri.toString(),spec.uri.toString());
+            spec=spec.buildUpon().setUri(Uri.parse(secure)).setHttpRequestHeaders(Collections.emptyMap()).build();
+        }
         Set<String> seen=new HashSet<>();
         for(int hop=0;;hop++){
             String url=spec.uri.toString();
@@ -42,6 +62,8 @@ final class LiveRedirect implements DataSource {
                 }
                 String next;
                 try{next=target(url,location);}catch(IOException invalid){throw error;}
+                route=location.trim().regionMatches(true,0,"http://",0,7)?
+                    "HTTP redirect upgraded to HTTPS":"HTTPS redirect";
                 standardPort=null;
                 URI destination=URI.create(next);
                 if(location.trim().regionMatches(true,0,"http://",0,7)&&destination.getPort()>0&&destination.getPort()!=443){
@@ -53,6 +75,7 @@ final class LiveRedirect implements DataSource {
             }catch(IOException failure){
                 if(standardPort==null||hop>=4||seen.contains(standardPort)||!tlsFailure(failure))throw failure;
                 upstream.close();
+                route="Redirect TLS failed, then HTTPS port 443";
                 spec=spec.withUri(Uri.parse(standardPort));
                 standardPort=null;
             }
@@ -67,6 +90,7 @@ final class LiveRedirect implements DataSource {
     @Override public void addTransferListener(TransferListener listener){upstream.addTransferListener(listener);}
     @Override public Uri getUri(){return upstream.getUri();}
     @Override public Map<String,List<String>> getResponseHeaders(){return upstream.getResponseHeaders();}
-    @Override public int read(byte[] buffer,int offset,int length)throws IOException{return upstream.read(buffer,offset,length);}
+    @Override public int read(byte[] buffer,int offset,int length)throws IOException{try{return upstream.read(buffer,offset,length);}
+        catch(IOException failure){failure.addSuppressed(new Stage("Reading stream data"));throw failure;}}
     @Override public void close()throws IOException{upstream.close();}
 }

@@ -401,3 +401,6 @@ After import the saved XMLTV feed takes priority. Without one, Ekovia checks sam
 
 ### Live endpoints 4.63 beta
 For numeric Xtream live channels Auto can retry the other HTTPS stream format once at startup. Right then OK opens Playback format. Direct requests the TS endpoint and HLS requests the playlist. If a provider redirects to an HTTP service on a custom port and TLS fails, the player tries standard HTTPS on that same host once. Certificate verification remains enabled. Non-Xtream channel addresses remain unchanged unless they share the same numeric path layout.
+
+### Live TV 4.64 diagnostics
+Right then OK → Connection report shows up to six distinct errors for the current channel, including redirect and TLS steps. With one channel press Right only. The report is in memory and omits server addresses and raw exceptions. HTTP media links inside HLS are tried over HTTPS only.
