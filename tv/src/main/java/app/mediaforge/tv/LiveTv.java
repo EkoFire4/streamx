@@ -13,7 +13,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 import java.io.*;
-import java.net.HttpURLConnection;
+
 import java.util.*;
 
 final class LiveTv {
@@ -122,28 +122,23 @@ final class LiveTv {
         server.requestFocus();
     }
     static List<LiveList.Channel> fetch(String url)throws Exception{
-        if(!LiveList.secure(url))throw new IllegalArgumentException();
-        HttpURLConnection c=Api.open(url);
-        c.setRequestProperty("Accept-Encoding","gzip, identity");
-        try{
-            int code=c.getResponseCode();
-            if(code!=200)throw new Api.Failure("Playlist request failed (HTTP "+code+"). Use the final HTTPS link.");
-            try(InputStream in=c.getInputStream()){
-                return LiveList.read(in,url);
-            }
-        }finally{c.disconnect();}
+        return new PlaylistFetch().run(url,message->{});
     }
     private void load(String url,boolean save){
         h.history.clear();
         h.screen("Live TV","Loading channels…");
-        h.button(h.content,"Cancel",this::setup).requestFocus();
+        PlaylistFetch request=new PlaylistFetch();
+        h.button(h.content,"Cancel",()->{request.cancel();setup();}).requestFocus();
         int revision=h.revision;
         h.pool.execute(()->{
             try{
                 String target=save?providers.target(url):key;
                 if(target==null)throw new Api.Failure("Six providers saved. Remove one before adding another.");
                 boolean sort="az".equals(Vault.read(h,target+"-sort"));
-                List<LiveList.Channel> channels=fetch(url);
+                List<LiveList.Channel> channels=request.run(url,message->{
+                    if(h.revision!=revision){request.cancel();return;}
+                    h.ui.post(()->{if(h.revision==revision)h.status.setText(message);});
+                });
                 if(sort&&channels.size()>1)Collections.sort(channels,(a,b)->a.name.compareToIgnoreCase(b.name));
                 for(LiveList.Channel c:channels)id(c);
                 h.runOnUiThread(()->{
@@ -158,6 +153,12 @@ final class LiveTv {
             }catch(Exception e){
                 h.runOnUiThread(()->{
                     if(h.revision!=revision)return;
+                    if(e instanceof PlaylistFetch.Timeout){
+                        h.screen("Live TV",LiveList.problem(e));
+                        h.button(h.content,"Retry playlist",()->load(url,save)).requestFocus();
+                        h.button(h.content,"Back to setup",this::setup);
+                        return;
+                    }
                     setup();
                     h.status.setText(e instanceof Api.Failure?e.getMessage():
                         LiveList.problem(e));
