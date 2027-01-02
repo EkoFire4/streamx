@@ -105,13 +105,37 @@ public class XmlGuideTest {
                 live.guide.listings.put("sport",shows);
                 new GuideScreen(h,"example",live,rows,0).draw(0);
                 ((LinearLayout)h.content.getChildAt(2)).getChildAt(0).performClick();
-                TextView card=(TextView)h.content.getChildAt(2);
+                TextView card=(TextView)h.content.getChildAt(3);
                 assertTrue(card.hasFocus());
                 assertTrue(card.getText().toString().contains("ON AIR"));
                 assertTrue(card.getText().toString().contains("Final"));
+                ((LinearLayout)h.content.getChildAt(2)).getChildAt(2).performClick();
+                assertTrue(h.status.getText().toString().contains("No matches"));
+                ((LinearLayout)h.content.getChildAt(2)).getChildAt(4).performClick();
+                assertTrue(h.content.getChildAt(3).hasFocus());
                 h.onBackPressed();
                 assertTrue(h.content.getChildAt(4).hasFocus());
             });
         }
+    }
+    @Test public void sportsSearchKeepsOnlyMatchingChannels(){
+        XmlGuide guide=new XmlGuide();
+        List<LiveList.Channel> rows=new ArrayList<>();
+        for(int i=0;i<2;i++){
+            var c=new LiveList.Channel(i==0?"Arena":"City-HD","Sports","https://example.org/"+i);
+            c.guideId="id"+i;
+            rows.add(c);
+            TreeMap<Long,XmlGuide.Show> shows=new TreeMap<>();
+            shows.put(10L,new XmlGuide.Show(10,20+i,"North vs South"));
+            shows.put(30L,new XmlGuide.Show(30,40,"Final"));
+            guide.listings.put(c.guideId,shows);
+        }
+        var now=SportsHub.events(guide,rows,10,SportsHub.Window.NOW,"south NORTH");
+        assertEquals(1,now.size());
+        assertEquals(21,now.get(0).show.end);
+        var one=SportsHub.events(guide,rows,10,SportsHub.Window.NOW,"city hd north");
+        assertEquals(Collections.singletonList(1),one.get(0).channels);
+        assertEquals("Final",SportsHub.events(guide,rows,10,SportsHub.Window.NEXT,"").get(0).show.title);
+        assertTrue(SportsHub.events(guide,rows,21,SportsHub.Window.NOW,"").isEmpty());
     }
 }
