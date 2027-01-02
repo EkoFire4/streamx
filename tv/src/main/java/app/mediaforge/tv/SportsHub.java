@@ -3,7 +3,7 @@ package app.mediaforge.tv;
 import android.app.AlertDialog;
 import android.text.*;
 import android.text.style.*;
-import android.widget.TextView;
+import android.widget.*;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -12,11 +12,20 @@ final class SportsHub {
         "(?i)\\b(sports?|football|soccer|basketball|cricket|tennis|rugby|baseball|hockey|boxing|golf|motorsport|formula 1|f1|nba|nfl|nhl|mlb|ufc|premier league|champions league|la liga|bundesliga|serie a|uefa|fifa)\\b");
     private static final Pattern MATCH=Pattern.compile("(?i)\\S\\s+(?:v|vs|versus)\\.?\\s+\\S");
     static final class Event {
-        final XmlGuide.Show show;
+        XmlGuide.Show show;
         final List<Integer> channels=new ArrayList<>();
         Event(XmlGuide.Show show){this.show=show;}
     }
     static List<Event> events(XmlGuide guide,List<LiveList.Channel> rows,long now){
+        return events(guide,rows,now,Window.ALL,"");
+    }
+    enum Window {
+        ALL("All"), NOW("On air"), NEXT("Upcoming");
+        final String label;
+        Window(String label){this.label=label;}
+    }
+    static List<Event> events(XmlGuide guide,List<LiveList.Channel> rows,long now,Window window,String query){
+        String[] words=ChannelIndex.normalize(query).split(" ");
         Map<String,Event> groups=new LinkedHashMap<>();
         for(int i=0;i<rows.size();i++){
             LiveList.Channel channel=rows.get(i);
@@ -25,10 +34,18 @@ final class SportsHub {
             boolean sports=SPORT.matcher(channel.group+" "+channel.name).find();
             for(XmlGuide.Show show:schedule.values()){
                 if(show.end<=now||show.start>=now+21600000L)continue;
+                if(window==Window.NOW&&show.start>now||window==Window.NEXT&&show.start<=now)continue;
                 if(!sports&&!SPORT.matcher(show.title).find()&&!MATCH.matcher(show.title).find())continue;
+                if(!words[0].isEmpty()){
+                    String text=ChannelIndex.normalize(show.title)+" "+channel.searchText;
+                    boolean matches=true;
+                    for(String word:words)if(!text.contains(word)){matches=false;break;}
+                    if(!matches)continue;
+                }
                 String key=show.start+"|"+show.title.trim().toLowerCase(Locale.ROOT);
                 Event event=groups.get(key);
                 if(event==null){event=new Event(show);groups.put(key,event);}
+                if(show.end>event.show.end)event.show=show;
                 event.channels.add(i);
             }
         }
@@ -46,13 +63,42 @@ final class SportsHub {
         this.h=h;this.rows=rows;this.live=live;
         clock=android.text.format.DateFormat.getTimeFormat(h);
     }
+    private Window window=Window.ALL;
+    private String query="";
+    private void search(){
+        EditText field=new EditText(h);
+        field.setSingleLine(true);
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
+        field.setHint("Team, competition or channel");
+        field.setText(query);
+        field.setSelection(query.length());
+        new AlertDialog.Builder(h).setTitle("Search Sports Hub").setView(field)
+            .setPositiveButton("Search",(d,i)->{query=field.getText().toString().trim();draw(0);})
+            .setNegativeButton("Cancel",null).show();
+    }
     void draw(int offset){
         long now=System.currentTimeMillis();
-        List<Event> list=events(live.guide,rows,now);
+        List<Event> list=events(live.guide,rows,now,window,query);
         int start=offset>=list.size()?0:offset;
-        h.screen("Sports Hub",list.isEmpty()?"No sports listings in this guide window. Check the channel filter or refresh the TV guide.":
-            list.size()+" broadcasts    ·    Now and next 6 hours    ·    Select to see channels");
-        if(list.isEmpty()){h.button(h.content,"Back to TV guide",h::onBackPressed).requestFocus();return;}
+        boolean filtered=window!=Window.ALL||!query.isEmpty();
+        String summary=list.isEmpty()?(filtered?"No matches. Try clearing filters.":"No sports listings. Refresh the TV guide."):
+            list.size()+" broadcasts    ·    Next 6 hours";
+        h.screen("Sports Hub",summary+(query.isEmpty()?"":"    ·    "+query));
+        LinearLayout bar=h.line(true);
+        h.content.addView(bar);
+        TextView active=null;
+        for(Window choice:Window.values()){
+            TextView tab=h.compactAction(h.button(bar,(choice==window?"✓  ":"")+choice.label,()->{
+                window=choice;draw(0);
+            }));
+            if(choice==window)active=tab;
+        }
+        h.compactAction(h.button(bar,"Search",this::search));
+        if(filtered)h.compactAction(h.button(bar,"Clear filters",()->{window=Window.ALL;query="";draw(0);}));
+        if(list.isEmpty()){
+            h.button(h.content,"Back to TV guide",h::onBackPressed);
+            active.requestFocus();return;
+        }
         if(start>0)h.button(h.content,"Earlier",()->draw(start-PAGE));
         for(int i=start;i<Math.min(start+PAGE,list.size());i++){
             Event event=list.get(i);

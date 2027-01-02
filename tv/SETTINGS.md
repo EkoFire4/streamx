@@ -374,3 +374,6 @@ Plain and gzip M3U imports support up to 32 MiB of decoded data, 64 KiB per line
 
 ### Sports Hub 4.57 beta
 Open Live TV → TV guide → Sports Hub with a loaded XMLTV guide. Cards show scheduled broadcasts from the current channel selection over the next six hours. Matching uses sports names, channel groups and fixture titles. Replays and studio shows can appear. Select a card to tune to a channel now, even for upcoming events. Back returns to the Hub. Refresh the guide to fetch new listings.
+
+### Sports Hub 4.58 beta
+Press Up from the first card for All, On air, Upcoming and Search. Search matches words in the programme title, channel name or group within the current guide. Clear filters resets both time and text. Use Update times to recalculate the list.
