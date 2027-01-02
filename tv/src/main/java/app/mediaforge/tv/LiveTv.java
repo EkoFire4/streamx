@@ -303,7 +303,7 @@ final class LiveTv {
             return c.favouriteId=android.util.Base64.encodeToString(hash,android.util.Base64.NO_WRAP);
         }catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
     }
-    private boolean starred(LiveList.Channel c){return !stars.isEmpty()&&stars.contains(id(c));}
+    boolean starred(LiveList.Channel c){return !stars.isEmpty()&&stars.contains(id(c));}
     private boolean toggle(LiveList.Channel c){
         String token=id(c);
         boolean added=stars.add(token);
@@ -640,7 +640,7 @@ final class LiveTv {
                         return true;
                     case KeyEvent.KEYCODE_BACK:
                         dialog.dismiss();
-                        if(returnSport!=null)returnSport.run();else if(returnGuide!=null)returnGuide.draw(index);else browse(channels,index);
+                        if(returnSport!=null)returnSport.run();else if(returnGuide!=null)returnGuide.resume(index);else browse(channels,index);
                         return true;
                     default:return false;
                 }

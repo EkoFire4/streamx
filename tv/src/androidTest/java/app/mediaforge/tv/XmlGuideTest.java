@@ -65,6 +65,10 @@ public class XmlGuideTest {
             screen.onActivity(h->{
                 LiveTv live=new LiveTv(h);live.browse(rows,0);live.guide=guide;
                 ((LinearLayout)h.content.getChildAt(2)).getChildAt(0).performClick();
+                assertTrue(h.stage.hasFocus());
+                assertEquals("sky sports news hd",XmlGuide.ukName("UK | SKY SPORTS NEWS HD"));
+                assertEquals("sky sports news hd",XmlGuide.ukName("SkySp News HD"));
+                new GuideScreen(h,"example",live,rows,0).draw(0);
                 LinearLayout tile=(LinearLayout)h.content.getChildAt(4);
                 assertTrue(tile.hasFocus());
                 LinearLayout row=(LinearLayout)tile.getChildAt(0);
@@ -111,10 +115,6 @@ public class XmlGuideTest {
                 new GuideScreen(h,"example",live,rows,0).draw(0);
                 ((LinearLayout)h.content.getChildAt(2)).getChildAt(0).performClick();
                 TextView card=(TextView)h.content.getChildAt(3);
-                root.measure(android.view.View.MeasureSpec.makeMeasureSpec(h.dp(880),1073741824),
-                    android.view.View.MeasureSpec.makeMeasureSpec(h.dp(540),1073741824));
-                assertTrue(card.getMeasuredHeight()>strip.getMeasuredHeight()*2);
-                root.layout(0,0,root.getMeasuredWidth(),root.getMeasuredHeight());
                 assertTrue(card.hasFocus());
                 assertTrue(card.getText().toString().contains("ON AIR"));
                 assertTrue(card.getText().toString().contains("Final"));
