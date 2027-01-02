@@ -362,3 +362,9 @@ Exact tvg-id remains authoritative. For an entry without an ID, the guide also a
 During playback, Up and Down switch immediately. Left toggles between the current and previous channel in this session. Right opens a quick picker within your current list. Browse with the arrows, press OK to tune or Back to close without changing channel. Outside the picker, OK shows programme information or retries a failed stream. Back returns to your guide or channel list.
 
 After player-level network failures, timeouts, expired live windows, HTTP 408 or 5xx responses, the app schedules up to three retries at 2, 4 and 8 seconds. A continuous 25-second buffering stall also triggers recovery. The budget resets after 30 seconds ready. Switching or closing cancels pending retries. Authentication and unsupported formats do not trigger extra app retries.
+
+### Live TV beta (4.55.0)
+
+Open Live TV → Providers to switch, rename the current provider, or choose A–Z or provider channel order. The selection applies to this profile. Use Add or manage playlist to add a subscription or remove the one named at the top. Saved providers also appears on setup if the current provider cannot load. Each profile has six slots. The original playlist stays in slot one. Identical URLs reuse a slot. Changed URLs use a new slot. Removal clears that slot’s guide, history, stars, nickname and sort setting.
+
+For a remote guide, select the provider on your TV first. In My TVs choose Live TV · XMLTV guide. Enter a trusted final HTTPS XMLTV or XMLTV.gz URL, send and check the provider name and host on the TV before approving. The TV verifies that listings match before saving. Reopen Live TV → TV guide. Earlier versions do not support remote guide delivery.

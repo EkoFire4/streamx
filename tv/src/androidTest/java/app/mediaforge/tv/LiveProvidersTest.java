@@ -1,0 +1,45 @@
+package app.mediaforge.tv;
+
+import android.content.Context;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.util.UUID;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class LiveProvidersTest {
+    @Test public void originalSlotSwitchingAndGuideIsolation()throws Exception{
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String profile=UUID.randomUUID().toString();
+        LiveProviders p=new LiveProviders(c,profile);
+        String a=Profiles.shelf(profile,"live-playlist"),b=p.slot(1);
+        String first="https://example.org/one",second="https://example.org/two";
+        try{
+            Vault.save(c,a,first);
+            for(String s:new String[]{"-stars","-recent","-xmltv","-sort","-name"})Vault.save(c,a+s,"original");
+            assertEquals(a,p.active());
+            assertEquals(a,p.target(first));
+            assertEquals(b,p.target(second));
+            p.add(b,second);
+            assertEquals(b,new LiveProviders(c,profile).active());
+            for(String s:new String[]{"-stars","-recent","-xmltv","-sort","-name"})assertNull(Vault.read(c,b+s));
+            p.select(a);
+            p.guide(b,second,"https://example.org/guide");
+            assertEquals("original",Vault.read(c,a+"-xmltv"));
+            assertEquals("https://example.org/guide",Vault.read(c,b+"-xmltv"));
+            assertFalse(new LiveProviders(c,profile+"x").exists(Profiles.shelf(profile+"x","live-playlist")));
+            p.remove(b);
+            assertNull(Vault.read(c,b+"-xmltv"));
+            assertEquals(a,p.active());
+            assertEquals("original",Vault.read(c,a+"-stars"));
+            p.add(b,"https://example.org/new");
+            try{p.guide(b,second,"https://example.org/old-guide");fail();}catch(java.io.IOException expected){}
+            assertNull(Vault.read(c,b+"-xmltv"));
+            for(int i=2;i<LiveProviders.LIMIT;i++)p.add(p.slot(i),"https://example.org/p"+i);
+            assertNull(p.target("https://example.org/extra"));
+            assertEquals(a,p.target(first));
+        }finally{
+            for(int i=0;i<LiveProviders.LIMIT;i++)p.remove(p.slot(i));
+            c.getSharedPreferences("live-selection",0).edit().remove(a).commit();
+        }
+    }
+}

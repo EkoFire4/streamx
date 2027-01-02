@@ -89,4 +89,11 @@ test('Live TV accepts HTTPS and encodes Xtream fields without mixing install typ
   }
   fields.manifest.value='https://example.org/live?channel=1';
   assert.equal(live('3'),fields.manifest.value);
+  fields.kind.value='5';fields.kind.onchange();
+  assert.match(fields.guide.textContent,/XMLTV/);
+  assert.equal(fields.manifest.value,'');
+  fields.manifest.value='https://example.org/schedule.xml.gz?test=1';
+  assert.equal(live('5'),fields.manifest.value);
+  fields.manifest.value='http://example.org/guide';
+  assert.throws(()=>live('5'));
 });

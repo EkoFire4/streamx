@@ -11,7 +11,7 @@ small,p{color:#c4d0df}summary{cursor:pointer;font-weight:650}#status{color:#ffdb
 <p id="previous" hidden>Already linked a TV? <a style="color:#ffd284" href="https://mediaforge-link.ekoile123.workers.dev/devices" rel="noreferrer">Open previously saved TVs</a> or link it here once.</p>
 <section id="sendBox" hidden>
 <label>Saved TV<select id="tv"></select></label>
-<label>Install<select id="kind"><option value="0">Ekovia configuration</option><option value="1">Catalogue</option><option value="2">Stream add-on</option><option value="3">Live TV · M3U or HLS</option><option value="4">Live TV · Xtream Codes</option></select></label>
+<label>Install<select id="kind"><option value="0">Ekovia configuration</option><option value="1">Catalogue</option><option value="2">Stream add-on</option><option value="3">Live TV · M3U or HLS</option><option value="4">Live TV · Xtream Codes</option><option value="5">Live TV · XMLTV guide</option></select></label>
 <small id="guide" aria-live="polite"></small>
 <div id="xtream" hidden>
 <label>HTTPS server<input id="server" type="url" autocomplete="off" placeholder="https://provider.example:443"></label>
@@ -40,13 +40,14 @@ function guide(){
   const type=el('kind').value;
   el('xtream').hidden=type!=='4';
   el('linkField').hidden=type==='4';
-  el('linkLabel').textContent=type==='3'?'Private playlist URL':'Manifest link';
+  el('linkLabel').textContent=type==='5'?'Private XMLTV guide URL':type==='3'?'Private playlist URL':'Manifest link';
   el('guide').textContent=[
     'Paste your private Ekovia configuration link. Never paste an API key.',
     'Paste a catalogue manifest from HoneyForge or another catalogue provider.',
     'Paste the manifest from your stream add-on provider.',
     'Paste the final HTTPS playlist link. Approve it on Ekovia TV 4.51 or newer.',
-    'Use a provider with HTTPS HLS playlist export. Approve on Ekovia TV 4.51 or newer.'
+    'Use a provider with HTTPS HLS playlist export. Approve on Ekovia TV 4.51 or newer.',
+    'Select your provider on Ekovia TV 4.55 or newer first. Paste its HTTPS XMLTV or XMLTV.gz link and confirm the provider on your TV.'
   ][el('kind').value];
 }
 if(window.location?.origin==='https://ekovia-link.ekoile123.workers.dev')el('previous').hidden=false;
@@ -199,9 +200,9 @@ el('send').onclick=async()=>{
   // Older TVs only recognise the original configuration host.
   if(kind==='0'&&url.startsWith('https://ekovia.ekoile123.workers.dev/u-'))
     url=url.replace('https://ekovia.', 'https://mediaforge.');
-  if(!s||!['0','1','2','3','4'].includes(kind))return;
-  if(kind==='3'||kind==='4'){
-    try{url=liveUrl(kind);kind='3';}
+  if(!s||!['0','1','2','3','4','5'].includes(kind))return;
+  if(kind==='3'||kind==='4'||kind==='5'){
+    try{url=liveUrl(kind);if(kind==='4')kind='3';}
     catch{return msg('Check the HTTPS address and any required sign-in fields.');}
   }else
   if(kind==='0'?!/^https:\/\/mediaforge\.ekoile123\.workers\.dev\/u-[a-f0-9]{64}\/manifest\.json$/.test(url):
