@@ -180,49 +180,7 @@ final class MatchCentre {
         }
         draw(visible,warning!=null?warning:filter.equals("My Sports")?"No followed fixtures here. Use Follow or pick another day.":null);
     }
-    void competitions(){competitions(null);}
-    void competitions(String group){
-        h.go(this::display,()->{
-            h.screen("Competitions","Choose a sport to expand its competitions and calendars");
-            h.button(h.content,"Featured and followed",()->{league=-1;filter="All Events";h.history.pop();open();}).requestFocus();
-            String last="";
-            LinearLayout row=null;
-            int column=0;
-            for(int i=0;i<LEAGUES.length;i++){
-                String sport=SportsCalendar.ALL[i].group;
-                if(!sport.equals(last)){
-                    last=sport;column=0;
-                    boolean expanded=sport.equals(group);
-                    TextView heading=h.button(h.content,(expanded?"▾  ":"▸  ")+sport,()->{
-                        h.history.pop();competitions(expanded?null:sport);
-                    });
-                    pill(heading,expanded,false,0xff82dcff);
-                    heading.setOnFocusChangeListener((v,f)->pill(heading,expanded,f,0xff82dcff));
-                    if(expanded)heading.requestFocus();
-                }
-                if(!sport.equals(group))continue;
-                if(column++%3==0){row=h.line(true);h.content.addView(row);}
-                int n=i;
-                String key="League · "+LEAGUES[n];
-                TextView tile=h.button(row,"",()->new AlertDialog.Builder(h).setTitle(LEAGUES[n])
-                    .setItems(Arrays.copyOf(new String[]{"View fixtures",following.contains(key)?"Unfollow":"Follow","Table"},n<6?3:2),(d,j)->{
-                        if(j==2){table(n);return;}
-                        if(j==0){league=n;filter="All Events";h.history.pop();open();}
-                        else{follow(key);h.history.pop();competitions();}
-                    }).show());
-                int games=0;
-                for(Match game:fixtures)if(game.competition.equals(LEAGUES[i]))games++;
-                String detail=games>0?games+" fixtures":SportsCalendar.ALL[n].path.isEmpty()?"Calendar":"Fixtures";
-                tile.setSingleLine(false);tile.setMaxLines(2);tile.setTextSize(15);
-                tile.setText((following.contains(key)?"★  ":"")+LEAGUES[i]+"\n"+detail+"   ›");
-                int tint=ClubStyle.of(LEAGUES[i]).color;
-                tile.setOnFocusChangeListener((v,f)->cardStyle(tile,tint,f));
-                cardStyle(tile,tint,false);
-                LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)tile.getLayoutParams();
-                lp.width=0;lp.weight=1;lp.height=h.dp(78);
-            }
-        });
-    }
+    void competitions(){new SportsPanel(this,false).show();}
     void table(int index){
         h.go(this::display,()->{
             h.screen(LEAGUES[index],"Loading standings…");
@@ -261,34 +219,13 @@ final class MatchCentre {
         });
     }
     void guideSection(boolean fights){
+        if(!fights){new SportsPanel(this,true).show();return;}
         h.go(this::display,()->{
-            if(rows.isEmpty()||fights&&live.guide==null){
+            if(rows.isEmpty()||live.guide==null){
                 h.screen("Sports Hub","Load your channels and programme guide in Live TV first.");
                 h.button(h.content,"Live TV",()->{h.sidebar.select(8);live.show();}).requestFocus();return;
             }
             SportsHub hub=new SportsHub(h,rows,live);
-            if(!fights){
-                h.screen("League Networks","Sports channels grouped by playlist category");
-                Map<String,List<LiveList.Channel>> groups=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-                for(LiveList.Channel row:rows){
-                    if(!SportsHub.SPORT.matcher(row.group+" "+row.name).find()&&!SportsHub.NETWORK.matcher(row.name).find())continue;
-                    String group=row.group.isEmpty()?"Sports":row.group;
-                    if(!groups.containsKey(group))groups.put(group,new ArrayList<>());
-                    groups.get(group).add(row);
-                }
-                h.button(h.content,"All sports channels",()->h.go(()->{h.history.pop();guideSection(false);},
-                    ()->hub.channels(0,()->new GuideScreen(h,new LiveProviders(h,Profiles.active).active(),live,rows,0).openSports()))).requestFocus();
-                for(var group:groups.entrySet()){
-                    List<LiveList.Channel> channels=group.getValue();
-                    h.button(h.content,group.getKey()+"   ·   "+channels.size()+" channels",()->{
-                        String[] labels=new String[channels.size()];
-                        for(int i=0;i<labels.length;i++)labels[i]=live.health.label(channels.get(i));
-                        new AlertDialog.Builder(h).setTitle(group.getKey()).setItems(labels,
-                            (d,i)->live.playSport(channels,i,()->{h.history.pop();guideSection(false);})).show();
-                    });
-                }
-                return;
-            }
             h.screen("Fight Night","Boxing, MMA and wrestling in the current TV guide");
             h.button(h.content,"Back",h::onBackPressed).requestFocus();
             int count=0;
