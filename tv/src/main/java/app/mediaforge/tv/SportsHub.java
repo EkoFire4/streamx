@@ -8,8 +8,8 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 final class SportsHub {
-    private static final Pattern SPORT=Pattern.compile(
-        "(?i)\\b(sports?|football|soccer|basketball|cricket|tennis|rugby|baseball|hockey|boxing|golf|motorsport|formula 1|f1|nba|nfl|nhl|mlb|ufc|premier league|champions league|la liga|bundesliga|serie a|uefa|fifa)\\b");
+    static final Pattern SPORT=Pattern.compile(
+        "(?i)\\b(sports?|wwe|mma|wrestling|football|soccer|basketball|cricket|tennis|rugby|baseball|hockey|boxing|golf|motorsport|formula 1|f1|nba|nfl|nhl|mlb|ufc|premier league|champions league|la liga|bundesliga|serie a|uefa|fifa)\\b");
     private static final Pattern MATCH=Pattern.compile("(?i)\\S\\s+(?:v|vs|versus)\\.?\\s+\\S");
     static final class Event {
         XmlGuide.Show show;
@@ -76,7 +76,7 @@ final class SportsHub {
             .setPositiveButton("Search",(d,i)->{query=field.getText().toString().trim();draw(0);})
             .setNegativeButton("Cancel",null).show();
     }
-    private static final Pattern NETWORK=Pattern.compile("(?i)\\b(espn|dazn|bein|eurosport|fs1|fs2)\\d*");
+    static final Pattern NETWORK=Pattern.compile("(?i)\\b(espn|dazn|bein|eurosport|fs1|fs2)\\d*");
     void channels(int start,Runnable guide){
         List<LiveList.Channel> matches=new ArrayList<>();
         for(LiveList.Channel row:rows){
@@ -158,7 +158,7 @@ final class SportsHub {
             if(h.revision==revision)label(card,event,System.currentTimeMillis());
         },Math.min(60000,boundary-now+10));
     }
-    private void choose(Event event,int start){
+    void choose(Event event,int start){
         long now=System.currentTimeMillis();
         List<Integer> options=new ArrayList<>();
         for(int i:event.channels){

@@ -10,7 +10,7 @@ import static app.mediaforge.tv.Home.*;
 final class Sidebar extends LinearLayout {
     private final Home home;
     private final ArrayList<TextView> entries=new ArrayList<>();
-    private final String[] labels={"Movies","Series","Search","Downloads","Settings","Library","Home","Discover","Live TV"};
+    private final String[] labels={"Movies","Series","Search","Downloads","Settings","Library","Home","Discover","Live TV","Sports Hub"};
     private int active;
     private final TextView account,brand;
 
@@ -42,6 +42,7 @@ final class Sidebar extends LinearLayout {
             if(i==6)addView(v,2,lp);
             else if(i==7)addView(v,3,lp);
             else if(i==8)addView(v,6,lp);
+            else if(i==9)addView(v,7,lp);
             else addView(v,lp);
             v.setContentDescription(labels[i]);
             v.setOnFocusChangeListener((view,focus)->{paint(index);post(this::resize);});
@@ -49,6 +50,7 @@ final class Sidebar extends LinearLayout {
                 select(index);
                 h.history.clear();
                 switch(index){
+                    case 9:new LiveTv(h).sports();break;
                     case 8:new LiveTv(h).show();break;
                     case 7:new Discover(h,true).show();break;
                     case 6:h.landing();break;
@@ -110,6 +112,7 @@ final class Sidebar extends LinearLayout {
             Rect r=getBounds();c.save();c.translate(r.left,r.top);c.scale(r.width()/24f,r.height()/24f);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setColor(tint);
             switch(id){
+            case 9:c.drawLine(6,3,18,3,p);c.drawArc(6,-6,18,16,0,180,false,p);c.drawArc(2,4,10,12,90,180,false,p);c.drawArc(14,4,22,12,-90,180,false,p);c.drawLine(12,16,12,21,p);c.drawLine(8,21,16,21,p);break;
             case 8:c.drawCircle(12,12,3,p);c.drawArc(3,3,21,21,-48,96,false,p);c.drawArc(3,3,21,21,132,96,false,p);break;
             case 7:
                 c.drawCircle(12,12,10,p);

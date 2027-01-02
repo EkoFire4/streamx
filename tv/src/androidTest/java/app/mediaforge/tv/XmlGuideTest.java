@@ -111,6 +111,10 @@ public class XmlGuideTest {
                 new GuideScreen(h,"example",live,rows,0).draw(0);
                 ((LinearLayout)h.content.getChildAt(2)).getChildAt(0).performClick();
                 TextView card=(TextView)h.content.getChildAt(3);
+                root.measure(android.view.View.MeasureSpec.makeMeasureSpec(h.dp(880),1073741824),
+                    android.view.View.MeasureSpec.makeMeasureSpec(h.dp(540),1073741824));
+                assertTrue(card.getMeasuredHeight()>strip.getMeasuredHeight()*2);
+                root.layout(0,0,root.getMeasuredWidth(),root.getMeasuredHeight());
                 assertTrue(card.hasFocus());
                 assertTrue(card.getText().toString().contains("ON AIR"));
                 assertTrue(card.getText().toString().contains("Final"));
@@ -163,11 +167,20 @@ public class XmlGuideTest {
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(h->{
                 var centre=new MatchCentre(h,new LiveTv(h),Collections.emptyList());
+                String follow="Team · Test "+java.util.UUID.randomUUID();
+                centre.follow(follow);
+                assertTrue(new MatchCentre(h,new LiveTv(h),Collections.emptyList()).following.contains(follow));
+                centre.follow(follow);
+                assertFalse(new MatchCentre(h,new LiveTv(h),Collections.emptyList()).following.contains(follow));
                 centre.draw(matches,null);
                 LinearLayout root=(LinearLayout)h.stage.getChildAt(0);
-                LinearLayout card=(LinearLayout)root.getChildAt(1);
-                HorizontalScrollView strip=(HorizontalScrollView)root.getChildAt(3);
+                LinearLayout card=(LinearLayout)root.getChildAt(2);
+                HorizontalScrollView strip=(HorizontalScrollView)root.getChildAt(4);
                 LinearLayout rail=(LinearLayout)strip.getChildAt(0);
+                root.measure(android.view.View.MeasureSpec.makeMeasureSpec(h.dp(880),1073741824),
+                    android.view.View.MeasureSpec.makeMeasureSpec(h.dp(540),1073741824));
+                assertTrue(card.getMeasuredHeight()>strip.getMeasuredHeight()*2);
+                root.layout(0,0,root.getMeasuredWidth(),root.getMeasuredHeight());
                 assertTrue(card.hasFocus());
                 assertEquals(2,rail.getChildCount());
                 assertEquals(4,((LinearLayout)rail.getChildAt(0)).getChildCount());
@@ -178,9 +191,6 @@ public class XmlGuideTest {
                 assertTrue(rail.getChildAt(1).hasFocus());
                 rail.getChildAt(0).requestFocus();
                 assertTrue(card.getContentDescription().toString().contains("Leeds"));
-                root.measure(android.view.View.MeasureSpec.makeMeasureSpec(h.dp(880),1073741824),
-                    android.view.View.MeasureSpec.makeMeasureSpec(h.dp(540),1073741824));
-                assertTrue(card.getMeasuredHeight()>strip.getMeasuredHeight()*2);
             });
         }
     }
