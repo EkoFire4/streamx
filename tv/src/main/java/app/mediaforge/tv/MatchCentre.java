@@ -49,6 +49,14 @@ final class MatchCentre {
         final String logo,venue;
         int secondary=-1;
         boolean dateOnly;
+        SportsHub.Event broadcast;
+        Match(SportsHub.Event event,List<LiveList.Channel> rows){
+            broadcast=event;time=event.show.start;state="airing";detail=logo="";
+            competition=rows.get(event.channels.get(0)).name;
+            venue=event.channels.size()==1?"1 channel":event.channels.size()+" channels";
+            String[] teams=event.show.title.split("(?i)\\s+(?:vs?|versus)\\.?\\s+",2);
+            home=new Team(teams[0]);away=new Team(teams.length==2?teams[1]:"");
+        }
         Match(int index,long kickoff,String first,String second,long now){
             secondary=index;competition=LEAGUES[index];time=kickoff;logo=venue=detail="";
             home=new Team(first);away=new Team(second);
@@ -71,7 +79,7 @@ final class MatchCentre {
             }
             if(home==null||away==null||home.name.isEmpty()||away.name.isEmpty())throw new JSONException("Missing team");
         }
-        String score(){return away.name.isEmpty()?"":secondary>=0||"pre".equals(state)?"VS":home.score+"  –  "+away.score;}
+        String score(){return away.name.isEmpty()?"":broadcast!=null||secondary>=0||"pre".equals(state)?"VS":home.score+"  –  "+away.score;}
         boolean matches(XmlGuide.Show show){
             String text=ChannelIndex.normalize(show.title.replaceAll("[^\\p{L}\\p{N}]+"," "));
             return Math.abs(show.start-time)<=5400000L&&home.matches(text)&&away.matches(text);
@@ -170,6 +178,37 @@ final class MatchCentre {
             });
         }
     }
+    private boolean requestedRegional;
+    private void regionalSports(){
+        if(requestedRegional||rows.isEmpty()||!h.getSharedPreferences("prefs",0).getBoolean("regionalGuide",true))return;
+        requestedRegional=true;
+        h.pool.execute(()->{
+            try{
+                List<LiveList.Channel> sports=new ArrayList<>();
+                String region=null;
+                for(var c:rows){
+                    if(!SportsHub.SPORT.matcher(c.searchText).find()&&!SportsHub.NETWORK.matcher(c.name).find())continue;
+                    String code=WorldGuide.region(c);
+                    if(code==null)continue;
+                    if(region==null)region=code;
+                    if(code.equals(region))sports.add(c);
+                }
+                if(sports.isEmpty())return;
+                XmlGuide result=XmlGuide.fetch(WorldGuide.WORLD,sports);
+                var cards=nowCards(Collections.emptyList(),result,rows,System.currentTimeMillis());
+                if(cards.isEmpty())return;
+                h.ui.post(()->{
+                    if(h.isDestroyed())return;
+                    if(live.guide==null)live.guide=result;
+                    else live.guide.supplement(result,sports,System.currentTimeMillis());
+                    if(filter.equals("Live Now")&&h.liveDialog==null&&h.revision==liveRevision&&h.hasWindowFocus()){
+                        selectedMatch=0;display();
+                    }
+                });
+            }catch(Exception ignored){/* Timed fixtures remain available without XMLTV. */}
+        });
+    }
+    private int liveRevision=-1;
     void display(){
         List<Match> visible=new ArrayList<>();
         for(Match m:fixtures){
@@ -177,6 +216,20 @@ final class MatchCentre {
             if(filter.equals("Live Now")&&rank(m)!=0)continue;
             if(filter.equals("Starting Soon")&&(rank(m)!=1||m.time<System.currentTimeMillis()||m.time>System.currentTimeMillis()+7200000))continue;
             visible.add(m);
+        }
+        if(filter.equals("Live Now")){
+            int revision=h.revision;
+            XmlGuide guide=live.guide;
+            List<Match> schedule=fixtures;
+            h.pool.execute(()->{
+                var cards=nowCards(schedule,guide,rows,System.currentTimeMillis());
+                h.ui.post(()->{
+                    if(h.revision!=revision||!filter.equals("Live Now"))return;
+                    draw(cards,null);liveRevision=h.revision;
+                    if(cards.isEmpty()||cards.get(0).broadcast==null&&rank(cards.get(0))!=0)regionalSports();
+                });
+            });
+            return;
         }
         draw(visible,warning!=null?warning:filter.equals("My Sports")?"No followed fixtures here. Use Follow or pick another day.":null);
     }
@@ -317,6 +370,8 @@ final class MatchCentre {
         return new SimpleDateFormat("EEE d MMM  ·  HH:mm",Locale.getDefault()).format(new Date(m.time));
     }
     private String status(Match m){
+        if(m.broadcast!=null)return "●  ON AIR";
+        if(filter.equals("Live Now")&&rank(m)!=0)return m.time>System.currentTimeMillis()?"UP NEXT":"SCHEDULED · UNVERIFIED";
         if(m.secondary>=0)return "SCHEDULE ONLY";
         return rank(m)==0?"LIVE  "+m.detail:rank(m)==1?"UPCOMING":"FINAL";
     }
@@ -330,7 +385,7 @@ final class MatchCentre {
         }
         bar.addView(line(m.competition.isEmpty()?LEAGUES[Math.max(0,league)]:m.competition,big?14:11,Home.WHITE),
             new LinearLayout.LayoutParams(0,-1,1));
-        bar.addView(line(big?status(m):rank(m)==0?"LIVE":m.score(),big?14:11,rank(m)==0?0xffffb5ad:Home.GOLD));
+        bar.addView(line(big?status(m):m.broadcast!=null?"ON AIR":rank(m)==0?"LIVE":m.score(),big?14:11,rank(m)==0?0xffffb5ad:Home.GOLD));
         return bar;
     }
     private View crest(Team team,boolean big){
@@ -409,7 +464,7 @@ final class MatchCentre {
         selectedMatch=index;
         Match selected=matches.get(index);
         feature(hero,selected,matches.size());
-        credit.setText(selected.secondary<0?"← → Browse    ·    OK Coverage    ·    ESPN scores may be delayed":
+        credit.setText(selected.broadcast!=null?"TV guide    ·    OK to watch    ·    ← → Browse channels":selected.secondary<0?"← → Browse    ·    OK Coverage    ·    ESPN scores may be delayed":
             "Schedule only    ·    "+FixtureBackup.source(selected.secondary));
         if(selected.secondary>=0)android.text.util.Linkify.addLinks(credit,android.text.util.Linkify.WEB_URLS);
         credit.setFocusable(false);
@@ -424,56 +479,26 @@ final class MatchCentre {
             if(selectedMatch==index)tile.requestRectangleOnScreen(new android.graphics.Rect(0,0,tile.getWidth(),tile.getHeight()),true);
         });
     }
-    private void cardStyle(TextView tile,int tint,boolean focus){
-        GradientDrawable shape=new GradientDrawable(GradientDrawable.Orientation.TL_BR,focus?
-            new int[]{0xfffff0cd,Home.GOLD}:new int[]{shade(tint,.56f),0xff14243c});
-        shape.setCornerRadius(h.dp(12));
-        shape.setStroke(h.dp(1),focus?Home.WHITE:shade(tint,.8f));
-        tile.setBackground(shape);tile.setTextColor(focus?0xff0b1428:Home.WHITE);
-    }
-    private void liveShelf(LinearLayout root){
-        long now=System.currentTimeMillis();
-        Match next=null;
-        for(Match m:fixtures)if(!m.dateOnly&&m.time>now&&(next==null||m.time<next.time))next=m;
-        int target=next==null?0:fixtures.indexOf(next);
-        TextView feature=h.button(root,"",()->{filter="All Events";selectedMatch=target;display();});
-        feature.setSingleLine(false);feature.setMaxLines(3);feature.setTextSize(19);
-        feature.setText(next==null?"Explore sports   ›\nView today’s fixtures and calendars":
-            "UP NEXT   ·   "+time(next)+"\n"+next.home.name+(next.away.name.isEmpty()?"":"  v  "+next.away.name));
-        feature.setOnFocusChangeListener((v,f)->cardStyle(feature,0xff187fa5,f));
-        cardStyle(feature,0xff187fa5,false);
-        root.addView(line("No confirmed live scores   ·   Browse sports channels",14,Home.WHITE));
-        LinearLayout strip=h.line(true);
-        root.addView(strip,-1,h.dp(86));
-        List<LiveList.Channel> options=new ArrayList<>();
-        Set<String> names=new HashSet<>();
-        if(live.guide!=null){
-            for(var c:rows){
-                var show=live.guide.at(live.guide.resolve(c),now,false);
-                if(show!=null&&(SportsHub.SPORT.matcher(c.searchText).find()||SportsHub.SPORT.matcher(show.title).find())
-                        &&names.add(c.name))options.add(c);
-                if(options.size()==4)break;
+    static List<Match> nowCards(List<Match> schedule,XmlGuide guide,List<LiveList.Channel> rows,long now){
+        List<Match> cards=new ArrayList<>();
+        for(Match item:schedule)if(rank(item)==0)cards.add(item);
+        if(guide!=null){
+            var events=SportsHub.events(guide,rows,now,SportsHub.Window.NOW,"");
+            Collections.reverse(events);
+            for(var event:events){
+                if(cards.size()>=32)break;
+                cards.add(new Match(event,rows));
             }
         }
-        for(var c:rows){
-            if(options.size()==4)break;
-            if(!SportsHub.SPORT.matcher(c.searchText).find()&&!SportsHub.NETWORK.matcher(c.name).find())continue;
-            if(names.add(c.name))options.add(c);
-            if(options.size()==4)break;
+        if(cards.isEmpty()){
+            for(Match item:schedule){
+                if(item.dateOnly||item.secondary<0||item.time>now)continue;
+                if(SportsCalendar.ALL[item.secondary].group.equals("Football")&&now-item.time<7200000L)cards.add(item);
+            }
+            for(Match item:schedule)if(!item.dateOnly&&item.time>now&&rank(item)==1)cards.add(item);
+            cards.sort(Comparator.comparingLong(item->item.time));
         }
-        for(int i=0;i<options.size();i++){
-            var c=options.get(i);
-            int pos=i;
-            var listing=live.guide==null?null:live.guide.at(live.guide.resolve(c),now,false);
-            TextView tile=h.button(strip,"",()->live.playSport(options,pos,this::display));
-            tile.setSingleLine(false);tile.setMaxLines(3);tile.setTextSize(13);
-            tile.setText((listing==null?"▶  Watch channel":"On air · "+listing.title)+"\n"+c.name);
-            int tint=ClubStyle.of(c.name).color;
-            tile.setOnFocusChangeListener((v,f)->cardStyle(tile,tint,f));
-            cardStyle(tile,tint,false);
-            var lp=(LinearLayout.LayoutParams)tile.getLayoutParams();lp.width=0;lp.weight=1;
-        }
-        h.compactAction(h.button(root,rows.isEmpty()?"Open Live TV":"All sports channels   ›",()->guideSection(false)));
+        return cards;
     }
     void draw(List<Match> matches,String failure){
         h.screen("Match Centre",failure==null?"":failure);
@@ -483,7 +508,12 @@ final class MatchCentre {
         h.stage.addView(root,-1,-1);
         TextView leagues=controls(root);
         if(matches.isEmpty()){
-            if(filter.equals("Live Now")){liveShelf(root);leagues.requestFocus();return;}
+            if(filter.equals("Live Now")){
+                root.addView(line("No current broadcasts or timed fixtures available",18,Home.WHITE));
+                h.button(root,"Explore League Networks",()->guideSection(false));
+                h.button(root,"Choose a competition",this::competitions);
+                leagues.requestFocus();return;
+            }
             root.addView(h.text(failure==null?(league<0?"No featured events. Open Competitions to choose a sport.":LEAGUES[league]+" · No events listed for this date."):failure,16,Home.WHITE));
             leagues.requestFocus();return;
         }
@@ -539,6 +569,19 @@ final class MatchCentre {
         if(hero.getChildCount()==0)select(selectedMatch,matches,hero,rail,credit);
     }
     void coverage(Match m,List<Match> matches){
+        if(m.broadcast!=null){
+            if(m.broadcast.show.end<=System.currentTimeMillis()){display();return;}
+            List<LiveList.Channel> options=new ArrayList<>();
+            for(int index:m.broadcast.channels)options.add(rows.get(index));
+            if(options.size()==1)live.playSport(options,0,this::display);
+            else{
+                String[] labels=new String[options.size()];
+                for(int i=0;i<labels.length;i++)labels[i]=live.health.label(options.get(i));
+                new AlertDialog.Builder(h).setTitle(m.broadcast.show.title).setItems(labels,
+                    (d,i)->live.playSport(options,i,this::display)).show();
+            }
+            return;
+        }
         int revision=h.revision;
         XmlGuide guide=live.guide;
         h.pool.execute(()->{
