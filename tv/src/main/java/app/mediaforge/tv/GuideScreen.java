@@ -30,6 +30,13 @@ final class GuideScreen {
             }
         }catch(Exception ignored){}
     }
+    void landing(){
+        timeline(initial);
+        live.refreshGuideRows=()->{
+            if(h.guidePreview==preview&&h.liveDialog==null)grid(selected);
+        };
+        preload();
+    }
     void preload(){
         LiveTv.Snapshot warm=h.liveSnapshot;
         if(warm!=null&&warm.channels==live.all&&warm.listings!=null){
@@ -265,7 +272,7 @@ final class GuideScreen {
         details.addView(synopsis);
         LinearLayout actions=h.line(false);top.addView(actions,h.dp(141),-2);
         h.button(actions,"▶  Watch live",()->watch(selected));
-        h.button(actions,"Guide settings",()->edit("Choose a guide or paste a private HTTPS XMLTV link."));
+        h.button(actions,"Guide settings",()->h.go(()->grid(selected),()->edit("Choose a guide or paste a private HTTPS XMLTV link.")));
         root.addView(top,-1,h.dp(137));
         LinearLayout controls=h.line(true);root.addView(controls,-1,h.dp(43));
         controls.addView(guideText("Guide",17,WHITE));
@@ -340,7 +347,7 @@ final class GuideScreen {
                 area.postDelayed(this,30000);
             }
         });
-        String hint="↑ ↓ Channels    ·    ← → Programmes    ·    OK Watch live    ·    "+(start+1)+"–"+Math.min(shown.size(),start+6)+" / "+shown.size();
+        String hint="↑ ↓ Channels    ·    ← → Programmes    ·    OK Watch    ·    Hold OK Favourite    ·    "+(start+1)+"–"+Math.min(shown.size(),start+6)+" / "+shown.size();
         TextView footer=guideText(hint,12,MUTED);
         root.addView(footer,-1,h.dp(26));
         if(offset==0&&base!=null&&h.getSharedPreferences("prefs",0).getBoolean("regionalGuide",true))
@@ -393,6 +400,13 @@ final class GuideScreen {
         String label=show==null?"No listing":show.title;
         TextView cell=guideText(label,13,WHITE);
         h.selectable(cell,()->watch(position));
+        cell.setOnLongClickListener(v->{
+            if(live.toggle(c)){
+                Toast.makeText(h,live.starred(c)?"Added to favourites":"Removed from favourites",Toast.LENGTH_SHORT).show();
+                channel.setText((live.starred(c)?"★  ":"")+c.name+"    ·    "+c.group);
+            }
+            return true;
+        });
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,Math.max(1,weight));
         lp.setMargins(1,h.dp(2),1,h.dp(2));row.addView(cell,lp);
         android.view.View.OnFocusChangeListener style=cell.getOnFocusChangeListener();
@@ -400,7 +414,7 @@ final class GuideScreen {
             style.onFocusChange(v,on);
             if(!on)return;
             selected=position;
-            channel.setText(c.name+"    ·    "+c.group);
+            channel.setText((live.starred(c)?"★  ":"")+c.name+"    ·    "+c.group);
             title.setText(label);
             preview.select(c);
             synopsis.setText(show==null?"":show.description);

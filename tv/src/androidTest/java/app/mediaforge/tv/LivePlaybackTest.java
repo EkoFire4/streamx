@@ -101,6 +101,34 @@ public class LivePlaybackTest {
     }
     @Test public void directTransportStream()throws Exception{decode(false,false,false,"sample0.ts");}
     @Test public void extensionlessTransportStream()throws Exception{decode(false,false,false,"channel");}
+    @Test public void liveLandsInGuideWithAllProviderGroups(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                LiveTv live=new LiveTv(h);
+                live.all=new java.util.ArrayList<>();
+                for(int i=0;i<85;i++)live.all.add(new LiveList.Channel("Channel "+i,"Group "+i,"https://example.org/a"));
+                live.openGuide();
+                assertNotNull(h.guidePreview);
+                assertEquals(android.view.View.VISIBLE,h.stage.getVisibility());
+                android.widget.ListView groups=findGroups(h.stage);
+                assertNotNull(groups);
+                assertEquals(85,groups.getCount());
+                assertEquals("Group 84",groups.getItemAtPosition(84));
+                h.stopGuidePreview();
+            });
+        }
+    }
+    private android.widget.ListView findGroups(android.view.View v){
+        if(v instanceof android.widget.ListView)return (android.widget.ListView)v;
+        if(v instanceof android.view.ViewGroup){
+            android.view.ViewGroup parent=(android.view.ViewGroup)v;
+            for(int i=0;i<parent.getChildCount();i++){
+                var result=findGroups(parent.getChildAt(i));
+                if(result!=null)return result;
+            }
+        }
+        return null;
+    }
     @Test public void sportsWithoutGuide(){
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             screen.onActivity(h->{

@@ -200,8 +200,7 @@ final class LiveTv {
                 if(warm!=null&&warm.valid(key,saved,alphabetical,allowHttp(),now)){
                     all=warm.channels;cached=true;
                     restoreHistory(readHistory(key),saved,all);
-                    browse(all,0);
-                    new GuideScreen(h,key,this,all,0).preload();
+                    openGuide();
                 }else if(ChannelCache.available(h,key)){
                     h.screen("Live TV","Opening saved channels…");
                     int revision=h.revision;
@@ -218,8 +217,7 @@ final class LiveTv {
                             all=disk.rows;cached=true;
                             restoreHistory(history,saved,all);
                             h.liveSnapshot=new Snapshot(key,saved,alphabetical,allowHttp(),disk.time,all);
-                            browse(all,0);
-                            new GuideScreen(h,key,this,all,0).preload();
+                            openGuide();
                         });
                     });
                 }else load(saved,false);
@@ -299,8 +297,7 @@ final class LiveTv {
                     }
                     restoreHistory(saved,url,snapshot.rows);
                     cached=true;all=snapshot.rows;guide=null;category="All channels";favouritesOnly=false;
-                    browse(all,0);
-                    new GuideScreen(h,key,this,all,0).preload();
+                    openGuide();
                 });
             });
         });
@@ -336,8 +333,7 @@ final class LiveTv {
                         h.pool.execute(()->ChannelCache.save(h,target,url,original));
                         all=channels;guide=null;category="All channels";favouritesOnly=false;
                         h.liveSnapshot=new Snapshot(key,url,alphabetical,allowHttp(),System.currentTimeMillis(),channels);
-                        browse(channels,0);
-                        new GuideScreen(h,key,this,channels,0).preload();
+                        openGuide();
                     }catch(Exception e){setup();h.status.setText("Could not save this playlist.");}
                 });
             }catch(Exception e){
@@ -388,7 +384,7 @@ final class LiveTv {
         }catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
     }
     boolean starred(LiveList.Channel c){return !stars.isEmpty()&&stars.contains(id(c));}
-    private boolean toggle(LiveList.Channel c){
+    boolean toggle(LiveList.Channel c){
         String token=id(c);
         boolean added=stars.add(token);
         if(!added)stars.remove(token);
@@ -484,13 +480,21 @@ final class LiveTv {
         });
         row.getOnFocusChangeListener().onFocusChange(row,row.isFocused());
     }
-    void browse(List<LiveList.Channel> channels,int selected){
-        if(all==null)all=channels;
+    void openGuide(){
+        if(!readStars())return;
+        new GuideScreen(h,key,this,all,0).landing();
+    }
+    private boolean readStars(){
         stars.clear();
         try{
             String saved=Vault.read(h,key+"-stars");
             if(saved!=null&&!saved.isEmpty())Collections.addAll(stars,saved.split(","));
-        }catch(Exception e){h.screen("Live TV","Unable to open favourite channels.");return;}
+        }catch(Exception e){h.screen("Live TV","Unable to open favourite channels.");return false;}
+        return true;
+    }
+    void browse(List<LiveList.Channel> channels,int selected){
+        if(all==null)all=channels;
+        if(!readStars())return;
         int start=selected/PAGE*PAGE,end=Math.min(start+PAGE,channels.size());
         String provider;
         try{provider=providers.label(key);}catch(Exception e){provider="Live TV";}
