@@ -20,6 +20,13 @@ final class Vault {
             .setBlockModes("GCM").setEncryptionPaddings("NoPadding").build());
         return g.generateKey();
     }
+    static synchronized Cipher playlistCipher(byte[] iv,String slot)throws Exception{
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        if(iv==null)cipher.init(Cipher.ENCRYPT_MODE,key());
+        else cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,iv));
+        cipher.updateAAD(("playlist-cache-v1:"+slot).getBytes(StandardCharsets.UTF_8));
+        return cipher;
+    }
     static synchronized void save(Context c,String name,String value)throws Exception{
         SharedPreferences.Editor edit=c.getSharedPreferences("secure",0).edit();
         if(value==null)edit.remove(name);

@@ -63,5 +63,6 @@ final class LiveProviders {
             for(String suffix:new String[]{"-name","-sort","-recent","-xmltv","-stars",""})
                 Vault.save(context,key+suffix,null);
         }
+        ChannelCache.clear(context,key);
     }
 }

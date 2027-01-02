@@ -380,3 +380,6 @@ Press Up from the first card for All, On air, Upcoming and Search. Search matche
 
 ### Playlist recovery 4.59 beta
 Live TV allows 20 seconds to connect and 60 seconds of read inactivity. After a socket timeout it retries once from the beginning with a 90-second read timeout. These limits apply to local and linked playlist imports. On the TV, Retry playlist reuses the address without saving it until verification succeeds. HTTP errors and invalid playlists do not trigger an automatic retry.
+
+### Saved channel lists 4.60 beta
+After a successful import, Open last channel list is available during refresh and after timeout for up to 24 hours. The Android cache stores encrypted channel metadata and URLs per profile and provider, up to 2 MiB compressed per list. Android can evict these files. Removing the provider deletes its list. Video and the programme guide still need network access.
