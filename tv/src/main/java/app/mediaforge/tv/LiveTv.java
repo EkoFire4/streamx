@@ -75,6 +75,21 @@ final class LiveTv {
             h.button(h.content,"HTTP playback compatibility   ·   "+(enabled?"On":"Off"),()->{
                 if(enabled)toggle.run();else confirmHttp(toggle);
             });
+            h.button(h.content,"Reset channel ratings",()->new AlertDialog.Builder(h)
+                .setTitle("Clear this provider’s playback ratings?")
+                .setMessage("Clears the last seven days of ratings for this profile. Your favourites and recent channels stay saved.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Clear",(dialog,which)->{
+                    try{
+                        synchronized(Vault.class){
+                            historyGeneration++;
+                            Vault.save(h,slot+"-health",null);
+                        }
+                        history=new FeedHistory(null,0);
+                        health=new FeedHealth();
+                        h.status.setText("Channel ratings cleared.");
+                    }catch(Exception e){h.problem(e);}
+                }).show());
             h.button(h.content,"Rename current provider",()->h.go(this::manage,()->{
                 h.screen("Provider name","Use a nickname without account details.");
                 EditText name=h.input("Provider nickname",false);
@@ -160,6 +175,7 @@ final class LiveTv {
             String slot=key;
             h.pool.execute(()->{
                 ChannelCache.Snapshot snapshot=ChannelCache.read(h,slot,url,System.currentTimeMillis());
+                FeedHistory saved=readHistory(slot);
                 if(snapshot!=null){
                     if(alphabetical)Collections.sort(snapshot.rows,(a,b)->a.name.compareToIgnoreCase(b.name));
                     for(LiveList.Channel row:snapshot.rows)id(row);
@@ -172,6 +188,7 @@ final class LiveTv {
                         h.button(h.content,"Back to setup",this::setup);
                         return;
                     }
+                    restoreHistory(saved,url,snapshot.rows);
                     cached=true;all=snapshot.rows;guide=null;category="All channels";favouritesOnly=false;
                     browse(all,0);
                     new GuideScreen(h,key,this,all,0).preload();
@@ -199,11 +216,13 @@ final class LiveTv {
                 List<LiveList.Channel> original=new ArrayList<>(channels);
                 if(sort&&channels.size()>1)Collections.sort(channels,(a,b)->a.name.compareToIgnoreCase(b.name));
                 for(LiveList.Channel c:channels)id(c);
+                FeedHistory saved=readHistory(target);
                 h.runOnUiThread(()->{
                     if(h.revision!=revision)return;
                     try{
                         if(save)providers.add(target,url);
                         if(allowHttp)providers.compatibility(target,url,true);
+                        restoreHistory(saved,url,channels);
                         key=target;alphabetical=sort;cached=false;
                         h.pool.execute(()->ChannelCache.save(h,target,url,original));
                         all=channels;guide=null;category="All channels";favouritesOnly=false;
@@ -330,6 +349,8 @@ final class LiveTv {
     private void styleChannel(TextView row,LiveList.Channel item,int number){
         String title=(starred(item)?"★   ":"")+item.name;
         String sub=item.group;
+        int rating=health.score(item.url);
+        if(rating!=0)sub=(rating>0?"Played smoothly":"Recent issue")+(sub.isEmpty()?"":"   ·   "+sub);
         if(guide!=null){
             XmlGuide.Show show=guide.at(guide.resolve(item),System.currentTimeMillis(),false);
             if(show!=null)sub=(sub.isEmpty()?"":sub+"    ·    ")+"Now   "+show.title;
@@ -459,7 +480,35 @@ final class LiveTv {
         String stage=LiveRedirect.stage(error);
         return (hls?"HLS":"Direct")+" · "+error.errorCode+" · "+reason(error)+(stage.isEmpty()?"":"\n"+stage);
     }
-    final FeedHealth health=new FeedHealth();
+    FeedHealth health=new FeedHealth();
+    private FeedHistory history;
+    private String playlistUrl;
+    private volatile long historyGeneration;
+    private FeedHistory readHistory(String slot){
+        try{return new FeedHistory(Vault.read(h,slot+"-health"),System.currentTimeMillis());}
+        catch(Exception ignored){return new FeedHistory(null,0);}
+    }
+    private void restoreHistory(FeedHistory saved,String url,List<LiveList.Channel> rows){
+        playlistUrl=url;
+        history=saved;
+        health=new FeedHealth();
+        for(LiveList.Channel row:rows)health.restore(row.url,saved.score(row.favouriteId));
+    }
+    private void rate(String url,boolean smooth){
+        if(smooth)health.stable(url);else health.failed(url);
+        if(history==null||h.pool.isShutdown())return;
+        history.put(id(new LiveList.Channel("","",url)),health.score(url),System.currentTimeMillis());
+        String data=history.encode(),slot=key,expected=playlistUrl;
+        long generation=++historyGeneration;
+        h.pool.execute(()->{
+            try{
+                synchronized(Vault.class){
+                    if(generation==historyGeneration&&expected.equals(Vault.read(h,slot)))
+                        Vault.save(h,slot+"-health",data);
+                }
+            }catch(Exception ignored){/* Playback can continue with in-memory ratings. */}
+        });
+    }
     final Map<LiveList.Channel,Boolean> renderedFormats=new WeakHashMap<>();
     AlertDialog formatDialog;
     private final class Session implements Player.Listener {
@@ -484,7 +533,7 @@ final class LiveTv {
                 long now=player.getCurrentPosition();
                 if(now==lastPosition){
                     player.stop();
-                    stalled=true;health.failed(feed());
+                    stalled=true;rate(feed(),false);
                     scheduleRetry();
                     return;
                 }
@@ -505,12 +554,12 @@ final class LiveTv {
         String feed(){return backup==null?channels.get(index).url:backup;}
         final Runnable reset=()->{
             attempts=0;
-            if(!closed&&recorded&&player.isPlaying())health.stable(feed());
+            if(!closed&&recorded&&player.isPlaying())rate(feed(),true);
         };
         final Runnable watchdog=()->{
             if(!closed&&player.getPlaybackState()==Player.STATE_BUFFERING){
                 player.stop();
-                stalled=true;health.failed(feed());
+                stalled=true;rate(feed(),false);
                 if(report.size()<6)report.add((hls?"HLS":"Direct")+" · Buffering timeout");
                 if(!switched&&hasAlternate()){
                     switched=true;hls=!hls;start();
@@ -691,7 +740,7 @@ final class LiveTv {
             h.ui.removeCallbacks(watchdog);h.ui.removeCallbacks(reset);
             if(state==Player.STATE_BUFFERING)h.ui.postDelayed(watchdog,recorded?9000:25000);
             if(state==Player.STATE_ENDED&&recorded&&!pending){
-                health.failed(feed());
+                rate(feed(),false);
                 scheduleRetry();
                 return;
             }
@@ -703,7 +752,7 @@ final class LiveTv {
         }
         @Override public void onPlayerError(PlaybackException error){
             if(closed)return;
-            health.failed(feed());
+            rate(feed(),false);
             if(report.size()<6)report.add(diagnostic(error,hls));
             int code=error.errorCode;
             if(!switched&&((hasAlternate()&&endpointFailure(error))||code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED||
