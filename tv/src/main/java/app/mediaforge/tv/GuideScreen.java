@@ -71,7 +71,8 @@ final class GuideScreen {
         try{
             String url=Vault.read(h,key);
             if(url==null)url=automatic;
-            if(url==null)edit("Add your provider’s XMLTV or XMLTV.gz link.");
+            if(url==null&&!sports)timeline(initial);
+            else if(url==null)edit("Add your provider’s XMLTV or XMLTV.gz link.");
             else load(url,false,initial);
         }catch(Exception e){edit("Could not open the saved guide.");}
     }
@@ -93,7 +94,7 @@ final class GuideScreen {
             try{Vault.save(h,key,null);GuideCache.clear(h,slot);live.guide=null;h.onBackPressed();}
             catch(Exception e){h.problem(e);}
         });
-        h.button(h.content,"Browse without listings",()->draw(initial)).requestFocus();
+        h.button(h.content,"Browse without listings",()->timeline(initial)).requestFocus();
     }
     private void countries(){
         List<String> codes=new ArrayList<>(WorldGuide.feeds.keySet());
@@ -216,6 +217,13 @@ final class GuideScreen {
         t.setSingleLine();t.setEllipsize(TextUtils.TruncateAt.END);t.setGravity(Gravity.CENTER_VERTICAL);
         return t;
     }
+    private TextView synopsis,clockLabel;
+    private ProgressBar elapsed;
+    private GuidePreview preview;
+    private void watch(int position){
+        h.stopGuidePreview();
+        live.playGuide(shown,position,this);
+    }
     private void grid(int index){
         selected=index;
         h.screen("TV guide","");
@@ -225,24 +233,53 @@ final class GuideScreen {
         int rev=h.revision;
         long now=System.currentTimeMillis(),from=now-now%HALF+offset*HALF,to=from+3*HALF;
         LinearLayout top=h.line(true),details=h.line(false);
+        preview=new GuidePreview(h,live.allowHttp());h.guidePreview=preview;
+        top.addView(preview,h.dp(205),h.dp(116));
         top.addView(details,new LinearLayout.LayoutParams(0,-2,1));
-        TextView channel=guideText("",13,GOLD),title=guideText("",22,WHITE),info=guideText("",13,MUTED);
+        details.setPadding(h.dp(10),0,h.dp(12),0);
+        TextView channel=guideText("",12,GOLD),title=guideText("",21,WHITE),info=guideText("",12,WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         details.addView(channel);details.addView(title);details.addView(info);
-        h.compactAction(h.button(top,"▶  Watch live",()->live.playGuide(shown,selected,this)));
-        h.compactAction(h.button(top,"Guide settings",()->edit("Choose a guide or paste a private HTTPS XMLTV link.")));
-        root.addView(top,-1,h.dp(96));
+        elapsed=new ProgressBar(h,null,android.R.attr.progressBarStyleHorizontal);
+        elapsed.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+        details.addView(elapsed,-1,h.dp(6));
+        synopsis=h.text("",12,MUTED);synopsis.setMaxLines(2);synopsis.setEllipsize(TextUtils.TruncateAt.END);
+        details.addView(synopsis);
+        LinearLayout actions=h.line(false);top.addView(actions,h.dp(141),-2);
+        h.button(actions,"▶  Watch live",()->watch(selected));
+        h.button(actions,"Guide settings",()->edit("Choose a guide or paste a private HTTPS XMLTV link."));
+        root.addView(top,-1,h.dp(137));
+        LinearLayout controls=h.line(true);root.addView(controls,-1,h.dp(43));
+        controls.addView(guideText("Guide",17,WHITE));
         HorizontalScrollView scroll=new HorizontalScrollView(h);scroll.setFocusable(false);scroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout tabs=h.line(true);scroll.addView(tabs);root.addView(scroll,-1,h.dp(45));
+        LinearLayout tabs=h.line(true);scroll.addView(tabs);controls.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
         for(String name:new String[]{"All","Favourites","Sports","Movies","News","Kids","Groups","Search"})
             h.compactAction(h.button(tabs,(filter.equals(name)?"● ":"")+name,()->options(name)));
-        h.compactAction(h.button(tabs,"Jump to now",()->{offset=0;grid(selected);}));
         h.compactAction(h.button(tabs,"Now / Next",()->draw(rows.indexOf(shown.get(selected)))));
-        LinearLayout scale=h.line(true);root.addView(scale,-1,h.dp(32));
-        int width=h.dp(218);
-        scale.addView(guideText(filter+"   ·   "+new java.text.SimpleDateFormat("EEE d MMM",Locale.getDefault()).format(new Date(from)),13,GOLD),width,-1);
-        for(int j=0;j<3;j++)scale.addView(guideText(clock.format(new Date(from+j*HALF)),13,WHITE),new LinearLayout.LayoutParams(0,-1,1));
-        FrameLayout area=new FrameLayout(h);root.addView(area,new LinearLayout.LayoutParams(-1,0,1));
+        h.compactAction(h.button(controls,"● Jump to now",()->{offset=0;grid(selected);}));
+        LinearLayout body=h.line(true);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout rail=h.line(false);body.addView(rail,h.dp(153),-1);
+        h.compactAction(h.button(rail,"Search channels",()->options("Search")));
+        Map<String,Integer> groups=new LinkedHashMap<>();
+        for(var c:rows)if(!c.group.isEmpty())groups.put(c.group,groups.containsKey(c.group)?groups.get(c.group)+1:1);
+        ScrollView groupScroll=new ScrollView(h);groupScroll.setFocusable(false);
+        LinearLayout groupList=h.line(false);groupScroll.addView(groupList);rail.addView(groupScroll,-1,-1);
+        int added=0;
+        for(var entry:groups.entrySet()){
+            if(added++==35){h.button(groupList,"All groups",()->options("Groups"));break;}
+            String group=entry.getKey();
+            TextView g=h.button(groupList,group+"  ·  "+entry.getValue(),()->filter("Groups",group));
+            g.setSingleLine();g.setTextSize(11);g.setMinHeight(h.dp(31));g.setPadding(h.dp(6),0,h.dp(5),0);
+            g.setEllipsize(TextUtils.TruncateAt.END);
+            if(group.equals(filter))g.setBackground(h.bg(0xff25507b));
+        }
+        LinearLayout schedule=h.line(false);body.addView(schedule,new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout scale=h.line(true);schedule.addView(scale,-1,h.dp(32));
+        int width=h.dp(176);
+        clockLabel=guideText("",12,GOLD);
+        scale.addView(clockLabel,width,-1);
+        for(int j=0;j<3;j++)scale.addView(guideText(clock.format(new Date(from+j*HALF)),12,WHITE),new LinearLayout.LayoutParams(0,-1,1));
+        FrameLayout area=new FrameLayout(h);schedule.addView(area,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout list=h.line(false);area.addView(list,-1,-1);
         int start=index/6*6;
         for(int i=start;i<start+6;i++){
@@ -269,6 +306,7 @@ final class GuideScreen {
         area.post(new Runnable(){
             public void run(){
                 if(rev!=h.revision)return;
+                clockLabel.setText(new java.text.SimpleDateFormat("EEE d MMM",Locale.getDefault()).format(new Date(from))+"  ·  "+clock.format(new Date()));
                 float fraction=(System.currentTimeMillis()-from)/(3f*HALF);
                 marker.setVisibility(fraction>=0&&fraction<1?View.VISIBLE:View.GONE);
                 marker.setTranslationX(width+fraction*(area.getWidth()-width));
@@ -282,7 +320,7 @@ final class GuideScreen {
         LiveList.Channel c=shown.get(position);
         String label=show==null?"No listing":show.title;
         TextView cell=guideText(label,13,WHITE);
-        h.selectable(cell,()->live.playGuide(shown,position,this));
+        h.selectable(cell,()->watch(position));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,Math.max(1,weight));
         lp.setMargins(1,h.dp(2),1,h.dp(2));row.addView(cell,lp);
         android.view.View.OnFocusChangeListener style=cell.getOnFocusChangeListener();
@@ -292,8 +330,11 @@ final class GuideScreen {
             selected=position;
             channel.setText(c.name+"    ·    "+c.group);
             title.setText(label);
+            preview.select(c);
+            synopsis.setText(show==null?"":show.description);
+            elapsed.setProgress(show==null?0:show.progress(System.currentTimeMillis()));
             info.setText(show==null?"OK to watch this channel":clock.format(new Date(show.start))+" – "+clock.format(new Date(show.end))+
-                (show.start>System.currentTimeMillis()?"    ·    Upcoming":"    ·    On air"));
+                (show.start>System.currentTimeMillis()?"    ·    Upcoming":show.end<=System.currentTimeMillis()?"    ·    Ended":"    ·    "+((show.end-System.currentTimeMillis()+59999)/60000)+" min left"));
         });
         cell.setOnKeyListener((v,k,e)->{
             if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;

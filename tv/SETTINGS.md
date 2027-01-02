@@ -437,3 +437,8 @@ Live TV → TV guide → Guide settings → Worldwide auto guide detects regions
 The combined public URL https://epgshare01.online/epgshare01/epg_ripper_ALL_SOURCES1.xml.gz is also recognised as the automatic preset. Ekovia downloads regional files instead of unpacking the whole archive. These include 69 country or territory options from EPGShare and CN, RU and TW from epg.pw. Specialty feeds and the large US local archive are not all included. Servers see normal requests for the selected regions. Playlist URLs, credentials and channel names are never sent for matching.
 
 Each feed has a 192 MiB uncompressed limit and the merged guide retains up to 50,000 programmes in the next six hours. An untagged channel matching several regions stays unassigned. Refetch on playlist opening after two hours. Cancel stops the merge between requests. A partial background refresh keeps the previous cached schedule.
+
+### TV navigation and previews
+Sports Hub is in the sidebar. Settings → Live TV contains Providers, programme guide setup and the optional muted live preview. The preview is off initially because it uses a provider connection. Settings → Sports Hub can start on My Sports, follow competitions and remove saved follows. Add individual teams via a fixture or league table.
+
+The timeline now has a channel group rail, programme information and progress, live watch action and fixed Jump to now control. Channel group filters are based on playlist metadata. Programme descriptions depend on the XMLTV source. Preview always shows live TV, even when a future programme has focus.

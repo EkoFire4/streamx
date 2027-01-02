@@ -13,6 +13,7 @@ final class XmlGuide {
     static final class Show {
         final long start,end;
         final String title;
+        String description="";
         Show(long start,long end,String title){this.start=start;this.end=end;this.title=title;}
         int progress(long now){return (int)Math.max(0,Math.min(100,100.0*(now-start)/(end-start)));}
     }
@@ -160,7 +161,8 @@ final class XmlGuide {
                 int got=in.read(b,off,n);check(got);return got;
             }
         },"UTF-8");
-        int count=0;
+        int count=0,remaining=1000000;
+        Show current=null;
         String id=null;
         long start=0,end=0;
         for(int type;(type=p.nextToken())!=XmlPullParser.END_DOCUMENT;){
@@ -168,7 +170,7 @@ final class XmlGuide {
             if(type!=XmlPullParser.START_TAG)continue;
             if(p.getDepth()==1&&!"tv".equals(p.getName()))throw new IOException();
             if(p.getDepth()==2){
-                id=null;
+                id=null;current=null;
                 definition="channel".equals(p.getName())?p.getAttributeValue(null,"id"):null;
                 if(!"programme".equals(p.getName()))continue;
                 String channel=p.getAttributeValue(null,"channel");
@@ -191,8 +193,14 @@ final class XmlGuide {
                 if(++count>50000)throw new IOException();
                 TreeMap<Long,Show> row=guide.listings.get(id);
                 if(row==null){row=new TreeMap<>();guide.listings.put(id,row);}
-                row.put(start,new Show(start,end,title.substring(0,Math.min(title.length(),160))));
+                current=new Show(start,end,title.substring(0,Math.min(title.length(),160)));
+                row.put(start,current);
                 id=null;
+            }else if(current!=null&&remaining>0&&p.getDepth()==3&&"desc".equals(p.getName())){
+                String desc=p.nextText().trim().replace('\n',' ');
+                current.description=desc.substring(0,Math.min(remaining,Math.min(260,desc.length())));
+                remaining-=current.description.length();
+                current=null;
             }
         }
         Set<String> valid=new HashSet<>(ids);

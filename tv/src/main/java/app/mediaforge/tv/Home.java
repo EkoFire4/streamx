@@ -120,6 +120,7 @@ public final class Home extends Activity {
         pairingDialog=null;
     }
     @Override protected void onPause(){
+        stopGuidePreview();
         linkedTV.stop();
         cancelPairing();
         if(trailer!=null)trailer.stop();
@@ -181,7 +182,10 @@ public final class Home extends Activity {
         };
     }
     Landing visibleLanding;
+    GuidePreview guidePreview;
+    void stopGuidePreview(){if(guidePreview!=null){guidePreview.stop();guidePreview=null;}}
     void screen(String title,String subtitle){
+        stopGuidePreview();
         visibleLanding=null;showingLibrary=false;openSection=-1;
         cancelPairing();
         if(trailer!=null){trailer.stop();trailer=null;}
@@ -797,7 +801,7 @@ public final class Home extends Activity {
     }
     private int openSection=-1;
     private final String[] groups={"Account, profiles & linked browser","Catalogues & stream add-ons",
-        "Playback & source quality","Home rows & trailers","Downloads & storage","App updates","Appearance"};
+        "Playback & source quality","Home rows & trailers","Downloads & storage","App updates","Appearance","Live TV","Sports Hub"};
     @Override public boolean onKeyDown(int code,KeyEvent event){
         if(code==KeyEvent.KEYCODE_MENU && Profiles.unlocked && visibleLanding!=null){
             if(event.getRepeatCount()==0)go(visibleLanding::restore,this::shortcuts);
@@ -852,6 +856,20 @@ public final class Home extends Activity {
     private void settingsRows(int group){
         Runnable restore=()->settings(group,group);
         switch(group){
+        case 7:
+            button(content,"Providers   ·   Playlists and playback compatibility",()->go(restore,new LiveTv(this)::manage));
+            button(content,"Programme guide   ·   Auto guides and XMLTV",()->go(restore,new LiveTv(this)::guideSettings));
+            toggle("guidePreview","Muted TV guide preview",false);
+            content.addView(text("Preview starts a live stream when you pause on a channel. It uses your provider’s connection allowance.",14,MUTED));
+            break;
+        case 8:
+            toggle(Profiles.shelf(Profiles.active,"mySportsFirst"),"Open My Sports first   ·   Current profile",false);
+            button(content,"Follow competitions and manage followed teams",()->{
+                MatchCentre centre=new MatchCentre(this,new LiveTv(this),Collections.emptyList());
+                centre.manageSaved();
+            });
+            button(content,"Open Sports Hub",()->{sidebar.select(9);history.clear();new LiveTv(this).sports();});
+            break;
         case 0:
             boolean connected=getSharedPreferences("secure",0).contains("account");
             button(content,connected?"Ekovia connected   /   Replace link":"Connect Ekovia",()->go(restore,()->setup(0)));

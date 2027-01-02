@@ -48,7 +48,8 @@ final class LiveTv {
             .setNegativeButton("Cancel",null).setPositiveButton("Allow HTTP",(d,i)->allow.run())
             .show().getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
     }
-    private void manage(){
+    boolean allowHttp(){return providers.compatibility(key);}
+    void manage(){
         h.screen("Live providers","Select a subscription to open it. Add up to six per profile.");
         try{
             for(int i=0;i<LiveProviders.LIMIT;i++){
@@ -57,19 +58,20 @@ final class LiveTv {
                 TextView item=h.button(h.content,(slot.equals(key)?"●   ":"")+providers.label(slot),()->{
                     try{
                         providers.select(slot);
-                        h.history.clear();new LiveTv(h).show();
+                        h.sidebar.select(8);h.history.clear();new LiveTv(h).show();
                     }catch(Exception e){h.problem(e);}
                 });
                 if(slot.equals(key))item.requestFocus();
             }
-            h.button(h.content,"Add or manage playlist",()->h.go(this::manage,this::setup));
+            TextView add=h.button(h.content,"Add or manage playlist",()->h.go(this::manage,this::setup));
+            if(!providers.exists(key))add.requestFocus();
             if(!providers.exists(key))return;
             boolean enabled=providers.compatibility(key);
             String slot=key,expected=Vault.read(h,key);
             Runnable toggle=()->{
                 try{
                     providers.compatibility(slot,expected,!enabled);
-                    h.history.clear();new LiveTv(h).show();
+                    h.sidebar.select(8);h.history.clear();new LiveTv(h).show();
                 }catch(Exception e){h.problem(e);}
             };
             h.button(h.content,"HTTP playback compatibility   ·   "+(enabled?"On":"Off"),()->{
@@ -104,10 +106,27 @@ final class LiveTv {
             h.button(h.content,alphabetical?"Channel order   ·   A–Z   /   Restore provider order":"Channel order   ·   Provider   /   Sort A–Z",()->{
                 try{
                     Vault.save(h,key+"-sort",alphabetical?null:"az");
-                    h.history.clear();new LiveTv(h).show();
+                    h.sidebar.select(8);h.history.clear();new LiveTv(h).show();
                 }catch(Exception e){h.problem(e);}
             });
         }catch(Exception e){h.problem(e);}
+    }
+    void guideSettings(){
+        h.screen("Guide settings","Opening active playlist…");
+        int revision=h.revision;
+        h.pool.execute(()->{
+            try{
+                String url=Vault.read(h,key);
+                if(url==null){h.ui.post(()->{if(revision==h.revision)manage();});return;}
+                ChannelCache.Snapshot saved=ChannelCache.read(h,key,url,System.currentTimeMillis());
+                List<LiveList.Channel> channels=saved==null?new PlaylistFetch().run(url,s->{},allowHttp()):saved.rows;
+                h.ui.post(()->{
+                    if(revision!=h.revision)return;
+                    all=channels;
+                    new GuideScreen(h,key,this,channels,0).edit("Select a guide for this provider.");
+                });
+            }catch(Exception e){h.ui.post(()->{if(revision==h.revision)h.status.setText("Open Live TV to refresh the channel list first.");});}
+        });
     }
     void sports(){
         h.screen("Sports Hub","Opening fixtures…");
@@ -169,7 +188,7 @@ final class LiveTv {
             h.button(h.content,"Remove playlist",()->new AlertDialog.Builder(h)
                 .setMessage("Remove this provider, its guide, favourites and history from this profile?")
                 .setNegativeButton("Cancel",null).setPositiveButton("Remove",(dialog,id)->{
-                    try{providers.remove(key);h.history.clear();new LiveTv(h).show();}
+                    try{providers.remove(key);h.sidebar.select(8);h.history.clear();new LiveTv(h).show();}
                     catch(Exception e){h.problem(e);}
                 }).show());
         }
@@ -420,13 +439,7 @@ final class LiveTv {
             boolean wasStars=favouritesOnly;
             h.go(()->{category=prior;favouritesOnly=wasStars;browse(channels,selected);},this::search);
         }));
-        h.compactAction(h.button(tools,"Sports Hub",()->h.go(()->browse(channels,selected),()->{
-            SportsHub hub=new SportsHub(h,channels,this);
-            if(guide!=null)hub.draw(0);
-            else hub.channels(0,()->new GuideScreen(h,key,this,channels,selected).openSports());
-        })));
         h.compactAction(h.button(tools,"Recent",this::recent));
-        h.compactAction(h.button(tools,"Providers",()->h.go(()->browse(channels,selected),this::manage)));
         if(start>0)h.button(h.content,"Previous channels",()->browse(channels,start-1));
         List<Runnable> updates=new ArrayList<>();
         for(int i=start;i<end;i++){

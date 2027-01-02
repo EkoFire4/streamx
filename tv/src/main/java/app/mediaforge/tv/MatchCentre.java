@@ -94,6 +94,7 @@ final class MatchCentre {
     MatchCentre(Home h,LiveTv live,List<LiveList.Channel> rows){
         this.h=h;this.live=live;this.rows=rows;
         prefs=h.getSharedPreferences(Profiles.shelf(Profiles.active,"sports"),0);
+        if(h.getSharedPreferences("prefs",0).getBoolean(Profiles.shelf(Profiles.active,"mySportsFirst"),false))filter="My Sports";
         following=new HashSet<>(prefs.getStringSet("following",Collections.emptySet()));
     }
     boolean follows(Match m){
@@ -104,7 +105,13 @@ final class MatchCentre {
         if(!following.add(name))following.remove(name);
         prefs.edit().putStringSet("following",new HashSet<>(following)).apply();
     }
-    void manage(List<String> names){
+    void manageSaved(){
+        List<String> names=new ArrayList<>();
+        for(String name:LEAGUES)names.add("League · "+name);
+        manage(names,false);
+    }
+    void manage(List<String> names){manage(names,true);}
+    void manage(List<String> names,boolean redraw){
         List<String> options=new ArrayList<>(new LinkedHashSet<>(names));
         for(String item:following)if(!options.contains(item))options.add(item);
         boolean[] checked=new boolean[options.size()];
@@ -112,7 +119,7 @@ final class MatchCentre {
         new AlertDialog.Builder(h).setTitle("Follow teams and competitions")
             .setMultiChoiceItems(options.toArray(new String[0]),checked,(d,i,on)->{
                 if(on!=following.contains(options.get(i)))follow(options.get(i));
-            }).setPositiveButton("Done",null).setOnDismissListener(d->display()).show();
+            }).setPositiveButton("Done",null).setOnDismissListener(d->{if(redraw)display();}).show();
     }
     Calendar date(int offset){
         Calendar c=Calendar.getInstance();c.add(Calendar.DATE,offset);return c;

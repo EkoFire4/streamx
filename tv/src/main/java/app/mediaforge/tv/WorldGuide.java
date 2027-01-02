@@ -41,6 +41,11 @@ final class WorldGuide {
         return match.find()?tags.get(match.group(1)):null;
     }
     static String region(LiveList.Channel row){
+        int bracket=row.name.lastIndexOf('[');
+        if(bracket>=0&&row.name.endsWith("]")){
+            String suffix=tag(row.name.substring(bracket+1,row.name.length()-1));
+            if(suffix!=null)return suffix;
+        }
         String code=tag(row.group);
         if(code==null)code=tag(row.name);
         if(code!=null)return code;
@@ -49,7 +54,7 @@ final class WorldGuide {
     }
     static String clean(String value,String code){
         String name=value.trim();
-        if(code.equals(tag(name))){
+        if(code.equals(tag(name))||name.toUpperCase(Locale.ROOT).endsWith("["+code+"]")){
             int pipe=name.indexOf('|');
             if(pipe>=0)name=name.substring(pipe+1);
             else name=PREFIX.matcher(name).replaceFirst("");

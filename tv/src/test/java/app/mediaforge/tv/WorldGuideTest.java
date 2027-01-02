@@ -10,6 +10,9 @@ public class WorldGuideTest {
     }
     @Test public void regionTags(){
         assertEquals(72,WorldGuide.feeds.size());
+        assertEquals("ziggo sport 1",WorldGuide.clean("UCL | ZIGGO SPORT 1 HD [NL]","NL"));
+        assertEquals("NL",WorldGuide.region(channel("UCL | ZIGGO SPORT 1 HD [NL]","UCL | CHAMPIONS LEAGUE")));
+        assertEquals("DE",WorldGuide.region(channel("UCL | DAZN 1 HD [DE]","UCL")));
         assertEquals("UK",WorldGuide.region(channel("UK | SKY SPORTS NEWS HD","Sports")));
         assertEquals("NL",WorldGuide.region(channel("News","NL | Nederland")));
         assertEquals("US",WorldGuide.region(channel("News","USA")));

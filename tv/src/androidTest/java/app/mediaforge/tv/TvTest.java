@@ -313,7 +313,7 @@ public class TvTest {
             inst.waitForIdleSync();
             screen.onActivity(a->{
                 assertTrue(a.content.getChildAt(2).getContentDescription().toString().endsWith("expanded"));
-                assertTrue(a.content.getChildCount()>9);
+                assertTrue(a.content.getChildCount()>11);
             });
             inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
             inst.waitForIdleSync();
@@ -323,14 +323,14 @@ public class TvTest {
             screen.onActivity(a->a.onBackPressed());
             inst.waitForIdleSync();
             screen.onActivity(a->{
-                assertTrue(a.content.getChildCount()>9);
+                assertTrue(a.content.getChildCount()>11);
                 a.onBackPressed();
-                assertEquals(9,a.content.getChildCount());
-                for(int n=2;n<9;n++){
+                assertEquals(11,a.content.getChildCount());
+                for(int n=2;n<11;n++){
                     a.content.getChildAt(n).performClick();
-                    assertTrue(a.content.getChildCount()>9);
+                    assertTrue(a.content.getChildCount()>11);
                     a.onBackPressed();
-                    assertEquals(9,a.content.getChildCount());
+                    assertEquals(11,a.content.getChildCount());
                 }
                 android.content.SharedPreferences prefs=a.getSharedPreferences("prefs",0);
                 prefs.edit().putString("REWIND","10 s").putString("SKIP","invalid").apply();
