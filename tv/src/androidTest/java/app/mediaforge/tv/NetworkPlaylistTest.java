@@ -1,6 +1,7 @@
 package app.mediaforge.tv;
 
-import androidx.media3.common.*;
+import androidx.media3.common.Player;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.ui.PlayerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
