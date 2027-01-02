@@ -24,7 +24,7 @@ final class LiveTv {
     private final DataSource.Factory source;
     LiveTv(Home home){
         this(home,()->new LiveRedirect(new DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(12000).setReadTimeoutMs(20000).createDataSource()));
+            .setUserAgent("Mozilla/5.0 (Linux; Android TV) Ekovia/4.63").setConnectTimeoutMs(12000).setReadTimeoutMs(20000).createDataSource()));
     }
     LiveTv(Home home,DataSource.Factory factory){
         h=home;source=factory;
@@ -427,7 +427,9 @@ final class LiveTv {
             if(!closed&&player.getPlaybackState()==Player.STATE_BUFFERING){
                 player.stop();
                 stalled=true;
-                scheduleRetry();
+                if(!recorded&&!switched&&hasAlternate()){
+                    switched=true;hls=!hls;start();
+                }else scheduleRetry();
             }
         };
         Session(List<LiveList.Channel> list,int start){channels=list;index=start;}
@@ -528,11 +530,25 @@ final class LiveTv {
             hls=known!=null?known:preferHls(channels.get(index).url);
             start();
         }
+        boolean hasAlternate(){
+            String url=channels.get(index).url;
+            return !LiveEndpoint.variant(url,hls).equals(LiveEndpoint.variant(url,!hls));
+        }
+        boolean endpointFailure(PlaybackException error){
+            for(Throwable t=error;t!=null;t=t.getCause()){
+                if(t instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException){
+                    int status=((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)t).responseCode;
+                    return status==302||status==307||status==404||status==410||status==502||status==503;
+                }
+                if(t instanceof javax.net.ssl.SSLException||t instanceof java.net.SocketTimeoutException)return true;
+            }
+            return error.errorCode==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED;
+        }
         void start(){
             cancelTimers();
             stalled=false;
             recorded=false;
-            player.setMediaItem(new MediaItem.Builder().setUri(channels.get(index).url)
+            player.setMediaItem(new MediaItem.Builder().setUri(LiveEndpoint.variant(channels.get(index).url,hls))
                 .setMimeType(hls?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP2T).build());
             player.prepare();player.play();info();
         }
@@ -557,7 +573,7 @@ final class LiveTv {
             else if(!ready)hint="Connecting…";
             else hint=channels.size()==1?"→ Format    ·    Back Channels":"↑ ↓ Switch     ·     → Quick pick     ·     Back Channels"+
                 (previous<0?"":"     ·     ← "+channels.get(previous).name);
-            if(!ready)hint+="    ·    "+(channels.size()==1?"→":"→ OK")+" Format";
+            if(!ready)hint+=(hls?"   HLS":"   Direct")+"    ·    "+(channels.size()==1?"→":"→ OK")+" Format";
             LiveList.Channel c=channels.get(index);
             Format f=player.getVideoFormat();
             String resolution=ready&&f!=null&&f.height>0?"   /   "+f.height+"p":"";
@@ -581,7 +597,7 @@ final class LiveTv {
         @Override public void onPlayerError(PlaybackException error){
             if(closed)return;
             int code=error.errorCode;
-            if(!recorded&&!switched&&(code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED||
+            if(!recorded&&!switched&&((hasAlternate()&&endpointFailure(error))||code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED||
                     code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED||
                     code==PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED||
                     code==PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)){

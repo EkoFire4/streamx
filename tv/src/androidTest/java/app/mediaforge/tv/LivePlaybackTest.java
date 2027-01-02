@@ -63,6 +63,7 @@ public class LivePlaybackTest {
         assertTrue(LiveTv.retryable(new PlaybackException("test",null,PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW)));
     }
     @Test public void remoteFormatMenuAndFrameMemory()throws Exception{decode(false,false,false,"remote");}
+    @Test public void xtreamAlternateRendersFrame()throws Exception{decode(false,false,false,"alternate");}
     @Test public void redirectRendersFrame()throws Exception{decode(false,false,false,"redirect");}
     @Test public void redirectAndUpdateBoundaries()throws Exception{
         String base="https://example.org/private/start";
@@ -115,10 +116,17 @@ public class LivePlaybackTest {
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             try{
                 screen.onActivity(h->{
-                    String url=filename.equals("redirect")?"https://example.org/start.ts":new File(dir,filename.equals("remote")?"sample.m3u8":filename).toURI().toString();
+                    String url=filename.equals("alternate")?"https://example.org/live/a/b/12.m3u8":filename.equals("redirect")?"https://example.org/start.ts":new File(dir,filename.equals("remote")?"sample.m3u8":filename).toURI().toString();
                     DataSource.Factory factory=new ResolvingDataSource.Factory(new FileDataSource.Factory(),spec->{
                         if(offline.get())throw HttpDataSourceException.createForIOException(
                             new java.net.SocketTimeoutException(),spec,HttpDataSourceException.TYPE_OPEN);
+                        if(filename.equals("alternate")){
+                            if(spec.uri.toString().endsWith(".m3u8"))
+                                throw new androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException(
+                                    302,"Found",null,java.util.Collections.emptyMap(),spec,new byte[0]);
+                            if(!spec.uri.toString().equals("https://example.org/live/a/b/12.ts"))throw new IOException();
+                            return spec.withUri(android.net.Uri.fromFile(new File(dir,"sample0.ts")));
+                        }
                         if(filename.equals("redirect")){
                             if(spec.uri.getHost().equals("example.org"))
                                 throw new androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException(
