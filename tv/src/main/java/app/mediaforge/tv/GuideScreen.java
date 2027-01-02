@@ -280,17 +280,26 @@ final class GuideScreen {
         h.compactAction(h.button(rail,"Search channels",()->options("Search")));
         Map<String,Integer> groups=new LinkedHashMap<>();
         for(var c:rows)if(!c.group.isEmpty())groups.put(c.group,groups.containsKey(c.group)?groups.get(c.group)+1:1);
-        ScrollView groupScroll=new ScrollView(h);groupScroll.setFocusable(false);
-        LinearLayout groupList=h.line(false);groupScroll.addView(groupList);rail.addView(groupScroll,-1,-1);
-        int added=0;
-        for(var entry:groups.entrySet()){
-            if(added++==35){h.button(groupList,"All groups",()->options("Groups"));break;}
-            String group=entry.getKey();
-            TextView g=h.button(groupList,group+"  ·  "+entry.getValue(),()->filter("Groups",group));
-            g.setSingleLine();g.setTextSize(11);g.setMinHeight(h.dp(31));g.setPadding(h.dp(6),0,h.dp(5),0);
-            g.setEllipsize(TextUtils.TruncateAt.END);
-            if(group.equals(filter))g.setBackground(h.bg(0xff25507b));
-        }
+        ListView groupList=new ListView(h);
+        groupList.setDividerHeight(h.dp(3));
+        groupList.setSelector(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        List<String> groupNames=new ArrayList<>(groups.keySet());
+        groupList.setAdapter(new ArrayAdapter<String>(h,android.R.layout.simple_list_item_1,groupNames){
+            @Override public View getView(int pos,View recycled,ViewGroup parent){
+                String group=getItem(pos);
+                TextView label=recycled==null?guideText("",11,WHITE):(TextView)recycled;
+                label.setText(group+"  ·  "+groups.get(group));
+                label.setMinHeight(h.dp(33));label.setPadding(h.dp(6),0,h.dp(5),0);
+                android.graphics.drawable.StateListDrawable bg=new android.graphics.drawable.StateListDrawable();
+                bg.addState(new int[]{android.R.attr.state_selected},h.bg(0xff23699c));
+                bg.addState(new int[]{},h.bg(group.equals(filter)?0xff25507b:0xff172b46));
+                label.setBackground(bg);
+                return label;
+            }
+        });
+        groupList.setOnItemClickListener((parent,v,pos,id)->filter("Groups",groupNames.get(pos)));
+        rail.addView(groupList,-1,-1);
+        groupList.setSelection(Math.max(0,groupNames.indexOf(filter)));
         LinearLayout schedule=h.line(false);body.addView(schedule,new LinearLayout.LayoutParams(0,-1,1));
         LinearLayout scale=h.line(true);schedule.addView(scale,-1,h.dp(32));
         int width=h.dp(176);
