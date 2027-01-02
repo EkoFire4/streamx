@@ -75,5 +75,6 @@ final class LiveProviders {
                 Vault.save(context,key+suffix,null);
         }
         ChannelCache.clear(context,key);
+        GuideCache.clear(context,key);
     }
 }

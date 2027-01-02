@@ -70,4 +70,28 @@ public class LiveProvidersTest {
             assertFalse(ChannelCache.available(c,slot));
         }finally{p.remove(slot);}
     }
+    @Test public void guideCacheExpiresAndIsBoundToPlaylistAndFeed()throws Exception{
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String slot=UUID.randomUUID().toString();
+        String base="https://example.org/list",url="https://example.org/guide";
+        try{
+            Vault.save(c,slot,base);
+            XmlGuide guide=new XmlGuide();
+            guide.aliases.put("sports","a");
+            var shows=new java.util.TreeMap<Long,XmlGuide.Show>();
+            shows.put(1L,new XmlGuide.Show(1,100,"Expired"));
+            shows.put(100L,new XmlGuide.Show(100,200,"Match"));
+            guide.listings.put("a",shows);
+            GuideCache.save(c,slot,base,url,url,guide,50);
+            XmlGuide loaded=GuideCache.read(c,slot,url,110);
+            assertEquals("a",loaded.aliases.get("sports"));
+            assertEquals(1,loaded.listings.get("a").size());
+            assertEquals("Match",loaded.at("a",110,false).title);
+            assertNull(GuideCache.read(c,slot,url,200));
+            assertNull(GuideCache.read(c,slot,url+"2",110));
+            assertNull(GuideCache.read(c,slot,url,50+GuideCache.TTL));
+            Vault.save(c,slot,base+"2");
+            assertNull(GuideCache.read(c,slot,url,110));
+        }finally{GuideCache.clear(c,slot);Vault.save(c,slot,null);}
+    }
 }

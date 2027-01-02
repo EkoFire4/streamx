@@ -415,3 +415,6 @@ XMLTV supports up to five HTTPS redirects and 192 MiB of decompressed XML.
 
 ### Live TV 4.67 beta
 Match Centre puts on-air coverage first. Within each group and in Sports Hub, feeds that played smoothly rank ahead of untested feeds. Recent stalls and playback errors lower a feed’s priority. Auto recovery also considers this history when choosing among eligible same-station backups. Ratings are held in memory for the current Live TV browser only.
+
+### Programme guide 4.68 beta
+Opening a playlist restores matching encrypted listings from the TV cache. Saved listings show the local snapshot time. Snapshots at least 30 minutes old trigger a background fetch when loading the playlist. Refresh requests a new guide immediately. Failed or empty refreshes keep the previous listings. Snapshots expire after six hours or when all shows have ended. Removing the provider or forgetting the guide clears its snapshot.
