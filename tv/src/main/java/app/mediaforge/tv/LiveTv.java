@@ -24,7 +24,7 @@ final class LiveTv {
     private static final int PAGE=40;
     private final DataSource.Factory source;
     LiveTv(Home home){
-        this(home,new ResolvingDataSource.Factory(new DefaultHttpDataSource.Factory(),spec->{
+        this(home,new ResolvingDataSource.Factory(new DefaultHttpDataSource.Factory().setConnectTimeoutMs(12000).setReadTimeoutMs(20000),spec->{
             // Check child manifests, segments and keys as well as the initial channel.
             if(!LiveList.secure(spec.uri.toString()))throw new IOException("HTTPS required");
             return spec;
@@ -337,6 +337,11 @@ final class LiveTv {
             boolean wasStars=favouritesOnly;
             h.go(()->{category=prior;favouritesOnly=wasStars;browse(channels,selected);},this::search);
         }));
+        h.compactAction(h.button(tools,"Sports Hub",()->h.go(()->browse(channels,selected),()->{
+            SportsHub hub=new SportsHub(h,channels,this);
+            if(guide!=null)hub.draw(0);
+            else hub.channels(0,()->new GuideScreen(h,key,this,channels,selected).openSports());
+        })));
         h.compactAction(h.button(tools,"Recent",this::recent));
         h.compactAction(h.button(tools,"Providers",()->h.go(()->browse(channels,selected),this::manage)));
         if(start>0)h.button(h.content,"Previous channels",()->browse(channels,start-1));
@@ -374,8 +379,29 @@ final class LiveTv {
         }
         if(end<channels.size())h.button(h.content,"More channels",()->browse(channels,end));
     }
-    static MediaItem stream(String url){
-        return new MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build();
+    static boolean preferHls(String url){
+        String path=android.net.Uri.parse(url).getPath();
+        if(path==null)return true;
+        String lower=path.toLowerCase(Locale.ROOT);
+        return !(lower.endsWith(".ts")||lower.endsWith(".mpegts")||lower.endsWith(".mp4"));
+    }
+    static String reason(PlaybackException error){
+        for(Throwable t=error;t!=null;t=t.getCause()){
+            if(t instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException){
+                int code=((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)t).responseCode;
+                return "Provider HTTP "+code;
+            }
+            if(t instanceof javax.net.ssl.SSLException)return "Secure connection failed";
+            if(t instanceof java.net.UnknownHostException)return "Channel host unreachable";
+        }
+        switch(error.errorCode){
+            case PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED:
+            case PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED:
+            case PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED:return "Unknown stream format";
+            case PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED:return "Unsupported codec";
+            case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT:return "Channel timed out";
+            default:return "Playback error "+error.errorCode;
+        }
     }
     private final class Session implements Player.Listener {
         final List<LiveList.Channel> channels;
@@ -388,7 +414,7 @@ final class LiveTv {
         Runnable returnSport;
         int index;
         int previous=-1,cursor=-1,attempts;
-        boolean pending,closed,stalled;
+        boolean pending,closed,stalled,hls,switched;
         final Runnable reconnect=()->{
             if(!closed&&pending)start();
         };
@@ -470,13 +496,16 @@ final class LiveTv {
             cursor=-1;
             if(target!=index){previous=index;index=target;}
             attempts=0;
+            switched=false;
+            hls=preferHls(channels.get(index).url);
             start();
         }
         void start(){
             cancelTimers();
             stalled=false;
             recorded=false;
-            player.setMediaItem(stream(channels.get(index).url));
+            player.setMediaItem(new MediaItem.Builder().setUri(channels.get(index).url)
+                .setMimeType(hls?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP2T).build());
             player.prepare();player.play();info();
         }
         void scheduleRetry(){
@@ -494,7 +523,8 @@ final class LiveTv {
             boolean ready=state==Player.STATE_READY;
             String hint;
             if(pending)hint="Reconnecting   "+attempts+" / 3    ·    OK Retry now";
-            else if(stalled||player.getPlayerError()!=null)hint="Unavailable   ·   OK Retry";
+            else if(player.getPlayerError()!=null)hint=reason(player.getPlayerError())+"   ·   OK Retry";
+            else if(stalled)hint="Channel stalled   ·   OK Retry";
             else if(state==Player.STATE_ENDED)hint="Ended   ·   OK Reload";
             else if(!ready)hint="Connecting…";
             else hint=channels.size()==1?"Back Channels":"↑ ↓ Switch     ·     → Quick pick     ·     Back Channels"+
@@ -520,6 +550,17 @@ final class LiveTv {
             info();
         }
         @Override public void onPlayerError(PlaybackException error){
+            if(closed)return;
+            int code=error.errorCode;
+            if(!recorded&&!switched&&(code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED||
+                    code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED||
+                    code==PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED||
+                    code==PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)){
+                switched=true;
+                hls=!hls;
+                h.ui.post(()->{if(!closed&&player.getPlayerError()==error)start();});
+                return;
+            }
             if(retryable(error))scheduleRetry();
             else info();
         }

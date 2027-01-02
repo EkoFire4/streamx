@@ -383,3 +383,6 @@ Live TV allows 20 seconds to connect and 60 seconds of read inactivity. After a 
 
 ### Saved channel lists 4.60 beta
 After a successful import, Open last channel list is available during refresh and after timeout for up to 24 hours. The Android cache stores encrypted channel metadata and URLs per profile and provider, up to 2 MiB compressed per list. Android can evict these files. Removing the provider deletes its list. Video and the programme guide still need network access.
+
+### Live playback 4.61 beta
+From the channel list press Up and choose Sports Hub. Without a guide you can browse recognised sports networks and choose Load sports listings to connect XMLTV. Direct HTTPS transport streams and HLS are supported. A format parsing failure before the first frame switches the player format once. Provider HTTP errors are shown without URLs.
