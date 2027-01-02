@@ -5,6 +5,14 @@ import java.util.Locale;
 
 /** Only vary the format of a numeric Xtream live ID. Keep authority and raw query intact. */
 final class LiveEndpoint {
+    static String backup(LiveList.Channel current,java.util.List<LiveList.Channel> rows){
+        if(rows==null||current.guideId.trim().isEmpty())return null;
+        for(LiveList.Channel row:rows){
+            if(row.guideId.equals(current.guideId)&&row.name.equalsIgnoreCase(current.name)
+                &&row.group.equals(current.group)&&!row.url.equals(current.url))return row.url;
+        }
+        return null;
+    }
     static String variant(String original,boolean hls){
         if(!LiveList.playable(original,true))return original;
         URI uri=URI.create(original);

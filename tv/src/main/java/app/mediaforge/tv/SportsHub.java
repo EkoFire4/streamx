@@ -129,6 +129,12 @@ final class SportsHub {
             card.setPadding(h.dp(20),h.dp(14),h.dp(20),h.dp(14));
             card.setMaxLines(4);card.setEllipsize(TextUtils.TruncateAt.END);
             card.setLineSpacing(h.dp(3),1);
+            android.view.View.OnFocusChangeListener style=card.getOnFocusChangeListener();
+            card.setOnFocusChangeListener((v,f)->{
+                style.onFocusChange(v,f);
+                card.setTextSize(f?22:15);
+                card.setMinHeight(h.dp(f?220:43));
+            });
             label(card,event,now);
             if(i==start)card.requestFocus();
         }

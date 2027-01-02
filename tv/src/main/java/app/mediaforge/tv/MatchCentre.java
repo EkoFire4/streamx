@@ -116,6 +116,17 @@ final class MatchCentre {
             card.setFocusableInTouchMode(true);card.setFocusable(true);
             card.setOnClickListener(v->coverage(m,matches));
             card.setOnFocusChangeListener((v,f)->{
+                int size=h.dp(f?142:72);
+                for(int side:new int[]{0,2}){
+                    LinearLayout team=(LinearLayout)card.getChildAt(side);
+                    team.getChildAt(0).setLayoutParams(new LinearLayout.LayoutParams(size,size));
+                    ((TextView)team.getChildAt(1)).setTextSize(f?26:19);
+                }
+                ((TextView)middle.getChildAt(1)).setTextSize(f?48:30);
+                card.setMinimumHeight(f?h.dp(242):0);
+                if(f)card.post(()->{
+                    if(card.hasFocus())card.requestRectangleOnScreen(new android.graphics.Rect(0,0,card.getWidth(),card.getHeight()));
+                });
                 GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff123950,0xff10192f,0xff392445});
                 bg.setCornerRadius(h.dp(16));bg.setStroke(h.dp(f?3:1),f?Home.GOLD:0xff35455d);v.setBackground(bg);
             });

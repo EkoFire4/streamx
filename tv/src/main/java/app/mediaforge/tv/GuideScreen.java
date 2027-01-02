@@ -91,7 +91,7 @@ final class GuideScreen {
                     }catch(Exception e){h.problem(e);}
                 });
             }catch(Exception e){
-                h.runOnUiThread(()->{if(h.revision==rev)edit("Guide unavailable. Check the link, XMLTV format and 64 MiB limit.");});
+                h.runOnUiThread(()->{if(h.revision==rev)edit(XmlGuide.reason(e));});
             }
         });
     }
