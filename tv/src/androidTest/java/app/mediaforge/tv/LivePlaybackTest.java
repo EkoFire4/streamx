@@ -106,7 +106,10 @@ public class LivePlaybackTest {
                 LiveTv live=new LiveTv(h);
                 live.browse(java.util.Arrays.asList(new LiveList.Channel("News","General","https://example.org/a"),
                     new LiveList.Channel("Arena","Sports","https://example.org/b")),0);
-                ((android.widget.LinearLayout)h.content.getChildAt(2)).getChildAt(3).performClick();
+                var bar=(android.widget.LinearLayout)h.content.getChildAt(2);
+                assertEquals(4,bar.getChildCount());
+                assertEquals("Recent",((android.widget.TextView)bar.getChildAt(3)).getText().toString());
+                new SportsHub(h,live.all,live).channels(0,()->{});
                 assertEquals("Sports Hub",((android.widget.TextView)h.content.getChildAt(0)).getText().toString());
                 assertEquals("Arena",((android.widget.TextView)h.content.getChildAt(3)).getText().toString());
                 assertTrue(h.content.getChildAt(3).hasFocus());

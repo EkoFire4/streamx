@@ -13,6 +13,7 @@ final class XmlGuide {
     static final class Show {
         final long start,end;
         final String title;
+        String description="";
         Show(long start,long end,String title){this.start=start;this.end=end;this.title=title;}
         int progress(long now){return (int)Math.max(0,Math.min(100,100.0*(now-start)/(end-start)));}
     }
@@ -26,9 +27,11 @@ final class XmlGuide {
             .replace("sky sports mainevhd","sky sports main event hd").replace("sky sports fball","sky sports football")
             .replaceFirst("([a-z])hd$","$1 hd").replaceFirst(" sd$","");
     }
+    int missed;
     long cachedAt;
     final Map<String,String> aliases=new HashMap<>();
     String resolve(LiveList.Channel c){
+        if(aliases.containsKey("#world"))return aliases.get(WorldGuide.key(c));
         if(!c.guideId.isEmpty()&&listings.containsKey(c.guideId))return c.guideId;
         if(aliases.containsKey("#uk"))return aliases.get(ukName(c.name));
         return c.guideId.isEmpty()?aliases.get(ChannelIndex.normalize(c.name)):c.guideId;
@@ -69,7 +72,11 @@ final class XmlGuide {
         return "Guide download failed. Check the connection and XMLTV address.";
     }
     static XmlGuide fetch(String url,List<LiveList.Channel> channels)throws Exception{
+        return fetch(url,channels,(country,n,total)->true);
+    }
+    static XmlGuide fetch(String url,List<LiveList.Channel> channels,WorldGuide.Progress progress)throws Exception{
         if(!LiveList.secure(url))throw new IOException();
+        if(WorldGuide.handles(url))return WorldGuide.merge(url,channels,progress,XmlGuide::download);
         Set<String> ids=new HashSet<>(),names=new HashSet<>();
         for(LiveList.Channel row:channels){
             if(UK.equals(url))names.add(ukName(row.name));
@@ -77,6 +84,9 @@ final class XmlGuide {
             else ids.add(row.guideId);
         }
         if(UK.equals(url))names.add("#uk");
+        return download(url,ids,names,null);
+    }
+    static XmlGuide download(String url,Set<String> ids,Set<String> names,String code)throws Exception{
         for(int hop=0;hop<=5;hop++){
             HttpURLConnection c=Api.open(url);
             try{
@@ -93,8 +103,8 @@ final class XmlGuide {
                     in.mark(2);
                     boolean gzip=in.read()==31&&in.read()==139;
                     in.reset();
-                    try(InputStream data=gzip?new GZIPInputStream(in):in){
-                        return parse(data,ids,names,System.currentTimeMillis());
+                    try(InputStream data=gzip?new GZIPInputStream(in,32768):in){
+                        return parse(data,ids,names,System.currentTimeMillis(),code);
                     }
                 }
             }finally{c.disconnect();}
@@ -113,6 +123,9 @@ final class XmlGuide {
         return parse(data,ids,Collections.emptySet(),now);
     }
     static XmlGuide parse(InputStream data,Set<String> ids,Set<String> names,long now)throws Exception{
+        return parse(data,ids,names,now,null);
+    }
+    static XmlGuide parse(InputStream data,Set<String> ids,Set<String> names,long now,String code)throws Exception{
         XmlGuide guide=new XmlGuide();
         if(names.contains("#uk"))guide.aliases.put("#uk","");
         Set<String> wanted=new HashSet<>(ids);
@@ -121,6 +134,25 @@ final class XmlGuide {
         fmt.setLenient(false);
         XmlPullParser p=Xml.newPullParser();
         p.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL,false);
+        // Some regional feeds declare the standard external DTD. Remove only that
+        // exact declaration without resolving it. Reject all other DTDs below.
+        BufferedInputStream input=new BufferedInputStream(data,32768);
+
+        byte[] head=new byte[512];
+        int length=0;
+        while(length<head.length){
+            int n=input.read(head,length,head.length-length);
+            if(n<=0)break;
+            length+=n;
+        }
+        String prefix=new String(head,0,length,java.nio.charset.StandardCharsets.ISO_8859_1);
+        String declaration="<!DOCTYPE tv SYSTEM \"xmltv.dtd\">";
+        int at=prefix.indexOf(declaration);
+        if(at>=0&&at==prefix.indexOf("<!DOCTYPE")){
+            Arrays.fill(head,at,at+declaration.length(),(byte)' ');
+        }
+        int skip=length>=3&&head[0]==(byte)0xef&&head[1]==(byte)0xbb&&head[2]==(byte)0xbf?3:0;
+        data=new SequenceInputStream(new ByteArrayInputStream(head,skip,length-skip),input);
         p.setInput(new FilterInputStream(data){
             long left=192L*1024*1024;
             void check(int n)throws IOException{if(n>0&&(left-=n)<0)throw new Failure("Guide exceeds 192 MiB unpacked. Choose a smaller feed.");}
@@ -129,7 +161,8 @@ final class XmlGuide {
                 int got=in.read(b,off,n);check(got);return got;
             }
         },"UTF-8");
-        int count=0;
+        int count=0,remaining=1000000;
+        Show current=null;
         String id=null;
         long start=0,end=0;
         for(int type;(type=p.nextToken())!=XmlPullParser.END_DOCUMENT;){
@@ -137,7 +170,7 @@ final class XmlGuide {
             if(type!=XmlPullParser.START_TAG)continue;
             if(p.getDepth()==1&&!"tv".equals(p.getName()))throw new IOException();
             if(p.getDepth()==2){
-                id=null;
+                id=null;current=null;
                 definition="channel".equals(p.getName())?p.getAttributeValue(null,"id"):null;
                 if(!"programme".equals(p.getName()))continue;
                 String channel=p.getAttributeValue(null,"channel");
@@ -147,10 +180,11 @@ final class XmlGuide {
                 end=time(fmt,p.getAttributeValue(null,"stop"));
                 if(end>now&&end>start)id=channel;
             }else if(definition!=null&&!definition.isEmpty()&&p.getDepth()==3&&"display-name".equals(p.getName())){
-                String name=names.contains("#uk")?ukName(p.nextText()):ChannelIndex.normalize(p.nextText());
+                String name=code!=null?WorldGuide.clean(p.nextText(),code):names.contains("#uk")?ukName(p.nextText()):ChannelIndex.normalize(p.nextText());
                 if(name.isEmpty()||!names.contains(name))continue;
                 String prior=guide.aliases.get(name);
-                if(prior==null||prior.equals(definition)){
+                if("FR".equals(code)&&name.startsWith("canal+")&&prior!=null&&prior.equalsIgnoreCase(name+".fr"))continue;
+                if(prior==null||prior.equals(definition)||("FR".equals(code)&&name.startsWith("canal+")&&definition.equalsIgnoreCase(name+".fr"))){
                     guide.aliases.put(name,definition);
                     wanted.add(definition);
                 }else guide.aliases.put(name,"");
@@ -160,8 +194,14 @@ final class XmlGuide {
                 if(++count>50000)throw new IOException();
                 TreeMap<Long,Show> row=guide.listings.get(id);
                 if(row==null){row=new TreeMap<>();guide.listings.put(id,row);}
-                row.put(start,new Show(start,end,title.substring(0,Math.min(title.length(),160))));
+                current=new Show(start,end,title.substring(0,Math.min(title.length(),160)));
+                row.put(start,current);
                 id=null;
+            }else if(current!=null&&remaining>0&&p.getDepth()==3&&"desc".equals(p.getName())){
+                String desc=p.nextText().trim().replace('\n',' ');
+                current.description=desc.substring(0,Math.min(remaining,Math.min(260,desc.length())));
+                remaining-=current.description.length();
+                current=null;
             }
         }
         Set<String> valid=new HashSet<>(ids);

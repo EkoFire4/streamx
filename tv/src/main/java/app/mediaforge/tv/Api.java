@@ -51,7 +51,10 @@ final class Api {
         return h;
     }
     static JSONObject get(String url)throws Exception{
-        HttpURLConnection h=open(url);
+        return get(url,10000,30000);
+    }
+    static JSONObject get(String url,int connect,int read)throws Exception{
+        HttpURLConnection h=open(url);h.setConnectTimeout(connect);h.setReadTimeout(read);
         try{
             int status=h.getResponseCode();
             if(status!=200)throw Failure.http(status,h.getHeaderField("Retry-After"),System.currentTimeMillis());

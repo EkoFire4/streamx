@@ -21,7 +21,7 @@ final class GuideCache {
         try{
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
             try(DataOutputStream out=new DataOutputStream(new GZIPOutputStream(bytes))){
-                out.writeLong(now);out.writeUTF(base);out.writeUTF(url);
+                out.writeLong(-now);out.writeUTF(base);out.writeUTF(url);
                 out.writeInt(guide.aliases.size());
                 for(var entry:guide.aliases.entrySet()){
                     out.writeUTF(entry.getKey());out.writeUTF(entry.getValue());
@@ -29,7 +29,7 @@ final class GuideCache {
                 for(var row:guide.listings.entrySet()){
                     for(var show:row.getValue().values()){
                         out.writeBoolean(true);out.writeUTF(row.getKey());
-                        out.writeLong(show.start);out.writeLong(show.end);out.writeUTF(show.title);
+                        out.writeLong(show.start);out.writeLong(show.end);out.writeUTF(show.title);out.writeUTF(show.description);
                         if(bytes.size()>LIMIT)return;
                     }
                 }
@@ -63,16 +63,18 @@ final class GuideCache {
             byte[] bytes=cipher.doFinal(data,12,data.length-12);
             try(DataInputStream in=new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(bytes)))){
                 XmlGuide guide=new XmlGuide();
-                long time=guide.cachedAt=in.readLong();
+                long version=in.readLong();
+                long time=guide.cachedAt=Math.abs(version);
                 if(time>now||now-time>=TTL||!in.readUTF().equals(Vault.read(c,slot))||!url.equals(in.readUTF()))return null;
                 for(int n=in.readInt();n>0;n--)guide.aliases.put(in.readUTF(),in.readUTF());
                 while(in.readBoolean()){
                     String id=in.readUTF();
                     long start=in.readLong(),end=in.readLong();
-                    String title=in.readUTF();
+                    String title=in.readUTF(),description=version<0?in.readUTF():"";
                     if(end<=now)continue;
                     if(!guide.listings.containsKey(id))guide.listings.put(id,new TreeMap<>());
-                    guide.listings.get(id).put(start,new XmlGuide.Show(start,end,title));
+                    XmlGuide.Show show=new XmlGuide.Show(start,end,title);
+                    show.description=description;guide.listings.get(id).put(start,show);
                 }
                 return guide.listings.isEmpty()?null:guide;
             }

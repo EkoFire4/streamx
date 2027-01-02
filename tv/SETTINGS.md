@@ -430,3 +430,15 @@ Sports Hub is also in the sidebar. Choose yesterday through seven days ahead. My
 Live TV → TV guide opens a 90-minute timeline when listings are available. Browse with the arrow keys. OK tunes the live channel, including when a future programme is selected. Use Jump to now to reset time, or Now / Next for the compact view and manual refresh. Channel filters use playlist names and groups.
 
 Guide settings → Auto guide · UK requests the public EPGShare UK1 feed without sending the provider playlist. The TV matches IDs first, then unique normalised display names. Selecting this option replaces the current guide after a successful match. The existing playlist and Xtream automatic guides remain available. Public coverage varies.
+
+### Worldwide guides 4.71 beta
+Live TV → TV guide → Guide settings → Worldwide auto guide detects regions from playlist groups, channel names and guide ID suffixes. Choose guide countries lets you select one or more of 72 regions instead. The automatic mode is opt-in. Selecting a guide replaces the previous guide after listings match.
+
+The combined public URL https://epgshare01.online/epgshare01/epg_ripper_ALL_SOURCES1.xml.gz is also recognised as the automatic preset. Ekovia downloads regional files instead of unpacking the whole archive. These include 69 country or territory options from EPGShare and CN, RU and TW from epg.pw. Specialty feeds and the large US local archive are not all included. Servers see normal requests for the selected regions. Playlist URLs, credentials and channel names are never sent for matching.
+
+Each feed has a 192 MiB uncompressed limit and the merged guide retains up to 50,000 programmes in the next six hours. An untagged channel matching several regions stays unassigned. Refetch on playlist opening after two hours. Cancel stops the merge between requests. A partial background refresh keeps the previous cached schedule.
+
+### TV navigation and previews
+Sports Hub is in the sidebar. Settings → Live TV contains Providers, programme guide setup and the optional muted live preview. The preview is off initially because it uses a provider connection. Settings → Sports Hub can start on My Sports, follow competitions and remove saved follows. Add individual teams via a fixture or league table.
+
+The timeline now has a channel group rail, programme information and progress, live watch action and fixed Jump to now control. Channel group filters are based on playlist metadata. Programme descriptions depend on the XMLTV source. Preview always shows live TV, even when a future programme has focus.
