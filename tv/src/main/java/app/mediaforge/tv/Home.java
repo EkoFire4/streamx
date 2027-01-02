@@ -967,7 +967,7 @@ public final class Home extends Activity {
                 }).show());
             break;
         case 5:
-            try{button(content,"Check for updates   ·   v"+Updates.installed(this).versionName,()->Updates.check(this,true));}
+            try{button(content,"Check for updates   ·   "+Updates.channel(this)+" v"+Updates.installed(this).versionName,()->Updates.check(this,true));}
             catch(Exception e){problem(e);}
             toggle("updates","Check for updates daily",true);
             break;

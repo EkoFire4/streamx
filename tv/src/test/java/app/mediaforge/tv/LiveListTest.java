@@ -75,4 +75,13 @@ public class LiveListTest {
         assertThrows(LiveList.InvalidPlaylist.class,()->LiveList.parse(compressed(32768),BASE));
         assertThrows(LiveList.InvalidPlaylist.class,()->LiveList.parse(("#EXTM3U\n"+"x".repeat(65537)).getBytes(),BASE));
     }
+    @Test public void automaticGuideDiscovery(){
+        String body="#EXTM3U x-tvg-url=\"../epg.xml.gz\"\n#EXTINF:-1,News\n/live";
+        assertEquals("https://example.org/epg.xml.gz",LiveList.parse(body.getBytes(),BASE).get(0).playlistGuide);
+        assertEquals("https://external.org/feed",LiveList.guideLink("#EXTM3U URL-TVG='https://external.org/feed'",BASE));
+        assertNull(LiveList.guideLink("#EXTM3U tvg-url=http://insecure.org/x",BASE));
+        assertTrue(LiveList.sameProvider(BASE,"https://example.org:443/epg"));
+        assertFalse(LiveList.sameProvider(BASE,"https://external.org/epg"));
+        assertFalse(LiveList.sameProvider(BASE,"https://example.org:8443/epg"));
+    }
 }

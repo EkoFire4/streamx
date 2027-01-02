@@ -13,13 +13,38 @@ final class GuideScreen {
     private final LiveTv live;
     private final List<LiveList.Channel> rows;
     private final int initial;
-    private String automatic;
+    private String automatic,external;
     private final java.text.DateFormat clock;
     private static final int PAGE=30;
     GuideScreen(Home h,String playlist,LiveTv live,List<LiveList.Channel> channels,int index){
         this.h=h;this.key=playlist+"-xmltv";this.live=live;rows=channels;initial=index;
         clock=android.text.format.DateFormat.getTimeFormat(h);
-        try{automatic=XmlGuide.automatic(Vault.read(h,playlist));}catch(Exception ignored){}
+        try{
+            String base=Vault.read(h,playlist);
+            String link=channels.isEmpty()?null:channels.get(0).playlistGuide;
+            automatic=XmlGuide.automatic(base);
+            if(link!=null){
+                if(LiveList.sameProvider(base,link))automatic=link;
+                else external=link;
+            }
+        }catch(Exception ignored){}
+    }
+    void preload(){
+        int revision=h.revision;
+        List<LiveList.Channel> playlist=live.all;
+        h.pool.execute(()->{
+            try{
+                String saved=Vault.read(h,key);
+                String url=saved==null?automatic:saved;
+                if(url==null)return;
+                XmlGuide result=XmlGuide.fetch(url,playlist);
+                h.ui.post(()->{
+                    if(h.revision!=revision||live.all!=playlist||live.guide!=null||result.listings.isEmpty())return;
+                    live.guide=result;
+                    live.refreshGuideRows.run();
+                });
+            }catch(Exception ignored){/* Guide setup remains available without blocking playback. */}
+        });
     }
     private boolean sports;
     void openSports(){sports=true;open();}
@@ -40,7 +65,8 @@ final class GuideScreen {
             if(!LiveList.secure(url)){h.status.setText("Enter a final HTTPS link.");return;}
             field.setText("");load(url,true,initial);
         });
-        if(automatic!=null)h.button(h.content,"Use Xtream guide",()->load(automatic,true,initial));
+        if(external!=null)h.button(h.content,"Approve guide from "+java.net.URI.create(external).getHost(),()->load(external,true,initial));
+        if(automatic!=null)h.button(h.content,"Use automatic guide",()->load(automatic,true,initial));
         h.button(h.content,"Forget custom guide",()->{
             try{Vault.save(h,key,null);live.guide=null;h.onBackPressed();}
             catch(Exception e){h.problem(e);}

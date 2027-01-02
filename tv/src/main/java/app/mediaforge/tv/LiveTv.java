@@ -7,7 +7,6 @@ import android.widget.*;
 import androidx.media3.common.*;
 import androidx.media3.common.Player;
 import androidx.media3.datasource.DataSource;
-import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -24,11 +23,8 @@ final class LiveTv {
     private static final int PAGE=40;
     private final DataSource.Factory source;
     LiveTv(Home home){
-        this(home,new ResolvingDataSource.Factory(new DefaultHttpDataSource.Factory().setConnectTimeoutMs(12000).setReadTimeoutMs(20000),spec->{
-            // Check child manifests, segments and keys as well as the initial channel.
-            if(!LiveList.secure(spec.uri.toString()))throw new IOException("HTTPS required");
-            return spec;
-        }));
+        this(home,()->new LiveRedirect(new DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(12000).setReadTimeoutMs(20000).createDataSource()));
     }
     LiveTv(Home home,DataSource.Factory factory){
         h=home;source=factory;
@@ -91,6 +87,7 @@ final class LiveTv {
             load(url,true);
         });
         h.button(h.content,"Use Xtream Codes",()->h.go(this::setup,this::xtream));
+        h.button(h.content,"Sports Hub   ·   Match Centre",()->h.go(this::setup,new MatchCentre(h,this,Collections.emptyList())::open));
         h.button(h.content,"Link a browser   ·   Send from Ekovia Connect",()->h.go(this::setup,h.linkedTV::manage));
         if(h.getSharedPreferences("secure",0).contains(key)){
             h.button(h.content,"Clear recently watched channels",()->new AlertDialog.Builder(h)
@@ -149,6 +146,7 @@ final class LiveTv {
                     }
                     cached=true;all=snapshot.rows;guide=null;category="All channels";favouritesOnly=false;
                     browse(all,0);
+                    new GuideScreen(h,key,this,all,0).preload();
                 });
             });
         });
@@ -180,6 +178,7 @@ final class LiveTv {
                         h.pool.execute(()->ChannelCache.save(h,target,url,original));
                         all=channels;guide=null;category="All channels";favouritesOnly=false;
                         browse(channels,0);
+                        new GuideScreen(h,key,this,channels,0).preload();
                     }catch(Exception e){setup();h.status.setText("Could not save this playlist.");}
                 });
             }catch(Exception e){
@@ -201,6 +200,7 @@ final class LiveTv {
     }
     List<LiveList.Channel> all;
     XmlGuide guide;
+    Runnable refreshGuideRows=()->{};
     void playSport(List<LiveList.Channel> rows,int position,Runnable back){
         Session session=new Session(rows,position);
         session.returnSport=back;
@@ -364,15 +364,16 @@ final class LiveTv {
                 return true;
             });
             styleChannel(v,item,index+1);
-            if(guide!=null)updates.add(()->styleChannel(v,item,index+1));
+            updates.add(()->styleChannel(v,item,index+1));
             if(i==selected)v.requestFocus();
         }
+        refreshGuideRows=()->{for(Runnable update:updates)update.run();};
         if(!updates.isEmpty()){
             int revision=h.revision;
             h.ui.postDelayed(new Runnable(){
                 public void run(){
                     if(h.revision!=revision)return;
-                    for(Runnable update:updates)update.run();
+                    if(guide!=null)refreshGuideRows.run();
                     h.ui.postDelayed(this,30000);
                 }
             },30000);
@@ -403,6 +404,9 @@ final class LiveTv {
             default:return "Playback error "+error.errorCode;
         }
     }
+    // Object identity keeps hints local to this loaded playlist, without saving any URLs.
+    final Map<LiveList.Channel,Boolean> renderedFormats=new WeakHashMap<>();
+    AlertDialog formatDialog;
     private final class Session implements Player.Listener {
         final List<LiveList.Channel> channels;
         final Dialog dialog=new Dialog(h,android.R.style.Theme_Material_NoActionBar_Fullscreen);
@@ -435,6 +439,7 @@ final class LiveTv {
             dialog.setContentView(view);
             dialog.setOnDismissListener(d->{
                 closed=true;cancelTimers();banner.stop();
+                if(formatDialog!=null)formatDialog.dismiss();
                 player.removeListener(this);view.setPlayer(null);player.release();
                 if(h.liveDialog==dialog)h.liveDialog=null;
             });
@@ -450,7 +455,7 @@ final class LiveTv {
                     }
                     if(k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER){
                         int target=cursor;cursor=-1;
-                        if(target==index)info();else tune(target);
+                        if(target==index)formats();else tune(target);
                         return true;
                     }
                 }
@@ -464,7 +469,8 @@ final class LiveTv {
                         if(previous>=0)tune(previous);else info();
                         return true;
                     case KeyEvent.KEYCODE_DPAD_RIGHT:
-                        if(channels.size()>1)cursor=index;
+                        if(channels.size()==1){formats();return true;}
+                        cursor=index;
                         info();return true;
                     case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_ENTER:
                         if(pending||stalled||player.getPlayerError()!=null||player.getPlaybackState()==Player.STATE_ENDED)tune(index);
@@ -485,6 +491,7 @@ final class LiveTv {
         @Override public void onRenderedFirstFrame(){
             if(!recorded&&player.getCurrentMediaItem()!=null){
                 recorded=true;
+                renderedFormats.put(channels.get(index),hls);
                 remember(channels.get(index));
             }
         }
@@ -492,12 +499,33 @@ final class LiveTv {
             h.ui.removeCallbacks(reconnect);h.ui.removeCallbacks(watchdog);h.ui.removeCallbacks(reset);
             pending=false;
         }
+        void formats(){
+            if(closed||formatDialog!=null)return;
+            info();
+            formatDialog=new AlertDialog.Builder(h)
+                .setTitle("Playback format  ·  "+(hls?"HLS":"Direct"))
+                .setItems(new String[]{"Auto · retry detection","HLS","Direct · MPEG-TS"},(d,choice)->{
+                    if(closed)return;
+                    if(choice==0){
+                        renderedFormats.remove(channels.get(index));
+                        tune(index);
+                    }else{
+                        attempts=0;
+                        switched=true;
+                        hls=choice==1;
+                        start();
+                    }
+                }).setNegativeButton("Cancel",null).create();
+            formatDialog.setOnDismissListener(d->formatDialog=null);
+            formatDialog.show();
+        }
         void tune(int target){
             cursor=-1;
             if(target!=index){previous=index;index=target;}
             attempts=0;
             switched=false;
-            hls=preferHls(channels.get(index).url);
+            Boolean known=renderedFormats.get(channels.get(index));
+            hls=known!=null?known:preferHls(channels.get(index).url);
             start();
         }
         void start(){
@@ -527,8 +555,9 @@ final class LiveTv {
             else if(stalled)hint="Channel stalled   ·   OK Retry";
             else if(state==Player.STATE_ENDED)hint="Ended   ·   OK Reload";
             else if(!ready)hint="Connecting…";
-            else hint=channels.size()==1?"Back Channels":"↑ ↓ Switch     ·     → Quick pick     ·     Back Channels"+
+            else hint=channels.size()==1?"→ Format    ·    Back Channels":"↑ ↓ Switch     ·     → Quick pick     ·     Back Channels"+
                 (previous<0?"":"     ·     ← "+channels.get(previous).name);
+            if(!ready)hint+="    ·    "+(channels.size()==1?"→":"→ OK")+" Format";
             LiveList.Channel c=channels.get(index);
             Format f=player.getVideoFormat();
             String resolution=ready&&f!=null&&f.height>0?"   /   "+f.height+"p":"";

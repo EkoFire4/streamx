@@ -66,7 +66,7 @@ final class LivePanel extends LinearLayout {
                 cards[i].setVisibility(channels.size()==2&&i==0?INVISIBLE:VISIBLE);
                 cards[i].setText((n+1)+"   "+channels.get(n).name);
             }
-            status="← → Browse     ·     OK Watch     ·     Back Close";
+            status=cursor==index?"← → Browse     ·     OK Playback format     ·     Back Close":"← → Browse     ·     OK Watch     ·     Back Close";
         }
         hint.setText(status);
         setContentDescription(heading+"  "+line+"  "+(cursor<0?"":channels.get(cursor).name+"  ")+status);

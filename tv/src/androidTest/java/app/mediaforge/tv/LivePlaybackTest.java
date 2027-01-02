@@ -62,6 +62,18 @@ public class LivePlaybackTest {
         assertFalse(LiveTv.retryable(new PlaybackException("test",null,PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)));
         assertTrue(LiveTv.retryable(new PlaybackException("test",null,PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW)));
     }
+    @Test public void remoteFormatMenuAndFrameMemory()throws Exception{decode(false,false,false,"remote");}
+    @Test public void redirectRendersFrame()throws Exception{decode(false,false,false,"redirect");}
+    @Test public void redirectAndUpdateBoundaries()throws Exception{
+        String base="https://example.org/private/start";
+        assertEquals("https://example.org/live",LiveRedirect.target(base,"../live"));
+        assertEquals("https://cdn.example.org/live?x=1",LiveRedirect.target(base,"http://cdn.example.org:80/live?x=1"));
+        for(String bad:new String[]{"file:///tmp/video","https://a:b@example.org/video","http://user@example.org:80/x",""}){
+            try{LiveRedirect.target(base,bad);fail();}catch(IOException expected){}
+        }
+        assertTrue(Updates.feed(true).endsWith("/ekovia-beta/"));
+        assertTrue(Updates.feed(false).endsWith("/tv-apk/"));
+    }
     @Test public void directTransportStream()throws Exception{decode(false,false,false,"sample0.ts");}
     @Test public void extensionlessTransportStream()throws Exception{decode(false,false,false,"channel");}
     @Test public void sportsWithoutGuide(){
@@ -97,18 +109,28 @@ public class LivePlaybackTest {
         String previous=Vault.read(inst.getTargetContext(),recentKey);
         Vault.save(inst.getTargetContext(),recentKey,null);
         CountDownLatch frame=new CountDownLatch(1);
+        CountDownLatch replay=new CountDownLatch(1);
+        LiveTv[] instance=new LiveTv[1];
 
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             try{
                 screen.onActivity(h->{
-                    String url=new File(dir,filename).toURI().toString();
+                    String url=filename.equals("redirect")?"https://example.org/start.ts":new File(dir,filename.equals("remote")?"sample.m3u8":filename).toURI().toString();
                     DataSource.Factory factory=new ResolvingDataSource.Factory(new FileDataSource.Factory(),spec->{
                         if(offline.get())throw HttpDataSourceException.createForIOException(
                             new java.net.SocketTimeoutException(),spec,HttpDataSourceException.TYPE_OPEN);
+                        if(filename.equals("redirect")){
+                            if(spec.uri.getHost().equals("example.org"))
+                                throw new androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException(
+                                    302,"Found",null,java.util.Collections.singletonMap("location",
+                                    java.util.Collections.singletonList("http://cdn.example.org/live.ts")),spec,new byte[0]);
+                            if(!"https://cdn.example.org/live.ts".equals(spec.uri.toString()))throw new IOException();
+                            return spec.withUri(android.net.Uri.fromFile(new File(dir,"sample0.ts")));
+                        }
                         if(filename.equals("channel"))return spec.withUri(android.net.Uri.fromFile(new File(dir,"sample0.ts")));
                         return spec;
                     });
-                    LiveTv live=new LiveTv(h,factory);
+                    LiveTv live=new LiveTv(h,filename.equals("redirect")?()->new LiveRedirect(factory.createDataSource()):factory);instance[0]=live;
                     live.browse(java.util.Arrays.asList(new LiveList.Channel("One","Test",url),
                         new LiveList.Channel("Two","Test",url)),0);
                     if(guide){
@@ -122,10 +144,23 @@ public class LivePlaybackTest {
                         @Override public void onPlayerError(PlaybackException error){
                             if(offline.compareAndSet(true,false))failed.set(true);
                         }
-                        @Override public void onRenderedFirstFrame(){frame.countDown();}
+                        @Override public void onRenderedFirstFrame(){if(frame.getCount()==0)replay.countDown();else frame.countDown();}
                     });
                 });
                 assertTrue("No rendered HLS frame",frame.await(25,TimeUnit.SECONDS));
+                if(filename.equals("remote")){
+                    inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+                    inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+                    inst.waitForIdleSync();
+                    screen.onActivity(h->{
+                        LiveTv live=instance[0];
+                        assertEquals(Boolean.TRUE,live.renderedFormats.get(live.all.get(0)));
+                        assertTrue(live.formatDialog.isShowing());
+                        var list=live.formatDialog.getListView();
+                        list.performItemClick(list.getChildAt(1),1,1);
+                    });
+                    assertTrue("Manual HLS did not render",replay.await(15,TimeUnit.SECONDS));
+                }
                 if(interrupt)assertTrue("Player never reported the outage",failed.get());
                 String saved=Vault.read(inst.getTargetContext(),recentKey);
                 assertNotNull(saved);

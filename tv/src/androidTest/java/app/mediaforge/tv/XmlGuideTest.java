@@ -138,4 +138,22 @@ public class XmlGuideTest {
         assertEquals("Final",SportsHub.events(guide,rows,10,SportsHub.Window.NEXT,"").get(0).show.title);
         assertTrue(SportsHub.events(guide,rows,21,SportsHub.Window.NOW,"").isEmpty());
     }
+    @Test public void independentMatchCardAndGuideMatching()throws Exception{
+        var data=new org.json.JSONObject("{events:[{date:'2027-01-01T20:00Z',status:{type:{state:'in',shortDetail:'60 min'}},competitions:[{competitors:[{homeAway:'away',score:'1',team:{displayName:'Everton'}},{homeAway:'home',score:'3',team:{displayName:'Leeds United',shortDisplayName:'Leeds'}}]}]}]}");
+        var matches=MatchCentre.parse(data);
+        var m=matches.get(0);
+        assertEquals("3  –  1",m.score());
+        assertEquals(1798833600000L,m.time);
+        assertTrue(m.matches(new XmlGuide.Show(m.time,m.time+1,"Leeds v Everton")));
+        assertFalse(m.matches(new XmlGuide.Show(m.time,m.time+1,"Leeds v Liverpool")));
+        assertFalse(m.matches(new XmlGuide.Show(m.time+7200000,m.time+7200001,"Leeds v Everton")));
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                new MatchCentre(h,new LiveTv(h),Collections.emptyList()).draw(matches,null);
+                LinearLayout card=(LinearLayout)h.content.getChildAt(3);
+                assertTrue(card.hasFocus());
+                assertEquals(3,card.getChildCount());
+            });
+        }
+    }
 }

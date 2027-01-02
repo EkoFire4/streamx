@@ -386,3 +386,15 @@ After a successful import, Open last channel list is available during refresh an
 
 ### Live playback 4.61 beta
 From the channel list press Up and choose Sports Hub. Without a guide you can browse recognised sports networks and choose Load sports listings to connect XMLTV. Direct HTTPS transport streams and HLS are supported. A format parsing failure before the first frame switches the player format once. Provider HTTP errors are shown without URLs.
+
+### Live TV 4.62 beta
+Press Right then OK on the current channel for Playback format. With one channel press Right only. Choose HLS or Direct for this attempt, or Auto to retry detection. A rendered frame updates the channel preference for this loaded list. No extra provider data is saved to disk.
+
+### Beta updates and redirects 4.62
+Build with -PekoviaBeta for the beta feed. Default builds still use stable. In Settings → App updates check the channel and version, enable daily checks or check manually. Android requires approval for installation. Live TV retries eligible GET redirects over HTTPS only, including attempts to upgrade HTTP destinations. HTTP-only servers remain unsupported.
+
+### Match Centre 4.62 beta
+Open Sports Hub → Match Centre for six football competitions. ESPN scoreboard and badge requests go directly to ESPN when opened. Use Refresh for the latest available scores. Listings can be delayed. XMLTV channel matching happens locally and requires both teams and a start within 90 minutes. Selecting a channel tunes now.
+
+### Automatic EPG 4.62 beta
+After import the saved XMLTV feed takes priority. Without one, Ekovia checks same-origin x-tvg-url, url-tvg and tvg-url headers or uses Xtream XMLTV. Approve a different host in TV guide settings. Refresh the playlist to rediscover M3U headers after opening cached channels. A compatible feed and matching listings are required.
