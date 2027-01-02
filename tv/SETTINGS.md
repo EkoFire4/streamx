@@ -386,3 +386,6 @@ After a successful import, Open last channel list is available during refresh an
 
 ### Live playback 4.61 beta
 From the channel list press Up and choose Sports Hub. Without a guide you can browse recognised sports networks and choose Load sports listings to connect XMLTV. Direct HTTPS transport streams and HLS are supported. A format parsing failure before the first frame switches the player format once. Provider HTTP errors are shown without URLs.
+
+### Live TV 4.62 beta
+Press Right then OK on the current channel for Playback format. With one channel press Right only. Choose HLS or Direct for this attempt, or Auto to retry detection. A rendered frame updates the channel preference for this loaded list. No extra provider data is saved to disk.
