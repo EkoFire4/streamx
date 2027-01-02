@@ -62,6 +62,8 @@ final class WorldGuide {
         name=name.replaceFirst("(?i)\\s*\\["+code+"\\]$","");
         String clean=code.equals("UK")?XmlGuide.ukName(name):ChannelIndex.normalize(name);
         if(code.equals("NL")&&clean.startsWith("ziggo sport "))return clean.replaceFirst(" (fhd|hd|sd)$","");
+        if(code.equals("FR")&&clean.startsWith("canal+"))
+            return clean.replaceFirst(" (fhd|hd|sd)$","").replace(" ","");
         return clean;
     }
     static String key(LiveList.Channel c){return c.group+"\u001f"+c.name+"\u001f"+c.guideId;}

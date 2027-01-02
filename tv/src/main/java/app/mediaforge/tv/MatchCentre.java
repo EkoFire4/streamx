@@ -12,11 +12,12 @@ import java.text.SimpleDateFormat;
 import org.json.*;
 
 final class MatchCentre {
-    static final String[] LEAGUES={"Premier League","Champions League","La Liga","Serie A","Bundesliga","Ligue 1"};
-    static final String[] IDS={"eng.1","uefa.champions","esp.1","ita.1","ger.1","fra.1"};
+    static final String[] LEAGUES=new String[SportsCalendar.ALL.length];
+    static {for(int i=0;i<LEAGUES.length;i++)LEAGUES[i]=SportsCalendar.ALL[i].name;}
     static final class Team {
         final String name,shortName,badge,score;
         final int color;
+        Team(String label,int tint){name=shortName=label;color=tint;badge=score="";}
         Team(JSONObject entry)throws Exception{
             JSONObject team=entry.getJSONObject("team");
             String hex=team.optString("color","");
@@ -42,6 +43,13 @@ final class MatchCentre {
         final String state,detail;
         String competition;
         final String logo,venue;
+        int secondary=-1;
+        boolean dateOnly;
+        Match(int index,long kickoff,String first,String second,long now){
+            secondary=index;competition=LEAGUES[index];time=kickoff;logo=venue=detail="";
+            home=new Team(first,0xff2469ab);away=new Team(second,0xff973562);
+            state=time>now?"pre":"scheduled";
+        }
         Match(JSONObject event,String competition,String logo)throws Exception{
             this.competition=competition;
             this.logo=logo;
@@ -59,7 +67,7 @@ final class MatchCentre {
             }
             if(home==null||away==null||home.name.isEmpty()||away.name.isEmpty())throw new JSONException("Missing team");
         }
-        String score(){return "pre".equals(state)?"VS":home.score+"  –  "+away.score;}
+        String score(){return away.name.isEmpty()?"":secondary>=0||"pre".equals(state)?"VS":home.score+"  –  "+away.score;}
         boolean matches(XmlGuide.Show show){
             String text=ChannelIndex.normalize(show.title.replaceAll("[^\\p{L}\\p{N}]+"," "));
             return Math.abs(show.start-time)<=5400000L&&home.matches(text)&&away.matches(text);
@@ -91,6 +99,7 @@ final class MatchCentre {
     final Set<String> following;
     List<Match> fixtures=Collections.emptyList();
     String warning;
+    boolean scheduleOnly;
     MatchCentre(Home h,LiveTv live,List<LiveList.Channel> rows){
         this.h=h;this.live=live;this.rows=rows;
         prefs=h.getSharedPreferences(Profiles.shelf(Profiles.active,"sports"),0);
@@ -125,22 +134,25 @@ final class MatchCentre {
         Calendar c=Calendar.getInstance();c.add(Calendar.DATE,offset);return c;
     }
     void open(){
-        h.screen("Sports Hub","Loading fixtures from ESPN…");
+        h.screen("Sports Hub","Loading fixtures…");
         h.button(h.content,"Cancel",h::onBackPressed).requestFocus();
         int revision=h.revision;
         int selected=league;
+        boolean manual=scheduleOnly;
         String stamp=new SimpleDateFormat("yyyyMMdd",Locale.US).format(date(day).getTime());
         List<Match> result=new ArrayList<>();
-        int[] left={selected<0?IDS.length:1},errors={0};
-        for(int i=0;i<IDS.length;i++){
-            if(selected>=0&&i!=selected)continue;
+        List<Integer> requested=new ArrayList<>();
+        for(int i=0;i<LEAGUES.length;i++){
+            if(selected>=0?i==selected:i<6||following.contains("League · "+LEAGUES[i]))requested.add(i);
+        }
+        int[] left={requested.size()}, errors={0};
+        for(int i:requested){
             int index=i;
             h.pool.execute(()->{
                 if(h.revision!=revision)return;
                 List<Match> batch=new ArrayList<>();
                 try{
-                    batch.addAll(parse(Api.get("https://site.api.espn.com/apis/site/v2/sports/soccer/"+IDS[index]+"/scoreboard?dates="+stamp)));
-                    for(Match match:batch)match.competition=LEAGUES[index];
+                    batch.addAll(FixtureBackup.load(index,stamp,System.currentTimeMillis(),manual,url->Api.get(url,4000,6000)));
                 }catch(Exception e){batch=null;}
                 List<Match> matches=batch;
                 h.ui.post(()->{
@@ -164,17 +176,30 @@ final class MatchCentre {
         }
         draw(visible,warning!=null?warning:filter.equals("My Sports")?"No followed fixtures here. Use Follow or pick another day.":null);
     }
-    void competitions(){
+    void competitions(){competitions(null);}
+    void competitions(String group){
         h.go(this::display,()->{
-            h.screen("Competitions","OK to view fixtures or follow a competition");
-            h.button(h.content,"All competitions",()->{league=-1;filter="All Events";h.history.pop();open();}).requestFocus();
+            h.screen("Competitions","Choose a sport to expand its competitions and calendars");
+            h.button(h.content,"Featured and followed",()->{league=-1;filter="All Events";h.history.pop();open();}).requestFocus();
+            String last="";
             LinearLayout row=null;
-            for(int i=0;i<IDS.length;i++){
-                if(i%3==0){row=h.line(true);h.content.addView(row);}
+            int column=0;
+            for(int i=0;i<LEAGUES.length;i++){
+                String sport=SportsCalendar.ALL[i].group;
+                if(!sport.equals(last)){
+                    last=sport;column=0;
+                    boolean expanded=sport.equals(group);
+                    TextView heading=h.button(h.content,(expanded?"▾  ":"▸  ")+sport,()->{
+                        h.history.pop();competitions(expanded?null:sport);
+                    });
+                    if(expanded)heading.requestFocus();
+                }
+                if(!sport.equals(group))continue;
+                if(column++%3==0){row=h.line(true);h.content.addView(row);}
                 int n=i;
                 String key="League · "+LEAGUES[n];
                 TextView tile=h.button(row,"",()->new AlertDialog.Builder(h).setTitle(LEAGUES[n])
-                    .setItems(new String[]{"View fixtures",following.contains(key)?"Unfollow":"Follow","Table"},(d,j)->{
+                    .setItems(Arrays.copyOf(new String[]{"View fixtures",following.contains(key)?"Unfollow":"Follow","Table"},n<6?3:2),(d,j)->{
                         if(j==2){table(n);return;}
                         if(j==0){league=n;filter="All Events";h.history.pop();open();}
                         else{follow(key);h.history.pop();competitions();}
@@ -189,7 +214,7 @@ final class MatchCentre {
         h.go(this::display,()->{
             h.screen(LEAGUES[index],"Loading standings…");
             h.button(h.content,"Back",h::onBackPressed).requestFocus();
-            h.work(()->Api.get("https://site.api.espn.com/apis/v2/sports/soccer/"+IDS[index]+"/standings"),data->{
+            h.work(()->Api.get("https://site.api.espn.com/apis/v2/sports/"+SportsCalendar.ALL[index].path+"/standings"),data->{
                 try{
                     JSONArray entries=data.getJSONArray("children").getJSONObject(0).getJSONObject("standings").getJSONArray("entries");
                     h.status.setText("Played     Won     Drawn     Lost     Goal difference     Points     ·     OK to follow");
@@ -268,6 +293,9 @@ final class MatchCentre {
             if(day==i)button.post(()->button.requestRectangleOnScreen(new android.graphics.Rect(0,0,button.getWidth(),button.getHeight()),true));
         }
         h.compactAction(h.button(bar,"Refresh",this::open));
+        h.compactAction(h.button(bar,scheduleOnly?"Feed · Backup":"Feed · Auto",()->{
+            scheduleOnly=!scheduleOnly;filter="All Events";open();
+        }));
         HorizontalScrollView tabs=new HorizontalScrollView(h);tabs.setFocusable(false);tabs.setHorizontalScrollBarEnabled(false);
         LinearLayout nav=h.line(true);tabs.addView(nav);root.addView(tabs,-1,h.dp(44));
         TextView active=null;
@@ -275,13 +303,13 @@ final class MatchCentre {
             TextView b=h.compactAction(h.button(nav,(filter.equals(tab)?"● ":"")+tab,()->{
                 switch(tab){
                     case "Competitions":competitions();return;
-                    case "Tables":new AlertDialog.Builder(h).setTitle("Tables").setItems(LEAGUES,(d,i)->table(i)).show();return;
+                    case "Tables":new AlertDialog.Builder(h).setTitle("Tables").setItems(Arrays.copyOf(LEAGUES,6),(d,i)->table(i)).show();return;
                     case "League Networks":guideSection(false);return;
                     case "Fight Night":guideSection(true);return;
                     case "Follow":
                         List<String> names=new ArrayList<>();
                         for(String name:LEAGUES)names.add("League · "+name);
-                        for(Match m:fixtures){names.add("Team · "+m.home.name);names.add("Team · "+m.away.name);}
+                        for(Match m:fixtures){if(m.away.name.isEmpty())continue;names.add("Team · "+m.home.name);names.add("Team · "+m.away.name);}
                         manage(names);return;
                     default:filter=tab;selectedMatch=0;
                         if(league>=0){league=-1;open();}else display();
@@ -309,9 +337,15 @@ final class MatchCentre {
         return icon;
     }
     private String time(Match m){
+        if(m.dateOnly){
+            SimpleDateFormat date=new SimpleDateFormat("EEE d MMM",Locale.getDefault());
+            date.setTimeZone(TimeZone.getTimeZone("UTC"));
+            return date.format(new Date(m.time))+" · Time TBC";
+        }
         return new SimpleDateFormat("EEE d MMM  ·  HH:mm",Locale.getDefault()).format(new Date(m.time));
     }
     private String status(Match m){
+        if(m.secondary>=0)return "SCHEDULE ONLY";
         return rank(m)==0?"LIVE  "+m.detail:rank(m)==1?"UPCOMING":"FINAL";
     }
     private LinearLayout competition(Match m,boolean big){
@@ -357,20 +391,31 @@ final class MatchCentre {
         hero.addView(competition(m,true),-1,h.dp(30));
         LinearLayout sides=h.line(true);
         hero.addView(sides,new LinearLayout.LayoutParams(-1,0,1));
+        if(m.away.name.isEmpty()){
+            TextView title=line(m.home.name,24,Home.WHITE);
+            title.setSingleLine(false);title.setMaxLines(3);title.setGravity(Gravity.CENTER);
+            sides.addView(title,-1,-1);
+        }else{
         sides.addView(team(m.home,true,false),new LinearLayout.LayoutParams(0,-1,1));
         TextView score=line(m.score(),32,Home.WHITE);
         score.setGravity(Gravity.CENTER);score.setBackground(h.bg(0x88071122));
         sides.addView(score,h.dp(132),h.dp(60));
         sides.addView(team(m.away,true,false),new LinearLayout.LayoutParams(0,-1,1));
+        }
         LinearLayout foot=h.line(true);
         foot.addView(line(time(m)+(m.venue.isEmpty()?"":"    ·    "+m.venue),13,Home.WHITE),new LinearLayout.LayoutParams(0,-1,1));
         foot.addView(line("‹   "+(selectedMatch+1)+" / "+count+"   ›",13,Home.GOLD));
         hero.addView(foot,-1,h.dp(27));
         hero.setContentDescription(m.home.name+" "+m.score()+" "+m.away.name+" "+time(m));
     }
-    private void select(int index,List<Match> matches,LinearLayout hero,LinearLayout rail){
+    private void select(int index,List<Match> matches,LinearLayout hero,LinearLayout rail,TextView credit){
         selectedMatch=index;
-        feature(hero,matches.get(index),matches.size());
+        Match selected=matches.get(index);
+        feature(hero,selected,matches.size());
+        credit.setText(selected.secondary<0?"← → Browse    ·    OK Coverage    ·    ESPN scores may be delayed":
+            "Schedule only    ·    "+FixtureBackup.source(selected.secondary));
+        if(selected.secondary>=0)android.text.util.Linkify.addLinks(credit,android.text.util.Linkify.WEB_URLS);
+        credit.setFocusable(false);
         for(int i=0;i<rail.getChildCount();i++){
             View tile=rail.getChildAt(i);
             GradientDrawable bg=h.bg(0xff141f34);
@@ -390,14 +435,15 @@ final class MatchCentre {
         h.stage.addView(root,-1,-1);
         TextView leagues=controls(root);
         if(matches.isEmpty()){
-            root.addView(h.text(failure==null?"No fixtures returned. Choose another league.":failure,16,Home.WHITE));
+            root.addView(h.text(failure==null?(league<0?"No featured events. Open Competitions to choose a sport.":LEAGUES[league]+" · No events listed for this date."):failure,16,Home.WHITE));
             leagues.requestFocus();return;
         }
         selectedMatch=Math.min(selectedMatch,matches.size()-1);
         LinearLayout hero=h.line(false);
         hero.setPadding(h.dp(16),h.dp(8),h.dp(16),h.dp(7));
         root.addView(hero,new LinearLayout.LayoutParams(-1,0,1));
-        root.addView(line("Fixtures     ·     ← → Browse     ·     OK Coverage     ·     ESPN scores may be delayed",12,Home.WHITE),-1,h.dp(26));
+        TextView credit=line("",12,Home.WHITE);
+        root.addView(credit,-1,h.dp(26));
         HorizontalScrollView strip=new HorizontalScrollView(h);
         strip.setFocusable(false);strip.setHorizontalScrollBarEnabled(false);
         LinearLayout rail=h.line(true);strip.addView(rail,-2,-1);root.addView(strip,-1,h.dp(106));
@@ -410,12 +456,18 @@ final class MatchCentre {
             tile.setPadding(h.dp(4),h.dp(3),h.dp(4),h.dp(3));
             tile.addView(competition(m,false),-1,h.dp(23));
 
+            if(m.away.name.isEmpty()){
+                TextView title=line(m.home.name,13,Home.WHITE);
+                title.setSingleLine(false);title.setMaxLines(2);
+                tile.addView(title,-1,h.dp(54));
+            }else{
             tile.addView(team(m.home,false,rank(m)!=1),-1,h.dp(27));
             tile.addView(team(m.away,false,rank(m)!=1),-1,h.dp(27));
+            }
             tile.addView(line(time(m),11,Home.MUTED),-1,h.dp(22));
             tile.setFocusableInTouchMode(true);tile.setFocusable(true);
-            tile.setOnFocusChangeListener((v,f)->{if(f)select(index,matches,hero,rail);});
-            tile.setOnClickListener(v->{select(index,matches,hero,rail);coverage(m,matches);});
+            tile.setOnFocusChangeListener((v,f)->{if(f)select(index,matches,hero,rail,credit);});
+            tile.setOnClickListener(v->{select(index,matches,hero,rail,credit);coverage(m,matches);});
             tile.setOnKeyListener((v,k,e)->{
                 if(k!=KeyEvent.KEYCODE_DPAD_UP)return false;
                 if(e.getAction()==KeyEvent.ACTION_DOWN)hero.requestFocus();
@@ -424,7 +476,7 @@ final class MatchCentre {
         }
         hero.setFocusableInTouchMode(true);hero.setFocusable(true);
         hero.setOnClickListener(v->coverage(matches.get(selectedMatch),matches));
-        hero.setOnFocusChangeListener((v,f)->select(selectedMatch,matches,hero,rail));
+        hero.setOnFocusChangeListener((v,f)->select(selectedMatch,matches,hero,rail,credit));
         hero.setOnKeyListener((v,k,e)->{
             if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
             if(k==KeyEvent.KEYCODE_DPAD_DOWN)return rail.getChildAt(selectedMatch).requestFocus();
@@ -432,12 +484,18 @@ final class MatchCentre {
             if(k!=KeyEvent.KEYCODE_DPAD_LEFT&&k!=KeyEvent.KEYCODE_DPAD_RIGHT)return false;
             int next=selectedMatch+(k==KeyEvent.KEYCODE_DPAD_LEFT?-1:1);
             if(next<0||next>=matches.size())return false;
-            select(next,matches,hero,rail);return true;
+            select(next,matches,hero,rail,credit);return true;
         });
         hero.requestFocus();
-        if(hero.getChildCount()==0)select(selectedMatch,matches,hero,rail);
+        if(hero.getChildCount()==0)select(selectedMatch,matches,hero,rail,credit);
     }
     void coverage(Match m,List<Match> matches){
+        if(m.away.name.isEmpty()){
+            String key="League · "+m.competition;
+            new AlertDialog.Builder(h).setTitle(m.home.name).setMessage(m.competition+" · "+time(m))
+                .setPositiveButton(following.contains(key)?"Unfollow":"Follow",(d,i)->{follow(key);display();})
+                .setNegativeButton("Close",null).show();return;
+        }
         List<LiveList.Channel> choices=new ArrayList<>();
         long now=System.currentTimeMillis();
         Set<LiveList.Channel> airing=new HashSet<>();

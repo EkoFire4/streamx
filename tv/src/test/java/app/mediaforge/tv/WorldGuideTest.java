@@ -9,6 +9,8 @@ public class WorldGuideTest {
         return new LiveList.Channel(name,group,"https://example.org/private");
     }
     @Test public void regionTags(){
+        for(String label:new String[]{"SPORT","FOOT","LIVE 1","LIVE 2","LIVE 3","LIVE 4"})
+            assertEquals(WorldGuide.clean("CANAL+"+label,"FR"),WorldGuide.clean("UCL | CANAL+ "+label+" HD [FR]","FR"));
         assertEquals(72,WorldGuide.feeds.size());
         assertEquals("ziggo sport 1",WorldGuide.clean("UCL | ZIGGO SPORT 1 HD [NL]","NL"));
         assertEquals("NL",WorldGuide.region(channel("UCL | ZIGGO SPORT 1 HD [NL]","UCL | CHAMPIONS LEAGUE")));
