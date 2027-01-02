@@ -146,6 +146,7 @@ final class LiveTv {
                     }
                     cached=true;all=snapshot.rows;guide=null;category="All channels";favouritesOnly=false;
                     browse(all,0);
+                    new GuideScreen(h,key,this,all,0).preload();
                 });
             });
         });
@@ -177,6 +178,7 @@ final class LiveTv {
                         h.pool.execute(()->ChannelCache.save(h,target,url,original));
                         all=channels;guide=null;category="All channels";favouritesOnly=false;
                         browse(channels,0);
+                        new GuideScreen(h,key,this,channels,0).preload();
                     }catch(Exception e){setup();h.status.setText("Could not save this playlist.");}
                 });
             }catch(Exception e){
@@ -198,6 +200,7 @@ final class LiveTv {
     }
     List<LiveList.Channel> all;
     XmlGuide guide;
+    Runnable refreshGuideRows=()->{};
     void playSport(List<LiveList.Channel> rows,int position,Runnable back){
         Session session=new Session(rows,position);
         session.returnSport=back;
@@ -361,15 +364,16 @@ final class LiveTv {
                 return true;
             });
             styleChannel(v,item,index+1);
-            if(guide!=null)updates.add(()->styleChannel(v,item,index+1));
+            updates.add(()->styleChannel(v,item,index+1));
             if(i==selected)v.requestFocus();
         }
+        refreshGuideRows=()->{for(Runnable update:updates)update.run();};
         if(!updates.isEmpty()){
             int revision=h.revision;
             h.ui.postDelayed(new Runnable(){
                 public void run(){
                     if(h.revision!=revision)return;
-                    for(Runnable update:updates)update.run();
+                    if(guide!=null)refreshGuideRows.run();
                     h.ui.postDelayed(this,30000);
                 }
             },30000);

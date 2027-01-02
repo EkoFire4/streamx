@@ -395,3 +395,6 @@ Build with -PekoviaBeta for the beta feed. Default builds still use stable. In S
 
 ### Match Centre 4.62 beta
 Open Sports Hub → Match Centre for six football competitions. ESPN scoreboard and badge requests go directly to ESPN when opened. Use Refresh for the latest available scores. Listings can be delayed. XMLTV channel matching happens locally and requires both teams and a start within 90 minutes. Selecting a channel tunes now.
+
+### Automatic EPG 4.62 beta
+After import the saved XMLTV feed takes priority. Without one, Ekovia checks same-origin x-tvg-url, url-tvg and tvg-url headers or uses Xtream XMLTV. Approve a different host in TV guide settings. Refresh the playlist to rediscover M3U headers after opening cached channels. A compatible feed and matching listings are required.

@@ -21,7 +21,30 @@ final class LiveList {
         if(e instanceof java.net.UnknownHostException)return "Provider address not found. Check the server name and connection.";
         return "Could not import channels. Check the connection and playlist address.";
     }
+    private static final Pattern EPG=Pattern.compile("(?i)\\s(?:x-tvg-url|url-tvg|tvg-url)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s]+))");
+    static String guideLink(String header,String base){
+        Matcher m=EPG.matcher(header);
+        while(m.find()){
+            String value=m.group(1)!=null?m.group(1):m.group(2)!=null?m.group(2):m.group(3);
+            for(String item:value.split(",")){
+                String part=item.trim();
+                if(part.isEmpty())continue;
+                try{
+                    String url=URI.create(base).resolve(part).toString();
+                    if(secure(url)&&!url.equals(base))return url;
+                }catch(IllegalArgumentException ignored){}
+            }
+        }
+        return null;
+    }
+    static boolean sameProvider(String base,String url){
+        if(!secure(base)||!secure(url))return false;
+        URI a=URI.create(base),b=URI.create(url);
+        return a.getHost().equalsIgnoreCase(b.getHost())&&
+            (a.getPort()<0?443:a.getPort())==(b.getPort()<0?443:b.getPort());
+    }
     static final class Channel {
+        String playlistGuide;
         final String name,group,url,searchText;
         String favouriteId,guideId="";
         Channel(String name,String group,String url){
@@ -64,6 +87,7 @@ final class LiveList {
     private static List<Channel> decode(InputStream in,String base)throws IOException{
         Map<String,Channel> channels=new LinkedHashMap<>();
         String name=null,group="",guideId="";
+        String discovered=null;
         boolean header=false,http=false,hls=false;
         byte[] buffer=new byte[16384];
         ByteArrayOutputStream row=new ByteArrayOutputStream();
@@ -90,6 +114,7 @@ final class LiveList {
                 if(line.startsWith("\uFEFF"))line=line.substring(1).trim();
                 if(line.isEmpty())continue;
                 if(!line.startsWith("#EXTM3U"))throw new InvalidPlaylist("Provider did not return an M3U playlist. Check the link and login.");
+                discovered=guideLink(line,base);
                 header=true;
                 continue;
             }
@@ -137,6 +162,7 @@ final class LiveList {
         if(channels.isEmpty())throw new InvalidPlaylist(http?
             "No usable HTTPS channels. HTTP streams detected. Ask for HTTPS channel links.":
             "No playable entries. Use an M3U with named HTTPS live channels.");
+        for(Channel channel:channels.values())channel.playlistGuide=discovered;
         return new ArrayList<>(channels.values());
     }
 }
