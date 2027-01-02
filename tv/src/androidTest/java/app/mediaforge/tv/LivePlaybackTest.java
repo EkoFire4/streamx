@@ -62,7 +62,25 @@ public class LivePlaybackTest {
         assertFalse(LiveTv.retryable(new PlaybackException("test",null,PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)));
         assertTrue(LiveTv.retryable(new PlaybackException("test",null,PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW)));
     }
+    @Test public void directTransportStream()throws Exception{decode(false,false,false,"sample0.ts");}
+    @Test public void extensionlessTransportStream()throws Exception{decode(false,false,false,"channel");}
+    @Test public void sportsWithoutGuide(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                LiveTv live=new LiveTv(h);
+                live.browse(java.util.Arrays.asList(new LiveList.Channel("News","General","https://example.org/a"),
+                    new LiveList.Channel("Arena","Sports","https://example.org/b")),0);
+                ((android.widget.LinearLayout)h.content.getChildAt(2)).getChildAt(3).performClick();
+                assertEquals("Sports Hub",((android.widget.TextView)h.content.getChildAt(0)).getText().toString());
+                assertEquals("Arena",((android.widget.TextView)h.content.getChildAt(3)).getText().toString());
+                assertTrue(h.content.getChildAt(3).hasFocus());
+            });
+        }
+    }
     private void decode(boolean guide,boolean picker,boolean interrupt)throws Exception{
+        decode(guide,picker,interrupt,"sample.m3u8");
+    }
+    private void decode(boolean guide,boolean picker,boolean interrupt,String filename)throws Exception{
         AtomicBoolean offline=new AtomicBoolean(interrupt);
         AtomicBoolean failed=new AtomicBoolean();
         var inst=InstrumentationRegistry.getInstrumentation();
@@ -83,10 +101,11 @@ public class LivePlaybackTest {
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             try{
                 screen.onActivity(h->{
-                    String url=new File(dir,"sample.m3u8").toURI().toString();
+                    String url=new File(dir,filename).toURI().toString();
                     DataSource.Factory factory=new ResolvingDataSource.Factory(new FileDataSource.Factory(),spec->{
                         if(offline.get())throw HttpDataSourceException.createForIOException(
                             new java.net.SocketTimeoutException(),spec,HttpDataSourceException.TYPE_OPEN);
+                        if(filename.equals("channel"))return spec.withUri(android.net.Uri.fromFile(new File(dir,"sample0.ts")));
                         return spec;
                     });
                     LiveTv live=new LiveTv(h,factory);
@@ -110,7 +129,7 @@ public class LivePlaybackTest {
                 if(interrupt)assertTrue("Player never reported the outage",failed.get());
                 String saved=Vault.read(inst.getTargetContext(),recentKey);
                 assertNotNull(saved);
-                assertFalse(saved.contains("sample.m3u8"));
+                assertFalse(saved.contains(filename));
                 if(picker){
                     inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
                     inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);

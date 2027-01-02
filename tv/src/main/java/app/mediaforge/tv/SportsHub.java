@@ -76,6 +76,26 @@ final class SportsHub {
             .setPositiveButton("Search",(d,i)->{query=field.getText().toString().trim();draw(0);})
             .setNegativeButton("Cancel",null).show();
     }
+    private static final Pattern NETWORK=Pattern.compile("(?i)\\b(espn|dazn|bein|eurosport|fs1|fs2)\\d*");
+    void channels(int start,Runnable guide){
+        List<LiveList.Channel> matches=new ArrayList<>();
+        for(LiveList.Channel row:rows){
+            if(SPORT.matcher(row.group+" "+row.name).find()||
+                NETWORK.matcher(row.name).find())matches.add(row);
+        }
+        h.screen("Sports Hub",matches.isEmpty()?"No sports channels recognised. Load the TV guide to find scheduled events.":
+            matches.size()+" sports channels   ·   Load the TV guide for match cards");
+        TextView load=h.button(h.content,"Load sports listings",guide);
+        if(matches.isEmpty())load.requestFocus();
+        if(start>0)h.button(h.content,"Previous",()->channels(start-PAGE,guide));
+        for(int i=start;i<Math.min(start+PAGE,matches.size());i++){
+            int position=i;
+            TextView item=h.button(h.content,matches.get(i).name,
+                ()->live.playSport(matches,position,()->channels(start,guide)));
+            if(i==start)item.requestFocus();
+        }
+        if(start+PAGE<matches.size())h.button(h.content,"More channels",()->channels(start+PAGE,guide));
+    }
     void draw(int offset){
         long now=System.currentTimeMillis();
         List<Event> list=events(live.guide,rows,now,window,query);

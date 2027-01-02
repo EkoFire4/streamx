@@ -21,6 +21,8 @@ final class GuideScreen {
         clock=android.text.format.DateFormat.getTimeFormat(h);
         try{automatic=XmlGuide.automatic(Vault.read(h,playlist));}catch(Exception ignored){}
     }
+    private boolean sports;
+    void openSports(){sports=true;open();}
     void open(){
         if(live.guide!=null){draw(initial);return;}
         try{
@@ -58,7 +60,8 @@ final class GuideScreen {
                     if(result.listings.isEmpty()){edit("No matching programmes in the next six hours. Check channel IDs.");return;}
                     try{
                         if(save)Vault.save(h,key,url.equals(automatic)?null:url);
-                        live.guide=result;draw(index);
+                        live.guide=result;
+                        if(sports)new SportsHub(h,rows,live).draw(0);else draw(index);
                     }catch(Exception e){h.problem(e);}
                 });
             }catch(Exception e){
