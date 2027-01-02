@@ -167,6 +167,11 @@ final class LiveTv {
     }
     List<LiveList.Channel> all;
     XmlGuide guide;
+    void playSport(List<LiveList.Channel> rows,int position,Runnable back){
+        Session session=new Session(rows,position);
+        session.returnSport=back;
+        session.open();
+    }
     void playGuide(List<LiveList.Channel> rows,int position,GuideScreen screen){
         Session session=new Session(rows,position);
         session.returnGuide=screen;
@@ -346,6 +351,7 @@ final class LiveTv {
         final ExoPlayer player=new ExoPlayer.Builder(h).setMediaSourceFactory(
             new DefaultMediaSourceFactory(source)).build();
         GuideScreen returnGuide;
+        Runnable returnSport;
         int index;
         int previous=-1,cursor=-1,attempts;
         boolean pending,closed,stalled;
@@ -406,7 +412,7 @@ final class LiveTv {
                         return true;
                     case KeyEvent.KEYCODE_BACK:
                         dialog.dismiss();
-                        if(returnGuide!=null)returnGuide.draw(index);else browse(channels,index);
+                        if(returnSport!=null)returnSport.run();else if(returnGuide!=null)returnGuide.draw(index);else browse(channels,index);
                         return true;
                     default:return false;
                 }

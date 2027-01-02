@@ -75,6 +75,7 @@ final class GuideScreen {
         int start=index/PAGE*PAGE,end=Math.min(start+PAGE,rows.size());
         h.screen("TV guide",(start+1)+"–"+end+" of "+rows.size()+"    ·    OK to watch    ·    Back to channels");
         LinearLayout tools=h.line(true);h.content.addView(tools);
+        if(live.guide!=null)h.compactAction(h.button(tools,"Sports Hub",()->h.go(()->draw(index),()->new SportsHub(h,rows,live).draw(0))));
         h.compactAction(h.button(tools,"Guide settings",()->edit("Use an HTTPS XMLTV feed with matching channel IDs.")));
         h.compactAction(h.button(tools,"Refresh",()->{
             try{

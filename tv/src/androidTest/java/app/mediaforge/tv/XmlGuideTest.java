@@ -71,4 +71,47 @@ public class XmlGuideTest {
             });
         }
     }
+    @Test public void sportsGroupsSimulcastsAndFiltersWindow(){
+        long now=100000L;
+        XmlGuide guide=new XmlGuide();
+        List<LiveList.Channel> rows=new ArrayList<>();
+        for(String id:new String[]{"one","two"}){
+            var channel=new LiveList.Channel(id,"General","https://example.org/"+id);
+            channel.guideId=id;rows.add(channel);
+            TreeMap<Long,XmlGuide.Show> shows=new TreeMap<>();
+            shows.put(0L,new XmlGuide.Show(0,now,"Football"));
+            shows.put(now,new XmlGuide.Show(now,now+100,"North vs South"));
+            shows.put(now+100,new XmlGuide.Show(now+100,now+200,"Weather"));
+            shows.put(now+200,new XmlGuide.Show(now+200,now+300,"Tennis"));
+            shows.put(now+21600000,new XmlGuide.Show(now+21600000,now+22000000,"Rugby"));
+            guide.listings.put(id,shows);
+        }
+        var events=SportsHub.events(guide,rows,now);
+        assertEquals(2,events.size());
+        assertEquals(Arrays.asList(0,1),events.get(0).channels);
+        assertEquals("Tennis",events.get(1).show.title);
+        assertEquals(1,SportsHub.events(guide,rows.subList(0,1),now).get(0).channels.size());
+    }
+    @Test public void sportsCardFocusAndBack(){
+        try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            screen.onActivity(h->{
+                var c=new LiveList.Channel("Arena","Sports","https://example.org/live");
+                c.guideId="sport";
+                var rows=Collections.singletonList(c);
+                long t=System.currentTimeMillis();
+                LiveTv live=new LiveTv(h);live.browse(rows,0);live.guide=new XmlGuide();
+                TreeMap<Long,XmlGuide.Show> shows=new TreeMap<>();
+                shows.put(t-1000,new XmlGuide.Show(t-1000,t+60000,"Final"));
+                live.guide.listings.put("sport",shows);
+                new GuideScreen(h,"example",live,rows,0).draw(0);
+                ((LinearLayout)h.content.getChildAt(2)).getChildAt(0).performClick();
+                TextView card=(TextView)h.content.getChildAt(2);
+                assertTrue(card.hasFocus());
+                assertTrue(card.getText().toString().contains("ON AIR"));
+                assertTrue(card.getText().toString().contains("Final"));
+                h.onBackPressed();
+                assertTrue(h.content.getChildAt(4).hasFocus());
+            });
+        }
+    }
 }
