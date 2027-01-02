@@ -25,6 +25,7 @@ final class LiveRedirect implements DataSource {
         throw new IOException("Invalid channel redirect");
     }
     @Override public long open(DataSpec spec)throws IOException{
+        String standardPort=null;
         Set<String> seen=new HashSet<>();
         for(int hop=0;;hop++){
             String url=spec.uri.toString();
@@ -41,10 +42,27 @@ final class LiveRedirect implements DataSource {
                 }
                 String next;
                 try{next=target(url,location);}catch(IOException invalid){throw error;}
+                standardPort=null;
+                URI destination=URI.create(next);
+                if(location.trim().regionMatches(true,0,"http://",0,7)&&destination.getPort()>0&&destination.getPort()!=443){
+                    standardPort="https://"+destination.getHost()+destination.getRawPath()+
+                        (destination.getRawQuery()==null?"":"?"+destination.getRawQuery());
+                }
                 upstream.close();
                 spec=spec.buildUpon().setUri(Uri.parse(next)).setHttpRequestHeaders(Collections.emptyMap()).build();
+            }catch(IOException failure){
+                if(standardPort==null||hop>=4||seen.contains(standardPort)||!tlsFailure(failure))throw failure;
+                upstream.close();
+                spec=spec.withUri(Uri.parse(standardPort));
+                standardPort=null;
             }
         }
+    }
+    static boolean tlsFailure(IOException failure){
+        for(Throwable t=failure;t!=null;t=t.getCause()){
+            if(t instanceof javax.net.ssl.SSLException)return true;
+        }
+        return false;
     }
     @Override public void addTransferListener(TransferListener listener){upstream.addTransferListener(listener);}
     @Override public Uri getUri(){return upstream.getUri();}
