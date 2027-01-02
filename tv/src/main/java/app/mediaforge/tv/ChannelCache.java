@@ -36,6 +36,7 @@ final class ChannelCache {
                     out.writeUTF(row.url);out.writeUTF(row.guideId);
                     if(bytes.size()>LIMIT)return;
                 }
+                out.writeUTF(rows.isEmpty()||rows.get(0).playlistGuide==null?"":rows.get(0).playlistGuide);
             }
             if(bytes.size()>LIMIT)return;
             Cipher cipher=Vault.playlistCipher(null,slot);
@@ -74,6 +75,10 @@ final class ChannelCache {
                     row.guideId=in.readUTF();
                     rows.add(row);
                 }
+                try{
+                    String guide=in.readUTF();
+                    if(LiveList.secure(guide))for(LiveList.Channel row:rows)row.playlistGuide=guide;
+                }catch(EOFException old){/* Existing snapshots have no guide metadata. */}
                 if(!url.equals(Vault.read(c,slot)))return null;
                 return new Snapshot(time,rows);
             }

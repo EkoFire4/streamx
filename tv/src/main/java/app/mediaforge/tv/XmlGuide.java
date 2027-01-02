@@ -17,7 +17,8 @@ final class XmlGuide {
         int progress(long now){return (int)Math.max(0,Math.min(100,100.0*(now-start)/(end-start)));}
     }
     final Map<String,TreeMap<Long,Show>> listings=new HashMap<>();
-    private final Map<String,String> aliases=new HashMap<>();
+    long cachedAt;
+    final Map<String,String> aliases=new HashMap<>();
     String resolve(LiveList.Channel c){
         return c.guideId.isEmpty()?aliases.get(ChannelIndex.normalize(c.name)):c.guideId;
     }

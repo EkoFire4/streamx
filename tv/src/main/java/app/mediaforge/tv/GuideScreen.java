@@ -9,7 +9,8 @@ import static app.mediaforge.tv.Home.*;
 
 final class GuideScreen {
     private final Home h;
-    private final String key;
+    private final String key,slot;
+    private String base;
     private final LiveTv live;
     private final List<LiveList.Channel> rows;
     private final int initial;
@@ -17,10 +18,10 @@ final class GuideScreen {
     private final java.text.DateFormat clock;
     private static final int PAGE=30;
     GuideScreen(Home h,String playlist,LiveTv live,List<LiveList.Channel> channels,int index){
-        this.h=h;this.key=playlist+"-xmltv";this.live=live;rows=channels;initial=index;
+        this.h=h;slot=playlist;this.key=playlist+"-xmltv";this.live=live;rows=channels;initial=index;
         clock=android.text.format.DateFormat.getTimeFormat(h);
         try{
-            String base=Vault.read(h,playlist);
+            base=Vault.read(h,playlist);
             String link=channels.isEmpty()?null:channels.get(0).playlistGuide;
             automatic=XmlGuide.automatic(base);
             if(link!=null){
@@ -37,9 +38,20 @@ final class GuideScreen {
                 String saved=Vault.read(h,key);
                 String url=saved==null?automatic:saved;
                 if(url==null)return;
+                long now=System.currentTimeMillis();
+                XmlGuide cached=GuideCache.read(h,slot,url,now);
+                if(cached!=null){
+                    h.ui.post(()->{
+                        if(h.revision!=revision||live.all!=playlist||live.guide!=null)return;
+                        live.guide=cached;
+                        live.refreshGuideRows.run();
+                    });
+                    if(now-cached.cachedAt<GuideCache.REFRESH)return;
+                }
                 XmlGuide result=XmlGuide.fetch(url,playlist);
+                GuideCache.save(h,slot,base,url,automatic,result,System.currentTimeMillis());
                 h.ui.post(()->{
-                    if(h.revision!=revision||live.all!=playlist||live.guide!=null||result.listings.isEmpty())return;
+                    if(h.revision!=revision||live.all!=playlist||(live.guide!=null&&live.guide!=cached)||result.listings.isEmpty())return;
                     live.guide=result;
                     live.refreshGuideRows.run();
                 });
@@ -68,7 +80,7 @@ final class GuideScreen {
         if(external!=null)h.button(h.content,"Approve guide from "+java.net.URI.create(external).getHost(),()->load(external,true,initial));
         if(automatic!=null)h.button(h.content,"Use automatic guide",()->load(automatic,true,initial));
         h.button(h.content,"Forget custom guide",()->{
-            try{Vault.save(h,key,null);live.guide=null;h.onBackPressed();}
+            try{Vault.save(h,key,null);GuideCache.clear(h,slot);live.guide=null;h.onBackPressed();}
             catch(Exception e){h.problem(e);}
         });
         h.button(h.content,"Browse without listings",()->draw(initial)).requestFocus();
@@ -77,21 +89,41 @@ final class GuideScreen {
         h.screen("TV guide","Matching listings to your channels…");
         h.button(h.content,"Cancel",h::onBackPressed).requestFocus();
         int rev=h.revision;
+        boolean liveGuideMissing=live.guide==null;
         List<LiveList.Channel> playlist=live.all;
         h.pool.execute(()->{
+            XmlGuide fallback=save?null:GuideCache.read(h,slot,url,System.currentTimeMillis());
             try{
+                if(fallback!=null&&liveGuideMissing){
+                    h.runOnUiThread(()->{
+                        if(h.revision!=rev)return;
+                        live.guide=fallback;
+                        if(sports)new SportsHub(h,rows,live).draw(0);else draw(index);
+                    });
+                    return;
+                }
                 XmlGuide result=XmlGuide.fetch(url,playlist);
                 h.runOnUiThread(()->{
                     if(h.revision!=rev)return;
-                    if(result.listings.isEmpty()){edit("No matching programmes in the next six hours. Check channel IDs.");return;}
+                    if(result.listings.isEmpty()){
+                        if(save||live.guide==null)edit("No matching programmes in the next six hours. Check channel IDs.");
+                        else{draw(index);Toast.makeText(h,"No new matches. Keeping previous listings.",Toast.LENGTH_LONG).show();}
+                        return;
+                    }
                     try{
                         if(save)Vault.save(h,key,url.equals(automatic)?null:url);
+                        h.pool.execute(()->GuideCache.save(h,slot,base,url,automatic,result,System.currentTimeMillis()));
                         live.guide=result;
                         if(sports)new SportsHub(h,rows,live).draw(0);else draw(index);
                     }catch(Exception e){h.problem(e);}
                 });
             }catch(Exception e){
-                h.runOnUiThread(()->{if(h.revision==rev)edit(XmlGuide.reason(e));});
+                h.runOnUiThread(()->{if(h.revision!=rev)return;
+                    if(save||live.guide==null)edit(XmlGuide.reason(e));
+                    else{
+                        draw(index);
+                        Toast.makeText(h,XmlGuide.reason(e)+" Keeping previous listings.",Toast.LENGTH_LONG).show();
+                    }});
             }
         });
     }
@@ -102,7 +134,8 @@ final class GuideScreen {
     }
     void draw(int index){
         int start=index/PAGE*PAGE,end=Math.min(start+PAGE,rows.size());
-        h.screen("TV guide",(start+1)+"–"+end+" of "+rows.size()+"    ·    OK to watch    ·    Back to channels");
+        String source=live.guide!=null&&live.guide.cachedAt>0?"Saved "+clock.format(new Date(live.guide.cachedAt))+"   ·   ":"";
+        h.screen("TV guide",source+(start+1)+"–"+end+" of "+rows.size()+"    ·    OK to watch    ·    Back to channels");
         LinearLayout tools=h.line(true);h.content.addView(tools);
         if(live.guide!=null)h.compactAction(h.button(tools,"Sports Hub",()->h.go(()->draw(index),()->new SportsHub(h,rows,live).draw(0))));
         h.compactAction(h.button(tools,"Guide settings",()->edit("Use an HTTPS XMLTV feed with matching channel IDs.")));
