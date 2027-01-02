@@ -158,6 +158,7 @@ final class LinkedTV {
                     notifyUser("Verifying "+name+"…");
                     h.pool.execute(()->{
                         boolean ok=false;
+                        String failure="Could not verify or save. Check the link and send again.";
                         try{
                             if(saved.equals(Vault.read(h,SLOT))){
                                 if(mode==3){
@@ -171,13 +172,16 @@ final class LinkedTV {
                                 }else h.verifyInstall(mode,link);
                                 ok=true;
                             }
-                        }catch(Exception ignored){}
+                        }catch(Exception e){
+                            if(mode==3)failure=LiveList.problem(e);
+                        }
+                        String message=failure;
                         boolean installed=ok;
                         try{RemotePair.exchange(channel,installed?"saved":"failed",tag);}
                         catch(Exception unavailable){if(!h.pool.isShutdown())report(channel,tag,installed?"saved":"failed");}
                         h.ui.post(()->{
                             busy=false;
-                            notifyUser(installed?"Saved "+name+(mode>=3?". Reopen Live TV.":"."):"Could not verify or save. Check the link and send again.");
+                            notifyUser(installed?"Saved "+name+(mode>=3?". Reopen Live TV.":"."):message);
                             if(installed&&active&&Profiles.unlocked&&h.visibleLanding!=null)h.landing();
                         });
                     });

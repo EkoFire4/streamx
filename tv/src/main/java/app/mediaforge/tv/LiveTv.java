@@ -165,7 +165,7 @@ final class LiveTv {
                     if(h.revision!=revision)return;
                     setup();
                     h.status.setText(e instanceof Api.Failure?e.getMessage():
-                        "Could not load channels. Check the connection and use an M3U with named HTTPS channels.");
+                        LiveList.problem(e));
                 });
             }
         });

@@ -41,4 +41,18 @@ public class LiveListTest {
         for(String body:new String[]{"html","#EXTM3U","#EXTM3U\n#EXTINF:-1,Bad\ncontent://app/file"})
             assertThrows(IllegalArgumentException.class,()->LiveList.parse(body.getBytes(),BASE));
     }
+    @Test public void fallbackNames(){
+        String body="#EXTM3U\n#EXTINF:-1 tvg-name=\"News, UK\", \n/live\n#EXTINF:-1 tvg-name=\"Ignore\",Sports\n/play";
+        var channels=LiveList.parse(body.getBytes(),BASE);
+        assertEquals("News, UK",channels.get(0).name);
+        assertEquals("Sports",channels.get(1).name);
+    }
+    @Test public void safeImportErrors(){
+        String body="#EXTM3U\n#EXTINF:-1,News\nhttp://example.org/private";
+        Exception e=assertThrows(LiveList.InvalidPlaylist.class,()->LiveList.parse(body.getBytes(),BASE));
+        assertTrue(LiveList.problem(e).contains("HTTP streams"));
+        assertFalse(LiveList.problem(e).contains("private"));
+        assertFalse(LiveList.problem(new java.net.UnknownHostException("private")).contains("private"));
+        assertFalse(LiveList.problem(new IllegalArgumentException("private")).contains("private"));
+    }
 }

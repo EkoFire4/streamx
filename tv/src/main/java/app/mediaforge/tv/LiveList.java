@@ -9,6 +9,17 @@ final class LiveList {
     static final int MAX_BYTES=8*1024*1024;
     static final Pattern GROUP=Pattern.compile("(?i)group-title=\"([^\"]*)\"");
     static final Pattern GUIDE_ID=Pattern.compile("(?i)(?:^|\\s)tvg-id=\"([^\"]*)\"");
+    private static final Pattern NAME=Pattern.compile("(?i)(?:^|\\s)tvg-name=\"([^\"]+)\"");
+    static final class InvalidPlaylist extends IllegalArgumentException {
+        private InvalidPlaylist(String reason){super(reason);}
+    }
+    static String problem(Exception e){
+        if(e instanceof InvalidPlaylist)return e.getMessage();
+        if(e instanceof java.net.SocketTimeoutException)return "Playlist request timed out. Retry or check the provider.";
+        if(e instanceof javax.net.ssl.SSLException)return "Secure connection failed. Check the TV clock and provider certificate.";
+        if(e instanceof java.net.UnknownHostException)return "Provider address not found. Check the server name and connection.";
+        return "Could not import channels. Check the connection and playlist address.";
+    }
     static final class Channel {
         final String name,group,url,searchText;
         String favouriteId,guideId="";
@@ -36,7 +47,8 @@ final class LiveList {
     static List<Channel> parse(byte[] data,String base){
         if(data.length>MAX_BYTES||!secure(base))throw new IllegalArgumentException();
         String body=new String(data,StandardCharsets.UTF_8).replaceFirst("^\uFEFF","").trim();
-        if(!body.startsWith("#EXTM3U"))throw new IllegalArgumentException();
+        if(!body.startsWith("#EXTM3U"))throw new InvalidPlaylist("Provider did not return an M3U playlist. Check the link and login.");
+        boolean http=false;
         if(body.contains("#EXT-X-TARGETDURATION:")||body.contains("#EXT-X-STREAM-INF:"))
             return Collections.singletonList(new Channel("Live stream","HLS",base));
         Map<String,Channel> channels=new LinkedHashMap<>();
@@ -55,6 +67,10 @@ final class LiveList {
                         Matcher tag=GUIDE_ID.matcher(line.substring(0,i));
                         guideId=tag.find()?tag.group(1).trim():"";
                         name=line.substring(i+1).trim();
+                        if(name.isEmpty()){
+                            Matcher fallback=NAME.matcher(line.substring(0,i));
+                            if(fallback.find())name=fallback.group(1).trim();
+                        }
                         break;
                     }
                 }
@@ -65,6 +81,7 @@ final class LiveList {
                         if(base.contains("/get.php?")&&URI.create(url).getPath().matches("(?i)^.*/(movie|series)/.*")){
                             name=null;continue;
                         }
+                        if(url.regionMatches(true,0,"http://",0,7))http=true;
                         if(secure(url)&&!channels.containsKey(url)){
                             Channel channel=new Channel(name,group,url);
                             channel.guideId=guideId;
@@ -73,10 +90,12 @@ final class LiveList {
                     }catch(IllegalArgumentException ignored){}
                 }
                 name=null;
-                if(channels.size()>30000)throw new IllegalArgumentException();
+                if(channels.size()>30000)throw new InvalidPlaylist("Over 30,000 channels. Request a smaller live-only playlist.");
             }
         }
-        if(channels.isEmpty())throw new IllegalArgumentException();
+        if(channels.isEmpty())throw new InvalidPlaylist(http?
+            "No usable HTTPS channels. HTTP streams detected. Ask for HTTPS channel links.":
+            "No playable entries. Use an M3U with named HTTPS live channels.");
         return new ArrayList<>(channels.values());
     }
 }
