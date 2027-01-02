@@ -371,3 +371,6 @@ For a remote guide, select the provider on your TV first. In My TVs choose Live 
 
 ### Live TV 4.56 beta
 Plain and gzip M3U imports support up to 32 MiB of decoded data, 64 KiB per line and 30,000 distinct channels. Use a final HTTPS URL. The same limits apply to linked TV imports.
+
+### Sports Hub 4.57 beta
+Open Live TV → TV guide → Sports Hub with a loaded XMLTV guide. Cards show scheduled broadcasts from the current channel selection over the next six hours. Matching uses sports names, channel groups and fixture titles. Replays and studio shows can appear. Select a card to tune to a channel now, even for upcoming events. Back returns to the Hub. Refresh the guide to fetch new listings.
