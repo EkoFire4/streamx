@@ -55,4 +55,24 @@ public class LiveListTest {
         assertFalse(LiveList.problem(new java.net.UnknownHostException("private")).contains("private"));
         assertFalse(LiveList.problem(new IllegalArgumentException("private")).contains("private"));
     }
+    private byte[] compressed(int rows)throws Exception{
+        var out=new java.io.ByteArrayOutputStream();
+        try(var gz=new java.util.zip.GZIPOutputStream(out)){
+            gz.write("#EXTM3U\r\n".getBytes());
+            byte[] comment=("#"+"x".repeat(1022)+"\n").getBytes();
+            for(int i=0;i<rows;i++)gz.write(comment);
+            gz.write("#EXTINF:-1,News\r/live".getBytes());
+        }
+        return out.toByteArray();
+    }
+    @Test public void largeCompressedExport()throws Exception{
+        byte[] data=compressed(9000);
+        assertEquals("https://example.org/live",LiveList.parse(data,BASE).get(0).url);
+        data[data.length-1]^=1;
+        assertThrows(IllegalArgumentException.class,()->LiveList.parse(data,BASE));
+    }
+    @Test public void rejectExpansionAndLongLines()throws Exception{
+        assertThrows(LiveList.InvalidPlaylist.class,()->LiveList.parse(compressed(32768),BASE));
+        assertThrows(LiveList.InvalidPlaylist.class,()->LiveList.parse(("#EXTM3U\n"+"x".repeat(65537)).getBytes(),BASE));
+    }
 }

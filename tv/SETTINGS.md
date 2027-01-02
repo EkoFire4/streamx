@@ -368,3 +368,6 @@ After player-level network failures, timeouts, expired live windows, HTTP 408 or
 Open Live TV → Providers to switch, rename the current provider, or choose A–Z or provider channel order. The selection applies to this profile. Use Add or manage playlist to add a subscription or remove the one named at the top. Saved providers also appears on setup if the current provider cannot load. Each profile has six slots. The original playlist stays in slot one. Identical URLs reuse a slot. Changed URLs use a new slot. Removal clears that slot’s guide, history, stars, nickname and sort setting.
 
 For a remote guide, select the provider on your TV first. In My TVs choose Live TV · XMLTV guide. Enter a trusted final HTTPS XMLTV or XMLTV.gz URL, send and check the provider name and host on the TV before approving. The TV verifies that listings match before saving. Reopen Live TV → TV guide. Earlier versions do not support remote guide delivery.
+
+### Live TV 4.56 beta
+Plain and gzip M3U imports support up to 32 MiB of decoded data, 64 KiB per line and 30,000 distinct channels. Use a final HTTPS URL. The same limits apply to linked TV imports.

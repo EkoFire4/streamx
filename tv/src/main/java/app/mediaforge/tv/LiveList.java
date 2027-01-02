@@ -1,12 +1,13 @@
 package app.mediaforge.tv;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
+import java.io.*;
+import java.util.zip.GZIPInputStream;
 import java.util.*;
 import java.util.regex.*;
 
 final class LiveList {
-    static final int MAX_BYTES=8*1024*1024;
+    static final int MAX_BYTES=32*1024*1024;
     static final Pattern GROUP=Pattern.compile("(?i)group-title=\"([^\"]*)\"");
     static final Pattern GUIDE_ID=Pattern.compile("(?i)(?:^|\\s)tvg-id=\"([^\"]*)\"");
     private static final Pattern NAME=Pattern.compile("(?i)(?:^|\\s)tvg-name=\"([^\"]+)\"");
@@ -45,16 +46,55 @@ final class LiveList {
         }catch(Exception ignored){return false;}
     }
     static List<Channel> parse(byte[] data,String base){
-        if(data.length>MAX_BYTES||!secure(base))throw new IllegalArgumentException();
-        String body=new String(data,StandardCharsets.UTF_8).replaceFirst("^\uFEFF","").trim();
-        if(!body.startsWith("#EXTM3U"))throw new InvalidPlaylist("Provider did not return an M3U playlist. Check the link and login.");
-        boolean http=false;
-        if(body.contains("#EXT-X-TARGETDURATION:")||body.contains("#EXT-X-STREAM-INF:"))
-            return Collections.singletonList(new Channel("Live stream","HLS",base));
+        try{return read(new ByteArrayInputStream(data),base);}
+        catch(IOException e){throw new InvalidPlaylist("Incomplete playlist. Retry the import.");}
+    }
+    static List<Channel> read(InputStream source,String base)throws IOException{
+        if(!secure(base))throw new IllegalArgumentException();
+        BufferedInputStream raw=new BufferedInputStream(source);
+        raw.mark(2);
+        boolean gzip=raw.read()==31&&raw.read()==139;
+        raw.reset();
+        try(InputStream in=gzip?new GZIPInputStream(raw):raw){
+            return decode(in,base);
+        }catch(java.util.zip.ZipException|EOFException e){
+            throw new InvalidPlaylist("Damaged or incomplete playlist. Retry the import.");
+        }
+    }
+    private static List<Channel> decode(InputStream in,String base)throws IOException{
         Map<String,Channel> channels=new LinkedHashMap<>();
         String name=null,group="",guideId="";
-        for(String raw:body.split("\r?\n")){
-            String line=raw.trim();
+        boolean header=false,http=false,hls=false;
+        byte[] buffer=new byte[16384];
+        ByteArrayOutputStream row=new ByteArrayOutputStream();
+        int total=0,pos=0,count=0;
+        while(true){
+            if(pos==count){
+                count=in.read(buffer);
+                pos=0;
+                if(count<0&&row.size()==0)break;
+                if(count>0&&(total+=count)>MAX_BYTES)
+                    throw new InvalidPlaylist("Playlist exceeds 32 MiB after expansion. Request a live-only export.");
+            }
+            int start=pos;
+            while(pos<count&&buffer[pos]!='\n'&&buffer[pos]!='\r')pos++;
+            row.write(buffer,start,pos-start);
+            if(row.size()>65536)throw new InvalidPlaylist("Playlist line exceeds 64 KiB. Check the M3U format.");
+            if(pos==count)continue;
+            if(count<0)count=0;
+            else pos++;
+            String line=row.toString("UTF-8").trim();
+            row.reset();
+            if(line.isEmpty())continue;
+            if(!header){
+                if(line.startsWith("\uFEFF"))line=line.substring(1).trim();
+                if(line.isEmpty())continue;
+                if(!line.startsWith("#EXTM3U"))throw new InvalidPlaylist("Provider did not return an M3U playlist. Check the link and login.");
+                header=true;
+                continue;
+            }
+            if(line.startsWith("#EXT-X-TARGETDURATION:")||line.startsWith("#EXT-X-STREAM-INF:"))hls=true;
+            if(hls)continue;
             if(line.startsWith("#EXTINF:")){
                 boolean quoted=false;
                 name=null;
@@ -93,6 +133,7 @@ final class LiveList {
                 if(channels.size()>30000)throw new InvalidPlaylist("Over 30,000 channels. Request a smaller live-only playlist.");
             }
         }
+        if(hls)return Collections.singletonList(new Channel("Live stream","HLS",base));
         if(channels.isEmpty())throw new InvalidPlaylist(http?
             "No usable HTTPS channels. HTTP streams detected. Ask for HTTPS channel links.":
             "No playable entries. Use an M3U with named HTTPS live channels.");
