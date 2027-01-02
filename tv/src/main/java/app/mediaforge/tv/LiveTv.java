@@ -87,6 +87,7 @@ final class LiveTv {
             load(url,true);
         });
         h.button(h.content,"Use Xtream Codes",()->h.go(this::setup,this::xtream));
+        h.button(h.content,"Sports Hub   ·   Match Centre",()->h.go(this::setup,new MatchCentre(h,this,Collections.emptyList())::open));
         h.button(h.content,"Link a browser   ·   Send from Ekovia Connect",()->h.go(this::setup,h.linkedTV::manage));
         if(h.getSharedPreferences("secure",0).contains(key)){
             h.button(h.content,"Clear recently watched channels",()->new AlertDialog.Builder(h)

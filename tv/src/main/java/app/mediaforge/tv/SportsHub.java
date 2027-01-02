@@ -84,8 +84,10 @@ final class SportsHub {
                 NETWORK.matcher(row.name).find())matches.add(row);
         }
         h.screen("Sports Hub",matches.isEmpty()?"No sports channels recognised. Load the TV guide to find scheduled events.":
-            matches.size()+" sports channels   ·   Load the TV guide for match cards");
-        TextView load=h.button(h.content,"Load sports listings",guide);
+            matches.size()+" sports channels   ·   Match Centre for fixtures and scores");
+        LinearLayout actions=h.line(true);h.content.addView(actions);
+        TextView load=h.compactAction(h.button(actions,"Match Centre   ·   Scores",()->h.go(()->channels(start,guide),new MatchCentre(h,live,rows)::open)));
+        h.compactAction(h.button(actions,"Load sports listings",guide));
         if(matches.isEmpty())load.requestFocus();
         if(start>0)h.button(h.content,"Previous",()->channels(start-PAGE,guide));
         for(int i=start;i<Math.min(start+PAGE,matches.size());i++){
@@ -115,6 +117,7 @@ final class SportsHub {
         }
         h.compactAction(h.button(bar,"Search",this::search));
         if(filtered)h.compactAction(h.button(bar,"Clear filters",()->{window=Window.ALL;query="";draw(0);}));
+        h.compactAction(h.button(bar,"Match Centre",()->h.go(()->draw(start),new MatchCentre(h,live,rows)::open)));
         if(list.isEmpty()){
             h.button(h.content,"Back to TV guide",h::onBackPressed);
             active.requestFocus();return;

@@ -392,3 +392,6 @@ Press Right then OK on the current channel for Playback format. With one channel
 
 ### Beta updates and redirects 4.62
 Build with -PekoviaBeta for the beta feed. Default builds still use stable. In Settings → App updates check the channel and version, enable daily checks or check manually. Android requires approval for installation. Live TV retries eligible GET redirects over HTTPS only, including attempts to upgrade HTTP destinations. HTTP-only servers remain unsupported.
+
+### Match Centre 4.62 beta
+Open Sports Hub → Match Centre for six football competitions. ESPN scoreboard and badge requests go directly to ESPN when opened. Use Refresh for the latest available scores. Listings can be delayed. XMLTV channel matching happens locally and requires both teams and a start within 90 minutes. Selecting a channel tunes now.
