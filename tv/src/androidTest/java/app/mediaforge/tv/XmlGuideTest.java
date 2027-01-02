@@ -47,6 +47,10 @@ public class XmlGuideTest {
             assertEquals("Today",guide.at(guide.resolve(c),1767225600000L,false).title);
         }
     }
+    @Test public void standardRegionalPreamble()throws Exception{
+        assertNotNull(parse("<?xml version='1.0'?><!DOCTYPE tv SYSTEM \"xmltv.dtd\"><tv/>",0));
+        try{parse("<!DOCTYPE tv SYSTEM \"https://example.org/other.dtd\"><tv/>",0);fail();}catch(IOException expected){}
+    }
     @Test public void rejectDeclarations(){
         try{parse("<!DOCTYPE tv [<!ENTITY x 'test'>]><tv/>",0);fail("DOCTYPE accepted");}
         catch(Exception expected){}

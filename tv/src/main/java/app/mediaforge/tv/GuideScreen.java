@@ -46,9 +46,10 @@ final class GuideScreen {
                         live.guide=cached;
                         live.refreshGuideRows.run();
                     });
-                    if(now-cached.cachedAt<GuideCache.REFRESH)return;
+                    if(now-cached.cachedAt<(WorldGuide.handles(url)?7200000L:GuideCache.REFRESH))return;
                 }
-                XmlGuide result=XmlGuide.fetch(url,playlist);
+                XmlGuide result=XmlGuide.fetch(url,playlist,(country,n,total)->h.revision==revision);
+                if(cached!=null&&result.missed>0)return;
                 GuideCache.save(h,slot,base,url,automatic,result,System.currentTimeMillis());
                 h.ui.post(()->{
                     if(h.revision!=revision||live.all!=playlist||(live.guide!=null&&live.guide!=cached)||result.listings.isEmpty())return;
@@ -82,6 +83,9 @@ final class GuideScreen {
             if(!LiveList.secure(url)){h.status.setText("Enter a final HTTPS link.");return;}
             field.setText("");load(url,true,initial);
         });
+        h.button(h.content,"Worldwide auto guide   ·   Detect playlist countries",()->load(WorldGuide.WORLD,true,initial));
+        h.button(h.content,"Choose guide countries   ·   "+WorldGuide.feeds.size()+" regions",this::countries);
+        h.content.addView(h.text("EPGShare and epg.pw   ·   Listings merge on this TV. Large selections can take several minutes.",13,MUTED));
         h.button(h.content,"Auto guide   ·   UK   ·   epgshare01.online",()->load(XmlGuide.UK,true,initial));
         if(external!=null)h.button(h.content,"Approve guide from "+java.net.URI.create(external).getHost(),()->load(external,true,initial));
         if(automatic!=null)h.button(h.content,"Use automatic guide",()->load(automatic,true,initial));
@@ -90,6 +94,29 @@ final class GuideScreen {
             catch(Exception e){h.problem(e);}
         });
         h.button(h.content,"Browse without listings",()->draw(initial)).requestFocus();
+    }
+    private void countries(){
+        List<String> codes=new ArrayList<>(WorldGuide.feeds.keySet());
+        Collections.sort(codes,(a,b)->WorldGuide.label(a).compareToIgnoreCase(WorldGuide.label(b)));
+        Set<String> selected=new TreeSet<>();
+        try{
+            String saved=Vault.read(h,key);
+            if(saved!=null&&saved.startsWith(WorldGuide.PICK))
+                Collections.addAll(selected,saved.substring(WorldGuide.PICK.length()).split(","));
+        }catch(Exception ignored){}
+        String[] labels=new String[codes.size()];
+        boolean[] checked=new boolean[codes.size()];
+        for(int i=0;i<codes.size();i++){
+            labels[i]=WorldGuide.label(codes.get(i))+"   ·   "+codes.get(i);
+            checked[i]=selected.contains(codes.get(i));
+        }
+        new android.app.AlertDialog.Builder(h).setTitle("Merge country guides")
+            .setMultiChoiceItems(labels,checked,(dialog,i,on)->{
+                if(on)selected.add(codes.get(i));else selected.remove(codes.get(i));
+            }).setNegativeButton("Cancel",null).setPositiveButton("Load guides",(dialog,i)->{
+                if(selected.isEmpty()){h.status.setText("Select at least one country.");return;}
+                load(WorldGuide.PICK+TextUtils.join(",",selected),true,initial);
+            }).show();
     }
     void load(String url,boolean save,int index){
         h.screen("TV guide","Matching listings to your channels…");
@@ -108,7 +135,11 @@ final class GuideScreen {
                     });
                     return;
                 }
-                XmlGuide result=XmlGuide.fetch(url,playlist);
+                XmlGuide result=XmlGuide.fetch(url,playlist,(country,n,total)->{
+                    if(h.revision!=rev)return false;
+                    h.ui.post(()->{if(h.revision==rev)h.status.setText("Merging "+country+"   ·   "+n+" / "+total);});
+                    return true;
+                });
                 h.runOnUiThread(()->{
                     if(h.revision!=rev)return;
                     if(result.listings.isEmpty()){
@@ -117,6 +148,7 @@ final class GuideScreen {
                         return;
                     }
                     try{
+                        if(result.missed>0)Toast.makeText(h,result.missed+" regional feeds unavailable",Toast.LENGTH_LONG).show();
                         if(save)Vault.save(h,key,url.equals(automatic)?null:url);
                         h.pool.execute(()->GuideCache.save(h,slot,base,url,automatic,result,System.currentTimeMillis()));
                         live.guide=result;

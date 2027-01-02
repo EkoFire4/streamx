@@ -7,9 +7,9 @@ android {
         applicationId 'app.mediaforge.tv'
         minSdk 23
         targetSdk 35
-        versionCode 111
+        versionCode 112
         resValue "string", "update_channel", project.hasProperty("ekoviaBeta") ? "beta" : "stable"
-        versionName "4.70.0"
+        versionName "4.71.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
