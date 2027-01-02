@@ -166,8 +166,9 @@ final class SportsHub {
             if(show.end>now)options.add(i);
         }
         if(options.isEmpty()){draw(0);return;}
+        Collections.sort(options,(a,b)->Integer.compare(live.health.score(rows.get(b).url),live.health.score(rows.get(a).url)));
         String[] labels=new String[options.size()];
-        for(int j=0;j<labels.length;j++)labels[j]=rows.get(options.get(j)).name;
+        for(int j=0;j<labels.length;j++)labels[j]=live.health.label(rows.get(options.get(j)));
         new AlertDialog.Builder(h).setTitle(now<event.show.start?
             "Starts at "+clock.format(new Date(event.show.start))+" · Tune in early":"Watch now")
             .setItems(labels,(dialog,j)->live.playSport(rows,options.get(j),()->draw(start)))

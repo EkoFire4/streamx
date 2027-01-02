@@ -412,3 +412,6 @@ Live TV → Providers → HTTP playback compatibility → Allow HTTP enables HTT
 Match Centre enlarges the focused score and crests. Sports listings expand on focus.
 Auto mode checks for prolonged rebuffering and a stopped playback clock. It can switch between HLS and MPEG-TS for numeric Xtream channels. After repeated failures it can use a different URL in this playlist with the same nonempty guide ID, name and group. Manual format selection disables automatic switching until retuning.
 XMLTV supports up to five HTTPS redirects and 192 MiB of decompressed XML.
+
+### Live TV 4.67 beta
+Match Centre puts on-air coverage first. Within each group and in Sports Hub, feeds that played smoothly rank ahead of untested feeds. Recent stalls and playback errors lower a feed’s priority. Auto recovery also considers this history when choosing among eligible same-station backups. Ratings are held in memory for the current Live TV browser only.

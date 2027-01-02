@@ -459,6 +459,7 @@ final class LiveTv {
         String stage=LiveRedirect.stage(error);
         return (hls?"HLS":"Direct")+" · "+error.errorCode+" · "+reason(error)+(stage.isEmpty()?"":"\n"+stage);
     }
+    final FeedHealth health=new FeedHealth();
     final Map<LiveList.Channel,Boolean> renderedFormats=new WeakHashMap<>();
     AlertDialog formatDialog;
     private final class Session implements Player.Listener {
@@ -483,7 +484,7 @@ final class LiveTv {
                 long now=player.getCurrentPosition();
                 if(now==lastPosition){
                     player.stop();
-                    stalled=true;
+                    stalled=true;health.failed(feed());
                     scheduleRetry();
                     return;
                 }
@@ -501,11 +502,15 @@ final class LiveTv {
         final Runnable reconnect=()->{
             if(!closed&&pending)start();
         };
-        final Runnable reset=()->attempts=0;
+        String feed(){return backup==null?channels.get(index).url:backup;}
+        final Runnable reset=()->{
+            attempts=0;
+            if(!closed&&recorded&&player.isPlaying())health.stable(feed());
+        };
         final Runnable watchdog=()->{
             if(!closed&&player.getPlaybackState()==Player.STATE_BUFFERING){
                 player.stop();
-                stalled=true;
+                stalled=true;health.failed(feed());
                 if(report.size()<6)report.add((hls?"HLS":"Direct")+" · Buffering timeout");
                 if(!switched&&hasAlternate()){
                     switched=true;hls=!hls;start();
@@ -633,7 +638,7 @@ final class LiveTv {
             cancelTimers();
             stalled=false;
             recorded=false;
-            player.setMediaItem(new MediaItem.Builder().setUri(LiveEndpoint.variant(backup==null?channels.get(index).url:backup,hls))
+            player.setMediaItem(new MediaItem.Builder().setUri(LiveEndpoint.variant(feed(),hls))
                 .setMimeType(hls?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP2T).build());
             player.prepare();player.play();info();
         }
@@ -646,7 +651,7 @@ final class LiveTv {
                     hls=!hls;
                 }
                 if(!manual&&attempts>=1&&backup==null){
-                    backup=LiveEndpoint.backup(channels.get(index),all);
+                    backup=LiveEndpoint.backup(channels.get(index),all,health);
                     if(backup!=null){
                         hls=preferHls(backup);
                         switched=true;
@@ -686,6 +691,7 @@ final class LiveTv {
             h.ui.removeCallbacks(watchdog);h.ui.removeCallbacks(reset);
             if(state==Player.STATE_BUFFERING)h.ui.postDelayed(watchdog,recorded?9000:25000);
             if(state==Player.STATE_ENDED&&recorded&&!pending){
+                health.failed(feed());
                 scheduleRetry();
                 return;
             }
@@ -697,6 +703,7 @@ final class LiveTv {
         }
         @Override public void onPlayerError(PlaybackException error){
             if(closed)return;
+            health.failed(feed());
             if(report.size()<6)report.add(diagnostic(error,hls));
             int code=error.errorCode;
             if(!switched&&((hasAlternate()&&endpointFailure(error))||code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED||

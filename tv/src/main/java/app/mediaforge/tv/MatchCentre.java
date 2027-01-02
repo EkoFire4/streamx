@@ -136,17 +136,27 @@ final class MatchCentre {
     }
     void coverage(Match m,List<Match> matches){
         List<LiveList.Channel> choices=new ArrayList<>();
+        long now=System.currentTimeMillis();
+        Set<LiveList.Channel> airing=new HashSet<>();
         if(live.guide!=null)for(LiveList.Channel row:rows){
             TreeMap<Long,XmlGuide.Show> schedule=live.guide.listings.get(live.guide.resolve(row));
             if(schedule!=null)for(XmlGuide.Show show:schedule.values()){
-                if(show.end>System.currentTimeMillis()&&m.matches(show)){choices.add(row);break;}
+                if(show.end>now&&m.matches(show)){
+                    choices.add(row);
+                    if(show.start<=now)airing.add(row);
+                    break;
+                }
             }
         }
         AlertDialog.Builder dialog=new AlertDialog.Builder(h).setTitle(m.home.name+" vs "+m.away.name);
         if(choices.isEmpty())dialog.setMessage(live.guide==null?"Load sports listings in Sports Hub to match channels.":"No matching broadcast in the current guide window.");
         else{
+            Collections.sort(choices,(a,b)->{
+                if(airing.contains(a)!=airing.contains(b))return airing.contains(a)?-1:1;
+                return Integer.compare(live.health.score(b.url),live.health.score(a.url));
+            });
             String[] names=new String[choices.size()];
-            for(int i=0;i<names.length;i++)names[i]="Tune now   ·   "+choices.get(i).name;
+            for(int i=0;i<names.length;i++)names[i]=(airing.contains(choices.get(i))?"On air":"Upcoming")+"   ·   "+live.health.label(choices.get(i));
             dialog.setItems(names,(d,i)->live.playSport(choices,i,()->draw(matches,null)));
         }
         dialog.setNegativeButton("Close",null).show();

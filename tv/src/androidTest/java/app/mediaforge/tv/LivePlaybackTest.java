@@ -197,6 +197,13 @@ public class LivePlaybackTest {
                         list.performItemClick(list.getChildAt(1),1,1);
                     });
                     assertTrue("Manual HLS did not render",replay.await(15,TimeUnit.SECONDS));
+                    // A frame can render before Android transfers key focus back from the menu.
+                    var focused=new java.util.concurrent.atomic.AtomicBoolean();
+                    for(int i=0;i<100&&!focused.get();i++){
+                        screen.onActivity(h->focused.set(h.liveDialog.getWindow().getDecorView().hasWindowFocus()));
+                        if(!focused.get())Thread.sleep(30);
+                    }
+                    assertTrue("Player did not regain remote focus",focused.get());
                 }
                 if(interrupt)assertTrue("Player never reported the outage",failed.get());
                 String saved=Vault.read(inst.getTargetContext(),recentKey);
