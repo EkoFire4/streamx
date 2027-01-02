@@ -71,7 +71,7 @@ final class LiveProviders {
     }
     void remove(String key)throws Exception{
         synchronized(Vault.class){
-            for(String suffix:new String[]{"-http","-name","-sort","-recent","-xmltv","-stars",""})
+            for(String suffix:new String[]{"-health","-http","-name","-sort","-recent","-xmltv","-stars",""})
                 Vault.save(context,key+suffix,null);
         }
         ChannelCache.clear(context,key);

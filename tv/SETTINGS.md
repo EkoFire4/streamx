@@ -418,3 +418,6 @@ Match Centre puts on-air coverage first. Within each group and in Sports Hub, fe
 
 ### Programme guide 4.68 beta
 Opening a playlist restores matching encrypted listings from the TV cache. Saved listings show the local snapshot time. Snapshots at least 30 minutes old trigger a background fetch when loading the playlist. Refresh requests a new guide immediately. Failed or empty refreshes keep the previous listings. Snapshots expire after six hours or when all shows have ended. Removing the provider or forgetting the guide clears its snapshot.
+
+### Channel ratings 4.69 beta
+Live TV restores ratings on playlist load. Each profile and provider keeps up to 256 feed fingerprints, scores and timestamps in the encrypted vault. Entries older than seven days are ignored on load. A changed stream URL starts unrated. Live TV → Providers → Reset channel ratings clears the current provider’s ratings without affecting favourites or recent channels. Removing a provider deletes its history.
