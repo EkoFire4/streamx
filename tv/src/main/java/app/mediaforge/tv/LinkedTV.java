@@ -162,9 +162,10 @@ final class LinkedTV {
                         try{
                             if(saved.equals(Vault.read(h,SLOT))){
                                 if(mode==3){
-                                    LiveTv.fetch(link);
+                                    java.util.List<LiveList.Channel> imported=LiveTv.fetch(link);
                                     if(!saved.equals(Vault.read(h,SLOT)))throw new java.io.IOException();
                                     providers.add(target,link);
+                                    ChannelCache.save(h,target,link,imported);
                                 }else if(mode==5){
                                     if(XmlGuide.fetch(link,LiveTv.fetch(playlist)).listings.isEmpty())throw new java.io.IOException();
                                     if(!saved.equals(Vault.read(h,SLOT)))throw new java.io.IOException();

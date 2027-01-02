@@ -42,4 +42,27 @@ public class LiveProvidersTest {
             c.getSharedPreferences("live-selection",0).edit().remove(a).commit();
         }
     }
+    @Test public void encryptedChannelRecovery()throws Exception{
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        LiveProviders p=new LiveProviders(c,UUID.randomUUID().toString());
+        String slot=p.slot(0),url="https://example.org/private";
+        try{
+            p.add(slot,url);
+            var row=new LiveList.Channel("News","World","https://example.org/private/stream");
+            row.guideId="abc";
+            ChannelCache.save(c,slot,url,java.util.Collections.singletonList(row));
+            long now=System.currentTimeMillis();
+            assertTrue(ChannelCache.available(c,slot));
+            var saved=ChannelCache.read(c,slot,url,now);
+            assertEquals("abc",saved.rows.get(0).guideId);
+            assertEquals(row.url,saved.rows.get(0).url);
+            assertNull(ChannelCache.read(c,slot,url+"x",now));
+            assertNull(ChannelCache.read(c,p.slot(1),url,now));
+            assertNull(ChannelCache.read(c,slot,url,now+ChannelCache.TTL));
+            p.remove(slot);
+            assertFalse(ChannelCache.available(c,slot));
+            ChannelCache.save(c,slot,url,saved.rows);
+            assertFalse(ChannelCache.available(c,slot));
+        }finally{p.remove(slot);}
+    }
 }

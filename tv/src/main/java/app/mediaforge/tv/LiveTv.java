@@ -124,11 +124,41 @@ final class LiveTv {
     static List<LiveList.Channel> fetch(String url)throws Exception{
         return new PlaylistFetch().run(url,message->{});
     }
+    private boolean cached;
+    private void offerSaved(String url,boolean save,PlaylistFetch request){
+        if(save||!ChannelCache.available(h,key))return;
+        h.button(h.content,"Open last channel list",()->{
+            request.cancel();
+            h.screen("Live TV","Opening saved channels…");
+            h.button(h.content,"Cancel",this::setup).requestFocus();
+            int revision=h.revision;
+            String slot=key;
+            h.pool.execute(()->{
+                ChannelCache.Snapshot snapshot=ChannelCache.read(h,slot,url,System.currentTimeMillis());
+                if(snapshot!=null){
+                    if(alphabetical)Collections.sort(snapshot.rows,(a,b)->a.name.compareToIgnoreCase(b.name));
+                    for(LiveList.Channel row:snapshot.rows)id(row);
+                }
+                h.ui.post(()->{
+                    if(revision!=h.revision)return;
+                    if(snapshot==null){
+                        h.screen("Live TV","Saved list unavailable. Refresh this provider.");
+                        h.button(h.content,"Refresh",this::show).requestFocus();
+                        h.button(h.content,"Back to setup",this::setup);
+                        return;
+                    }
+                    cached=true;all=snapshot.rows;guide=null;category="All channels";favouritesOnly=false;
+                    browse(all,0);
+                });
+            });
+        });
+    }
     private void load(String url,boolean save){
         h.history.clear();
         h.screen("Live TV","Loading channels…");
         PlaylistFetch request=new PlaylistFetch();
         h.button(h.content,"Cancel",()->{request.cancel();setup();}).requestFocus();
+        offerSaved(url,save,request);
         int revision=h.revision;
         h.pool.execute(()->{
             try{
@@ -139,13 +169,15 @@ final class LiveTv {
                     if(h.revision!=revision){request.cancel();return;}
                     h.ui.post(()->{if(h.revision==revision)h.status.setText(message);});
                 });
+                List<LiveList.Channel> original=new ArrayList<>(channels);
                 if(sort&&channels.size()>1)Collections.sort(channels,(a,b)->a.name.compareToIgnoreCase(b.name));
                 for(LiveList.Channel c:channels)id(c);
                 h.runOnUiThread(()->{
                     if(h.revision!=revision)return;
                     try{
                         if(save)providers.add(target,url);
-                        key=target;alphabetical=sort;
+                        key=target;alphabetical=sort;cached=false;
+                        h.pool.execute(()->ChannelCache.save(h,target,url,original));
                         all=channels;guide=null;category="All channels";favouritesOnly=false;
                         browse(channels,0);
                     }catch(Exception e){setup();h.status.setText("Could not save this playlist.");}
@@ -156,6 +188,7 @@ final class LiveTv {
                     if(e instanceof PlaylistFetch.Timeout){
                         h.screen("Live TV",LiveList.problem(e));
                         h.button(h.content,"Retry playlist",()->load(url,save)).requestFocus();
+                        offerSaved(url,save,request);
                         h.button(h.content,"Back to setup",this::setup);
                         return;
                     }
@@ -294,7 +327,7 @@ final class LiveTv {
         int start=selected/PAGE*PAGE,end=Math.min(start+PAGE,channels.size());
         String provider;
         try{provider=providers.label(key);}catch(Exception e){provider="Live TV";}
-        h.screen("Live TV   /   "+provider,category+"    ·    "+(start+1)+"–"+end+" of "+channels.size()+" channels   ·   OK to watch   ·   Right to favourite");
+        h.screen("Live TV   /   "+provider,(cached?"Saved list   ·   ":"")+category+"    ·    "+(start+1)+"–"+end+" of "+channels.size()+" channels   ·   OK to watch   ·   Right to favourite");
         LinearLayout tools=h.line(true);h.content.addView(tools);
         h.compactAction(h.button(tools,"TV guide",()->h.go(()->browse(channels,selected),
             ()->new GuideScreen(h,key,this,channels,selected).open())));
