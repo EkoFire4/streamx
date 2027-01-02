@@ -16,7 +16,7 @@ final class GuidePreview extends FrameLayout {
     private ExoPlayer player;
     private final LiveTv live;
     private boolean hls,retried;
-    private final Runnable timeout=this::failed;
+    private final Runnable timeout=()->failed(null);
     private LiveList.Channel channel;
     private final Runnable launch=this::start;
     GuidePreview(Home home,LiveTv live){
@@ -43,7 +43,7 @@ final class GuidePreview extends FrameLayout {
         player=new ExoPlayer.Builder(h).setMediaSourceFactory(new DefaultMediaSourceFactory(
             live.previewSource(compatibility))).build();
         ExoPlayer current=player;
-        h.ui.postDelayed(timeout,15000);
+        h.ui.postDelayed(timeout,22000);
         player.setVolume(0);
         surface.setPlayer(player);surface.setVisibility(VISIBLE);
         player.addListener(new androidx.media3.common.Player.Listener(){
@@ -51,19 +51,23 @@ final class GuidePreview extends FrameLayout {
                 if(player!=current)return;
                 h.ui.removeCallbacks(timeout);live.renderedFormats.put(channel,hls);label.setVisibility(GONE);
             }
-            public void onPlayerError(PlaybackException error){if(player==current)failed();}
+            public void onPlayerError(PlaybackException error){if(player==current)h.ui.post(()->{if(player==current)failed(error);});}
         });
         player.setMediaItem(new MediaItem.Builder().setUri(LiveEndpoint.variant(channel.url,hls))
             .setMimeType(hls?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP2T).build());
         player.prepare();player.play();
     }
-    private void failed(){
+    private void failed(PlaybackException error){
         LiveList.Channel selected=channel;
         stop();
-        if(selected!=null&&!retried&&!LiveEndpoint.variant(selected.url,hls).equals(LiveEndpoint.variant(selected.url,!hls))){
+        boolean format=error==null||error.errorCode==PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED||
+            error.errorCode==PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED||
+            error.errorCode==PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED||
+            error.errorCode==PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED;
+        if(selected!=null&&!retried&&(format||!LiveEndpoint.variant(selected.url,hls).equals(LiveEndpoint.variant(selected.url,!hls)))){
             channel=selected;retried=true;hls=!hls;
             label.setText("Trying another format…");h.ui.post(launch);
-        }else label.setText("Preview unavailable · OK to watch");
+        }else label.setText((error==null?"Preview timed out":LiveTv.reason(error))+"\nOK to watch");
     }
     void stop(){
         h.ui.removeCallbacks(timeout);

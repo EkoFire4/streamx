@@ -30,7 +30,24 @@ final class XmlGuide {
     int missed;
     long cachedAt;
     final Map<String,String> aliases=new HashMap<>();
+    // Add only missing schedules. Do not change provider-wide ID or name matching.
+    int supplement(XmlGuide part,List<LiveList.Channel> channels,long now){
+        int added=0;
+        for(var row:channels){
+            String id=part.resolve(row);
+            if(id==null||!part.listings.containsKey(id))continue;
+            String existing=resolve(row);
+            if(existing!=null&&(at(existing,now,false)!=null||at(existing,now,true)!=null))continue;
+            String local="#regional:"+id;
+            listings.put(local,part.listings.get(id));
+            aliases.put("#regional:"+WorldGuide.key(row),local);
+            added++;
+        }
+        return added;
+    }
     String resolve(LiveList.Channel c){
+        String extra=aliases.get("#regional:"+WorldGuide.key(c));
+        if(extra!=null)return extra;
         if(aliases.containsKey("#world"))return aliases.get(WorldGuide.key(c));
         if(!c.guideId.isEmpty()&&listings.containsKey(c.guideId))return c.guideId;
         if(aliases.containsKey("#uk"))return aliases.get(ukName(c.name));
@@ -183,8 +200,11 @@ final class XmlGuide {
                 String name=code!=null?WorldGuide.clean(p.nextText(),code):names.contains("#uk")?ukName(p.nextText()):ChannelIndex.normalize(p.nextText());
                 if(name.isEmpty()||!names.contains(name))continue;
                 String prior=guide.aliases.get(name);
-                if("FR".equals(code)&&name.startsWith("canal+")&&prior!=null&&prior.equalsIgnoreCase(name+".fr"))continue;
-                if(prior==null||prior.equals(definition)||("FR".equals(code)&&name.startsWith("canal+")&&definition.equalsIgnoreCase(name+".fr"))){
+                String preferred=null;
+                if("BE".equals(code)&&name.matches("vtm[2-4]"))preferred="VTM."+name.substring(3)+".be";
+                if("FR".equals(code)&&name.startsWith("canal+"))preferred=name+".fr";
+                if(preferred!=null&&preferred.equalsIgnoreCase(prior))continue;
+                if(prior==null||prior.equals(definition)||definition.equalsIgnoreCase(preferred)){
                     guide.aliases.put(name,definition);
                     wanted.add(definition);
                 }else guide.aliases.put(name,"");

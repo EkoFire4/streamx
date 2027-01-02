@@ -30,6 +30,13 @@ final class GuideScreen {
             }
         }catch(Exception ignored){}
     }
+    void landing(){
+        timeline(initial);
+        live.refreshGuideRows=()->{
+            if(h.guidePreview==preview&&h.liveDialog==null)grid(selected);
+        };
+        preload();
+    }
     void preload(){
         LiveTv.Snapshot warm=h.liveSnapshot;
         if(warm!=null&&warm.channels==live.all&&warm.listings!=null){
@@ -37,10 +44,10 @@ final class GuideScreen {
                 String saved=Vault.read(h,key);
                 String url=saved==null?automatic:saved;
                 long age=System.currentTimeMillis()-warm.listings.cachedAt;
-                if(url!=null&&url.equals(warm.guideSource)&&age>=0&&age<GuideCache.TTL){
+                if(Objects.equals(url,warm.guideSource)&&age>=0&&age<GuideCache.TTL){
                     live.guide=warm.listings;
                     live.refreshGuideRows.run();
-                    if(age<(WorldGuide.handles(url)?7200000L:GuideCache.REFRESH))return;
+                    if(url==null||age<(WorldGuide.handles(url)?7200000L:GuideCache.REFRESH))return;
                 }
             }catch(Exception ignored){}
         }
@@ -158,6 +165,7 @@ final class GuideScreen {
                 h.runOnUiThread(()->{
                     if(h.revision!=rev)return;
                     if(result.listings.isEmpty()){
+                        if(!save&&!sports&&live.guide==null){timeline(index);return;}
                         if(save||live.guide==null)edit("No matching programmes in the next six hours. Check channel IDs.");
                         else{draw(index);Toast.makeText(h,"No new matches. Keeping previous listings.",Toast.LENGTH_LONG).show();}
                         return;
@@ -172,6 +180,9 @@ final class GuideScreen {
                 });
             }catch(Exception e){
                 h.runOnUiThread(()->{if(h.revision!=rev)return;
+                    if(!save&&!sports&&live.guide==null){
+                        Toast.makeText(h,XmlGuide.reason(e),Toast.LENGTH_SHORT).show();timeline(index);return;
+                    }
                     if(save||live.guide==null)edit(XmlGuide.reason(e));
                     else{
                         draw(index);
@@ -261,7 +272,7 @@ final class GuideScreen {
         details.addView(synopsis);
         LinearLayout actions=h.line(false);top.addView(actions,h.dp(141),-2);
         h.button(actions,"▶  Watch live",()->watch(selected));
-        h.button(actions,"Guide settings",()->edit("Choose a guide or paste a private HTTPS XMLTV link."));
+        h.button(actions,"Guide settings",()->h.go(()->grid(selected),()->edit("Choose a guide or paste a private HTTPS XMLTV link.")));
         root.addView(top,-1,h.dp(137));
         LinearLayout controls=h.line(true);root.addView(controls,-1,h.dp(43));
         controls.addView(guideText("Guide",17,WHITE));
@@ -276,17 +287,26 @@ final class GuideScreen {
         h.compactAction(h.button(rail,"Search channels",()->options("Search")));
         Map<String,Integer> groups=new LinkedHashMap<>();
         for(var c:rows)if(!c.group.isEmpty())groups.put(c.group,groups.containsKey(c.group)?groups.get(c.group)+1:1);
-        ScrollView groupScroll=new ScrollView(h);groupScroll.setFocusable(false);
-        LinearLayout groupList=h.line(false);groupScroll.addView(groupList);rail.addView(groupScroll,-1,-1);
-        int added=0;
-        for(var entry:groups.entrySet()){
-            if(added++==35){h.button(groupList,"All groups",()->options("Groups"));break;}
-            String group=entry.getKey();
-            TextView g=h.button(groupList,group+"  ·  "+entry.getValue(),()->filter("Groups",group));
-            g.setSingleLine();g.setTextSize(11);g.setMinHeight(h.dp(31));g.setPadding(h.dp(6),0,h.dp(5),0);
-            g.setEllipsize(TextUtils.TruncateAt.END);
-            if(group.equals(filter))g.setBackground(h.bg(0xff25507b));
-        }
+        ListView groupList=new ListView(h);
+        groupList.setDividerHeight(h.dp(3));
+        groupList.setSelector(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        List<String> groupNames=new ArrayList<>(groups.keySet());
+        groupList.setAdapter(new ArrayAdapter<String>(h,android.R.layout.simple_list_item_1,groupNames){
+            @Override public View getView(int pos,View recycled,ViewGroup parent){
+                String group=getItem(pos);
+                TextView label=recycled==null?guideText("",11,WHITE):(TextView)recycled;
+                label.setText(group+"  ·  "+groups.get(group));
+                label.setMinHeight(h.dp(33));label.setPadding(h.dp(6),0,h.dp(5),0);
+                android.graphics.drawable.StateListDrawable bg=new android.graphics.drawable.StateListDrawable();
+                bg.addState(new int[]{android.R.attr.state_selected},h.bg(0xff23699c));
+                bg.addState(new int[]{},h.bg(group.equals(filter)?0xff25507b:0xff172b46));
+                label.setBackground(bg);
+                return label;
+            }
+        });
+        groupList.setOnItemClickListener((parent,v,pos,id)->filter("Groups",groupNames.get(pos)));
+        rail.addView(groupList,-1,-1);
+        groupList.setSelection(Math.max(0,groupNames.indexOf(filter)));
         LinearLayout schedule=h.line(false);body.addView(schedule,new LinearLayout.LayoutParams(0,-1,1));
         LinearLayout scale=h.line(true);schedule.addView(scale,-1,h.dp(32));
         int width=h.dp(176);
@@ -327,7 +347,62 @@ final class GuideScreen {
                 area.postDelayed(this,30000);
             }
         });
-        root.addView(guideText("↑ ↓ Channels    ·    ← → Programmes    ·    OK Watch live    ·    "+(start+1)+"–"+Math.min(shown.size(),start+6)+" / "+shown.size(),12,MUTED),-1,h.dp(26));
+        String hint="↑ ↓ Channels    ·    ← → Programmes    ·    OK Watch    ·    Hold OK Favourite    ·    "+(start+1)+"–"+Math.min(shown.size(),start+6)+" / "+shown.size();
+        TextView footer=guideText(hint,12,MUTED);
+        root.addView(footer,-1,h.dp(26));
+        if(offset==0&&h.getSharedPreferences("prefs",0).getBoolean("regionalGuide",true))
+            fillMissing(start,rev,footer,hint);
+    }
+    private final Set<String> loading=new HashSet<>();
+    private TextView currentFooter;
+    private final Map<String,Long> attempted=new HashMap<>();
+    private void fillMissing(int start,int rev,TextView footer,String hint){
+        currentFooter=footer;
+        long now=System.currentTimeMillis();
+        Set<String> regions=new LinkedHashSet<>();
+        for(int i=start;i<Math.min(start+6,shown.size());i++){
+            var c=shown.get(i);
+            if(live.guide!=null&&live.guide.at(live.guide.resolve(c),now,false)!=null)continue;
+            String code=WorldGuide.region(c);
+            if(code!=null&&(!attempted.containsKey(code)||now-attempted.get(code)>60000L))regions.add(code);
+        }
+        if(regions.isEmpty())return;
+        List<LiveList.Channel> playlist=live.all==null?rows:live.all;
+        footer.setText("Finding listings   ·   "+TextUtils.join(" / ",regions));
+        h.ui.postDelayed(()->{
+            if(h.revision!=rev)return;
+            regions.removeAll(loading);
+            if(regions.isEmpty())return;
+            loading.addAll(regions);
+            h.pool.execute(()->{
+                try{
+                    List<LiveList.Channel> local=new ArrayList<>();
+                    for(var c:playlist)if(regions.contains(WorldGuide.region(c)))local.add(c);
+                    XmlGuide part=XmlGuide.fetch(WorldGuide.WORLD,local,(country,n,total)->{
+                        if(h.isDestroyed())return false;
+                        h.ui.post(()->{if(h.revision==rev)footer.setText("Loading guide   ·   "+country+"   "+n+" / "+total);});
+                        return true;
+                    });
+                    String custom=Vault.read(h,key);
+                    h.ui.post(()->{
+                        loading.removeAll(regions);
+                        if(h.guidePreview!=preview||!currentFooter.isAttachedToWindow())return;
+                        boolean relevant=false;
+                        for(int j=selected/6*6;j<Math.min(shown.size(),selected/6*6+6);j++)
+                            if(regions.contains(WorldGuide.region(shown.get(j))))relevant=true;
+                        for(String code:regions)attempted.put(code,System.currentTimeMillis());
+                        XmlGuide merged=live.guide==null?new XmlGuide():live.guide;
+                        int count=merged.supplement(part,local,System.currentTimeMillis());
+                        if(count==0){if(relevant)currentFooter.setText("No regional matches   ·   Choose another source in Guide settings");return;}
+                        live.rememberGuide(merged,custom==null?automatic:custom);
+                        if(relevant&&h.liveDialog==null)grid(selected);
+                        else footer.setText(hint);
+                    });
+                }catch(Exception error){
+                    h.ui.post(()->{loading.removeAll(regions);if(h.guidePreview==preview&&currentFooter!=null)currentFooter.setText(XmlGuide.reason(error)+"   ·   Guide settings");});
+                }
+            });
+        },500);
     }
     private void programme(LinearLayout row,int position,XmlGuide.Show show,float weight,boolean first,int index,
                            TextView channel,TextView title,TextView info){
@@ -335,6 +410,13 @@ final class GuideScreen {
         String label=show==null?"No listing":show.title;
         TextView cell=guideText(label,13,WHITE);
         h.selectable(cell,()->watch(position));
+        cell.setOnLongClickListener(v->{
+            if(live.toggle(c)){
+                Toast.makeText(h,live.starred(c)?"Added to favourites":"Removed from favourites",Toast.LENGTH_SHORT).show();
+                channel.setText((live.starred(c)?"★  ":"")+c.name+"    ·    "+c.group);
+            }
+            return true;
+        });
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,Math.max(1,weight));
         lp.setMargins(1,h.dp(2),1,h.dp(2));row.addView(cell,lp);
         android.view.View.OnFocusChangeListener style=cell.getOnFocusChangeListener();
@@ -342,7 +424,7 @@ final class GuideScreen {
             style.onFocusChange(v,on);
             if(!on)return;
             selected=position;
-            channel.setText(c.name+"    ·    "+c.group);
+            channel.setText((live.starred(c)?"★  ":"")+c.name+"    ·    "+c.group);
             title.setText(label);
             preview.select(c);
             synopsis.setText(show==null?"":show.description);

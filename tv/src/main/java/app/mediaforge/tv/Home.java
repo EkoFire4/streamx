@@ -861,6 +861,7 @@ public final class Home extends Activity {
             button(content,"Providers   ·   Playlists and playback compatibility",()->go(restore,new LiveTv(this)::manage));
             button(content,"Programme guide   ·   Auto guides and XMLTV",()->go(restore,new LiveTv(this)::guideSettings));
             toggle("guidePreview","Muted TV guide preview",true);
+            toggle("regionalGuide","Fill missing listings from public regional guides",true);
             content.addView(text("Preview starts a live stream when you pause on a channel. It uses your provider’s connection allowance.",14,MUTED));
             break;
         case 8:

@@ -61,6 +61,10 @@ final class WorldGuide {
         }
         name=name.replaceFirst("(?i)\\s*\\["+code+"\\]$","");
         String clean=code.equals("UK")?XmlGuide.ukName(name):ChannelIndex.normalize(name);
+        if(code.equals("BE")){
+            if(clean.matches("vrt 1( (fhd|hd|sd))?"))return "vrt 1";
+            if(clean.matches("vtm ?[2-4]( (fhd|hd|sd))?"))return clean.replaceFirst(" (fhd|hd|sd)$","").replace(" ","");
+        }
         if(code.equals("NL")&&clean.startsWith("ziggo sport "))return clean.replaceFirst(" (fhd|hd|sd)$","");
         if(code.equals("FR")&&clean.startsWith("canal+"))
             return clean.replaceFirst(" (fhd|hd|sd)$","").replace(" ","");
