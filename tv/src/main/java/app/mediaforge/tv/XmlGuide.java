@@ -136,7 +136,7 @@ final class XmlGuide {
         // Some regional feeds declare the standard external DTD. Remove only that
         // exact declaration without resolving it. Reject all other DTDs below.
         BufferedInputStream input=new BufferedInputStream(data,32768);
-        input.mark(512);
+
         byte[] head=new byte[512];
         int length=0;
         while(length<head.length){
@@ -149,11 +149,9 @@ final class XmlGuide {
         int at=prefix.indexOf(declaration);
         if(at>=0&&at==prefix.indexOf("<!DOCTYPE")){
             Arrays.fill(head,at,at+declaration.length(),(byte)' ');
-            data=new SequenceInputStream(new ByteArrayInputStream(head,0,length),input);
-        }else{
-            input.reset();
-            data=input;
         }
+        int skip=length>=3&&head[0]==(byte)0xef&&head[1]==(byte)0xbb&&head[2]==(byte)0xbf?3:0;
+        data=new SequenceInputStream(new ByteArrayInputStream(head,skip,length-skip),input);
         p.setInput(new FilterInputStream(data){
             long left=192L*1024*1024;
             void check(int n)throws IOException{if(n>0&&(left-=n)<0)throw new Failure("Guide exceeds 192 MiB unpacked. Choose a smaller feed.");}

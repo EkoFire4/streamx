@@ -48,7 +48,7 @@ public class XmlGuideTest {
         }
     }
     @Test public void standardRegionalPreamble()throws Exception{
-        assertNotNull(parse("<?xml version='1.0'?><!DOCTYPE tv SYSTEM \"xmltv.dtd\"><tv/>",0));
+        assertNotNull(parse("\ufeff<?xml version='1.0'?><!DOCTYPE tv SYSTEM \"xmltv.dtd\"><tv/>",0));
         try{parse("<!DOCTYPE tv SYSTEM \"https://example.org/other.dtd\"><tv/>",0);fail();}catch(IOException expected){}
     }
     @Test public void rejectDeclarations(){
