@@ -303,7 +303,7 @@ public final class Player extends Activity {
             }
             long skip=Timing.SKIP.millis(this);
             timing=new SubtitleTiming(this);
-            engine=new ExoPlayer.Builder(this,timing).setSeekBackIncrementMs(skip).setSeekForwardIncrementMs(skip).build();
+            engine=new ExoPlayer.Builder(this,timing).setMediaSourceFactory(SecureMedia.factory(this)).setSeekBackIncrementMs(skip).setSeekForwardIncrementMs(skip).build();
             if(id==null&&getSharedPreferences("prefs",0).getBoolean("bandwidthQuick",false))
                 engine.addAnalyticsListener(new PlaybackBandwidth(this));
             skips=new SkipRanges(this,engine);

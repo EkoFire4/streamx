@@ -6,7 +6,7 @@ import java.util.Locale;
 /** Only vary the format of a numeric Xtream live ID. Keep authority and raw query intact. */
 final class LiveEndpoint {
     static String variant(String original,boolean hls){
-        if(!LiveList.secure(original))return original;
+        if(!LiveList.playable(original,true))return original;
         URI uri=URI.create(original);
         String path=uri.getRawPath();
         String[] parts=path.split("/",-1);

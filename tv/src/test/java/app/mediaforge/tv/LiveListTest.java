@@ -84,4 +84,13 @@ public class LiveListTest {
         assertFalse(LiveList.sameProvider(BASE,"https://external.org/epg"));
         assertFalse(LiveList.sameProvider(BASE,"https://example.org:8443/epg"));
     }
+    @Test public void compatibilityOnlyForChannelLinks()throws Exception{
+        String body="#EXTM3U\n#EXTINF:-1,Test\nhttp://example.org/a.ts\n#EXTINF:-1,Skip\nfile:///tmp/skip";
+        assertThrows(IllegalArgumentException.class,()->LiveList.parse(body.getBytes(),BASE));
+        var rows=LiveList.read(new java.io.ByteArrayInputStream(body.getBytes()),BASE,true);
+        assertEquals(1,rows.size());
+        assertEquals("http://example.org/a.ts",rows.get(0).url);
+        assertThrows(IllegalArgumentException.class,()->LiveList.read(new java.io.ByteArrayInputStream(body.getBytes()),"http://example.org/list",true));
+        assertFalse(LiveList.playable("http://example.org@other.org/file",true));
+    }
 }

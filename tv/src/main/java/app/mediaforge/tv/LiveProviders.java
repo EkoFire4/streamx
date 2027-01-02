@@ -58,9 +58,20 @@ final class LiveProviders {
             Vault.save(context,key+"-xmltv",url);
         }
     }
+    boolean compatibility(String slot){
+        try{return exists(slot)&&"yes".equals(Vault.read(context,slot+"-http"));}
+        catch(Exception ignored){return false;}
+    }
+    void compatibility(String slot,String expected,boolean enabled)throws Exception{
+        synchronized(Vault.class){
+            if(expected==null||!expected.equals(Vault.read(context,slot)))throw new IOException();
+            Vault.save(context,slot+"-http",enabled?"yes":null);
+        }
+        ChannelCache.clear(context,slot);
+    }
     void remove(String key)throws Exception{
         synchronized(Vault.class){
-            for(String suffix:new String[]{"-name","-sort","-recent","-xmltv","-stars",""})
+            for(String suffix:new String[]{"-http","-name","-sort","-recent","-xmltv","-stars",""})
                 Vault.save(context,key+suffix,null);
         }
         ChannelCache.clear(context,key);

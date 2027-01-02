@@ -31,7 +31,7 @@ final class Trailer {
         try{
             texture=new TextureView(home);texture.setAlpha(0f);
             nativeLayer.addView(texture,new FrameLayout.LayoutParams(-1,-1));
-            androidx.media3.exoplayer.ExoPlayer engine=new androidx.media3.exoplayer.ExoPlayer.Builder(home).build();
+            androidx.media3.exoplayer.ExoPlayer engine=new androidx.media3.exoplayer.ExoPlayer.Builder(home).setMediaSourceFactory(SecureMedia.factory(home)).build();
             nativePlayer=engine;
             engine.setVideoTextureView(texture);
             engine.setVolume(home.getSharedPreferences("prefs",0).getBoolean("trailerSound",false)?1f:0f);

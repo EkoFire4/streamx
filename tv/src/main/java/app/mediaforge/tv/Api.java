@@ -42,6 +42,7 @@ final class Api {
     }
     static HttpURLConnection open(String url)throws Exception{
         HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();
+        if(!"https".equalsIgnoreCase(h.getURL().getProtocol()))throw new IOException("HTTPS required");
         h.setInstanceFollowRedirects(false);
         h.setUseCaches(false);
         h.setConnectTimeout(10000);

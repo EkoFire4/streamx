@@ -27,6 +27,9 @@ final class PlaylistFetch {
         private Timeout(String stage){super("Timed out twice while "+stage+". Check the provider or retry.");}
     }
     List<LiveList.Channel> run(String url,Status status)throws Exception{
+        return run(url,status,false);
+    }
+    List<LiveList.Channel> run(String url,Status status,boolean compatibility)throws Exception{
         if(!LiveList.secure(url))throw new IllegalArgumentException();
         for(int attempt=0;attempt<2;attempt++){
             check();
@@ -49,7 +52,7 @@ final class PlaylistFetch {
                 stage="downloading channels";
                 status.update(prefix+"Downloading channels…");
                 try(InputStream in=c.getInputStream()){
-                    List<LiveList.Channel> rows=LiveList.read(in,url);
+                    List<LiveList.Channel> rows=LiveList.read(in,url,compatibility);
                     check();
                     return rows;
                 }

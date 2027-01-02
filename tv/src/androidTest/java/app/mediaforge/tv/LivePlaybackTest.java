@@ -223,4 +223,48 @@ public class LivePlaybackTest {
             }finally{screen.onActivity(h->{if(h.liveDialog!=null)h.liveDialog.dismiss();});}
         }finally{Vault.save(inst.getTargetContext(),recentKey,previous);}
     }
+    @Test public void realHttpRedirectToVideo()throws Exception{
+        var inst=InstrumentationRegistry.getInstrumentation();
+        try(var server=new java.net.ServerSocket(0,4,java.net.InetAddress.getByName("127.0.0.1"));
+            ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
+            server.setSoTimeout(15000);
+            String base="http://127.0.0.1:"+server.getLocalPort();
+            FutureTask<Void> responder=new FutureTask<>(()->{
+                for(int i=0;i<2;i++){
+                    try(var socket=server.accept()){
+                        socket.setSoTimeout(5000);
+                        var in=new BufferedReader(new InputStreamReader(socket.getInputStream()));
+                        String request=in.readLine();
+                        assertTrue(request.startsWith(i==0?"GET /start.ts ":"GET /video.ts "));
+                        while(!in.readLine().isEmpty()){}
+                        var out=socket.getOutputStream();
+                        if(i==0)out.write(("HTTP/1.1 302 Found\r\nLocation: "+base+"/video.ts\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes());
+                        else{
+                            out.write("HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nConnection: close\r\n\r\n".getBytes());
+                            try(var sample=inst.getContext().getAssets().open("live/sample0.ts")){
+                                byte[] b=new byte[4096];
+                                for(int n;(n=sample.read(b))!=-1;)out.write(b,0,n);
+                            }
+                        }
+                    }
+                }
+                return null;
+            });
+            new Thread(responder).start();
+            CountDownLatch frame=new CountDownLatch(1);
+            screen.onActivity(h->{
+                LiveTv live=new LiveTv(h,LiveTv.playbackSource(true));
+                live.browse(java.util.Collections.singletonList(new LiveList.Channel("Test","Test",base+"/start.ts")),0);
+                h.content.getChildAt(3).performClick();
+                android.view.ViewGroup root=h.liveDialog.findViewById(android.R.id.content);
+                ((PlayerView)root.getChildAt(0)).getPlayer().addListener(new Player.Listener(){
+                    @Override public void onRenderedFirstFrame(){frame.countDown();}
+                });
+            });
+            try{
+                responder.get(20,TimeUnit.SECONDS);
+                assertTrue(frame.await(15,TimeUnit.SECONDS));
+            }finally{screen.onActivity(h->{if(h.liveDialog!=null)h.liveDialog.dismiss();});}
+        }
+    }
 }

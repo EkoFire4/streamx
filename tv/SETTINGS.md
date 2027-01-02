@@ -404,3 +404,6 @@ For numeric Xtream live channels Auto can retry the other HTTPS stream format on
 
 ### Live TV 4.64 diagnostics
 Right then OK → Connection report shows up to six distinct errors for the current channel, including redirect and TLS steps. With one channel press Right only. The report is in memory and omits server addresses and raw exceptions. HTTP media links inside HLS are tried over HTTPS only.
+
+### Live compatibility 4.65 beta
+Live TV → Providers → HTTP playback compatibility → Allow HTTP enables HTTP channels and cross-protocol redirects for the selected subscription. The setting defaults off and is cleared on removal. HTTP can expose media credentials and allow tampering. Playlist downloads, Xtream login, XMLTV and updates still require HTTPS. Android cleartext permission is app-wide. Network checks in the app restrict HTTP playback to the selected Live TV providers.
