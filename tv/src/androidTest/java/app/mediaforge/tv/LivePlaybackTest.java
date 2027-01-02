@@ -64,6 +64,28 @@ public class LivePlaybackTest {
     }
     @Test public void remoteFormatMenuAndFrameMemory()throws Exception{decode(false,false,false,"remote");}
     @Test public void xtreamAlternateRendersFrame()throws Exception{decode(false,false,false,"alternate");}
+    @Test public void upgradedHlsSegmentsRender()throws Exception{decode(false,false,false,"redirectMixed");}
+    @Test public void redirectFailureKeepsStagePrivate()throws Exception{
+        DataSource source=new LiveRedirect(new ResolvingDataSource(new FileDataSource.Factory().createDataSource(),spec->{
+            if(spec.uri.getHost().equals("example.org"))
+                throw new androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException(
+                    302,"Found",null,java.util.Collections.singletonMap("Location",
+                    java.util.Collections.singletonList("http://cdn.example.org:8080/private")),spec,new byte[0]);
+            if(spec.uri.getPort()==8080)throw new javax.net.ssl.SSLProtocolException("secret");
+            throw new java.net.ConnectException("private");
+        }));
+        try{
+            source.open(new androidx.media3.datasource.DataSpec(android.net.Uri.parse("https://example.org/secret")));
+            fail();
+        }catch(IOException e){
+            String report=LiveTv.diagnostic(new PlaybackException("private",e,PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED),true);
+            assertTrue(report.contains("TLS failed"));
+            assertTrue(report.contains("Connection refused"));
+            assertFalse(report.contains("secret"));
+            assertFalse(report.contains("private"));
+            assertFalse(report.contains("example.org"));
+        }finally{source.close();}
+    }
     @Test public void redirectTlsFallbackRendersFrame()throws Exception{decode(false,false,false,"redirectTls");}
     @Test public void redirectRendersFrame()throws Exception{decode(false,false,false,"redirect");}
     @Test public void redirectAndUpdateBoundaries()throws Exception{
@@ -117,7 +139,7 @@ public class LivePlaybackTest {
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             try{
                 screen.onActivity(h->{
-                    String url=filename.equals("alternate")?"https://example.org/live/a/b/12.m3u8":filename.startsWith("redirect")?"https://example.org/start.ts":new File(dir,filename.equals("remote")?"sample.m3u8":filename).toURI().toString();
+                    String url=filename.equals("redirectMixed")?"https://example.org/mixed.m3u8":filename.equals("alternate")?"https://example.org/live/a/b/12.m3u8":filename.startsWith("redirect")?"https://example.org/start.ts":new File(dir,filename.equals("remote")?"sample.m3u8":filename).toURI().toString();
                     DataSource.Factory factory=new ResolvingDataSource.Factory(new FileDataSource.Factory(),spec->{
                         if(offline.get())throw HttpDataSourceException.createForIOException(
                             new java.net.SocketTimeoutException(),spec,HttpDataSourceException.TYPE_OPEN);
@@ -127,6 +149,10 @@ public class LivePlaybackTest {
                                     302,"Found",null,java.util.Collections.emptyMap(),spec,new byte[0]);
                             if(!spec.uri.toString().equals("https://example.org/live/a/b/12.ts"))throw new IOException();
                             return spec.withUri(android.net.Uri.fromFile(new File(dir,"sample0.ts")));
+                        }
+                        if(filename.equals("redirectMixed")){
+                            if(!"https".equals(spec.uri.getScheme()))throw new IOException();
+                            return spec.withUri(android.net.Uri.fromFile(new File(dir,spec.uri.getLastPathSegment())));
                         }
                         if(filename.startsWith("redirect")){
                             if(spec.uri.getHost().equals("example.org"))

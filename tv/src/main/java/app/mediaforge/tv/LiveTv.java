@@ -401,9 +401,15 @@ final class LiveTv {
                 }
                 return "Channel TLS negotiation failed";
             }
+            if(t instanceof java.net.ConnectException)return "Connection refused or unreachable";
+            if(t instanceof java.net.NoRouteToHostException)return "No route to channel server";
+            if(t instanceof java.net.SocketTimeoutException)return "Channel timed out";
+            if(t instanceof java.net.SocketException)return "Channel connection interrupted";
+            if(t instanceof java.io.EOFException)return "Stream closed early";
             if(t instanceof java.net.UnknownHostException)return "Channel host unreachable";
         }
         switch(error.errorCode){
+            case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED:return "Channel connection failed";
             case PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED:
             case PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED:
             case PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED:return "Unknown stream format";
@@ -413,6 +419,10 @@ final class LiveTv {
         }
     }
     // Object identity keeps hints local to this loaded playlist, without saving any URLs.
+    static String diagnostic(PlaybackException error,boolean hls){
+        String stage=LiveRedirect.stage(error);
+        return (hls?"HLS":"Direct")+" · "+error.errorCode+" · "+reason(error)+(stage.isEmpty()?"":"\n"+stage);
+    }
     final Map<LiveList.Channel,Boolean> renderedFormats=new WeakHashMap<>();
     AlertDialog formatDialog;
     private final class Session implements Player.Listener {
@@ -426,6 +436,7 @@ final class LiveTv {
         Runnable returnSport;
         int index;
         int previous=-1,cursor=-1,attempts;
+        final LinkedHashSet<String> report=new LinkedHashSet<>();
         boolean recorded,pending,closed,stalled,hls,switched;
         final Runnable reconnect=()->{
             if(!closed&&pending)start();
@@ -435,6 +446,7 @@ final class LiveTv {
             if(!closed&&player.getPlaybackState()==Player.STATE_BUFFERING){
                 player.stop();
                 stalled=true;
+                if(report.size()<6)report.add((hls?"HLS":"Direct")+" · Buffering for 25 seconds");
                 if(!recorded&&!switched&&hasAlternate()){
                     switched=true;hls=!hls;start();
                 }else scheduleRetry();
@@ -513,8 +525,14 @@ final class LiveTv {
             info();
             formatDialog=new AlertDialog.Builder(h)
                 .setTitle("Playback format  ·  "+(hls?"HLS":"Direct"))
-                .setItems(new String[]{"Auto · retry detection","HLS","Direct · MPEG-TS"},(d,choice)->{
+                .setItems(new String[]{"Auto · retry detection","HLS","Direct · MPEG-TS","Connection report"},(d,choice)->{
                     if(closed)return;
+                    if(choice==3){
+                        new AlertDialog.Builder(h).setTitle("Live TV · Connection report")
+                            .setMessage(report.isEmpty()?"No playback errors for this channel.":android.text.TextUtils.join("\n\n",report))
+                            .setPositiveButton("Close",null).show();
+                        return;
+                    }
                     if(choice==0){
                         renderedFormats.remove(channels.get(index));
                         tune(index);
@@ -530,7 +548,7 @@ final class LiveTv {
         }
         void tune(int target){
             cursor=-1;
-            if(target!=index){previous=index;index=target;}
+            if(target!=index){report.clear();previous=index;index=target;}
             attempts=0;
             switched=false;
             Boolean known=renderedFormats.get(channels.get(index));
@@ -603,6 +621,7 @@ final class LiveTv {
         }
         @Override public void onPlayerError(PlaybackException error){
             if(closed)return;
+            if(report.size()<6)report.add(diagnostic(error,hls));
             int code=error.errorCode;
             if(!recorded&&!switched&&((hasAlternate()&&endpointFailure(error))||code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED||
                     code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED||
