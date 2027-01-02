@@ -392,7 +392,15 @@ final class LiveTv {
                 int code=((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)t).responseCode;
                 return "Provider HTTP "+code;
             }
-            if(t instanceof javax.net.ssl.SSLException)return "Secure connection failed";
+            if(t instanceof javax.net.ssl.SSLPeerUnverifiedException)return "Channel certificate name mismatch";
+            if(t instanceof javax.net.ssl.SSLException){
+                for(Throwable cause=t;cause!=null;cause=cause.getCause()){
+                    if(cause instanceof java.security.cert.CertificateExpiredException||
+                        cause instanceof java.security.cert.CertificateNotYetValidException)return "Check TV clock or certificate date";
+                    if(cause instanceof java.security.cert.CertificateException)return "Channel certificate untrusted";
+                }
+                return "Channel TLS negotiation failed";
+            }
             if(t instanceof java.net.UnknownHostException)return "Channel host unreachable";
         }
         switch(error.errorCode){
@@ -418,7 +426,7 @@ final class LiveTv {
         Runnable returnSport;
         int index;
         int previous=-1,cursor=-1,attempts;
-        boolean pending,closed,stalled,hls,switched;
+        boolean recorded,pending,closed,stalled,hls,switched;
         final Runnable reconnect=()->{
             if(!closed&&pending)start();
         };
@@ -489,7 +497,6 @@ final class LiveTv {
             player.addListener(this);
             dialog.show();tune(index);
         }
-        boolean recorded;
         @Override public void onRenderedFirstFrame(){
             if(!recorded&&player.getCurrentMediaItem()!=null){
                 recorded=true;
