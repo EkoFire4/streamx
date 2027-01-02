@@ -55,6 +55,7 @@ public class LivePlaybackTest {
         }
     }
     @Test public void decodeGeneratedHls()throws Exception{decode(false,false,false);}
+    @Test public void mutedGuidePreviewRenders()throws Exception{decode(false,false,false,"preview");}
     @Test public void returnToGuideAfterSwitch()throws Exception{decode(true,false,false);}
     @Test public void recallAndQuickPicker()throws Exception{decode(false,true,false);}
     @Test public void reconnectAfterNetworkFailure()throws Exception{decode(false,false,true);}
@@ -142,7 +143,7 @@ public class LivePlaybackTest {
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             try{
                 screen.onActivity(h->{
-                    String url=filename.equals("redirectMixed")?"https://example.org/mixed.m3u8":filename.equals("alternate")?"https://example.org/live/a/b/12.m3u8":filename.startsWith("redirect")?"https://example.org/start.ts":new File(dir,filename.equals("remote")?"sample.m3u8":filename).toURI().toString();
+                    String url=filename.equals("redirectMixed")?"https://example.org/mixed.m3u8":filename.equals("alternate")?"https://example.org/live/a/b/12.m3u8":filename.startsWith("redirect")?"https://example.org/start.ts":new File(dir,(filename.equals("remote")||filename.equals("preview"))?"sample.m3u8":filename).toURI().toString();
                     DataSource.Factory factory=new ResolvingDataSource.Factory(new FileDataSource.Factory(),spec->{
                         if(offline.get())throw HttpDataSourceException.createForIOException(
                             new java.net.SocketTimeoutException(),spec,HttpDataSourceException.TYPE_OPEN);
@@ -173,6 +174,23 @@ public class LivePlaybackTest {
                     LiveTv live=new LiveTv(h,filename.startsWith("redirect")?()->new LiveRedirect(factory.createDataSource()):factory);instance[0]=live;
                     live.browse(java.util.Arrays.asList(new LiveList.Channel("One","Test",url),
                         new LiveList.Channel("Two","Test",url)),0);
+                    if(filename.equals("preview")){
+                        h.getSharedPreferences("prefs",0).edit().remove("guidePreview").apply();
+                        LiveList.Channel first=live.all.get(0);
+                        GuidePreview preview=new GuidePreview(h,live);
+                        h.guidePreview=preview;h.content.addView(preview,h.dp(205),h.dp(116));
+                        preview.select(first);
+                        h.ui.postDelayed(new Runnable(){
+                            public void run(){
+                                if(h.guidePreview!=preview)return;
+                                if(live.renderedFormats.containsKey(first)){
+                                    PlayerView view=(PlayerView)preview.getChildAt(0);
+                                    if(view.getPlayer()!=null&&view.getPlayer().getVolume()==0)frame.countDown();
+                                }else h.ui.postDelayed(this,100);
+                            }
+                        },900);
+                        return;
+                    }
                     if(guide){
                         live.guide=new XmlGuide();
                         ((android.widget.LinearLayout)h.content.getChildAt(2)).getChildAt(0).performClick();
@@ -188,6 +206,10 @@ public class LivePlaybackTest {
                     });
                 });
                 assertTrue("No rendered HLS frame",frame.await(25,TimeUnit.SECONDS));
+                if(filename.equals("preview")){
+                    screen.onActivity(h->{h.stopGuidePreview();assertNull(h.guidePreview);});
+                    return;
+                }
                 if(filename.equals("remote")){
                     inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
                     inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);

@@ -14,11 +14,14 @@ final class GuidePreview extends FrameLayout {
     private final TextView label;
     private final PlayerView surface;
     private ExoPlayer player;
+    private final LiveTv live;
+    private boolean hls,retried;
+    private final Runnable timeout=this::failed;
     private LiveList.Channel channel;
     private final Runnable launch=this::start;
-    GuidePreview(Home home,boolean allowHttp){
-        super(home);h=home;compatibility=allowHttp;
-        enabled=h.getSharedPreferences("prefs",0).getBoolean("guidePreview",false);
+    GuidePreview(Home home,LiveTv live){
+        super(home);h=home;this.live=live;compatibility=live.allowHttp();
+        enabled=h.getSharedPreferences("prefs",0).getBoolean("guidePreview",true);
         setBackground(h.bg(0xff162840));setClipToOutline(true);
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
         surface=new PlayerView(h);surface.setUseController(false);surface.setVisibility(GONE);
@@ -28,25 +31,42 @@ final class GuidePreview extends FrameLayout {
     }
     void select(LiveList.Channel next){
         if(channel==next)return;
-        stop();channel=next;label.setText(next.name);
+        stop();channel=next;retried=false;
+        Boolean known=live.renderedFormats.get(next);
+        hls=known!=null?known:LiveTv.preferHls(next.url);
+        label.setText(enabled?"Tuning…":"Preview off");
         if(enabled)h.ui.postDelayed(launch,900);
     }
     private void start(){
         if(h.guidePreview!=this||channel==null||!isAttachedToWindow())return;
-        boolean hls=LiveTv.preferHls(channel.url);
+
         player=new ExoPlayer.Builder(h).setMediaSourceFactory(new DefaultMediaSourceFactory(
-            LiveTv.playbackSource(compatibility))).build();
+            live.previewSource(compatibility))).build();
+        ExoPlayer current=player;
+        h.ui.postDelayed(timeout,15000);
         player.setVolume(0);
         surface.setPlayer(player);surface.setVisibility(VISIBLE);
         player.addListener(new androidx.media3.common.Player.Listener(){
-            public void onRenderedFirstFrame(){label.setVisibility(GONE);}
-            public void onPlayerError(PlaybackException error){stop();}
+            public void onRenderedFirstFrame(){
+                if(player!=current)return;
+                h.ui.removeCallbacks(timeout);live.renderedFormats.put(channel,hls);label.setVisibility(GONE);
+            }
+            public void onPlayerError(PlaybackException error){if(player==current)failed();}
         });
         player.setMediaItem(new MediaItem.Builder().setUri(LiveEndpoint.variant(channel.url,hls))
             .setMimeType(hls?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP2T).build());
         player.prepare();player.play();
     }
+    private void failed(){
+        LiveList.Channel selected=channel;
+        stop();
+        if(selected!=null&&!retried&&!LiveEndpoint.variant(selected.url,hls).equals(LiveEndpoint.variant(selected.url,!hls))){
+            channel=selected;retried=true;hls=!hls;
+            label.setText("Trying another format…");h.ui.post(launch);
+        }else label.setText("Preview unavailable · OK to watch");
+    }
     void stop(){
+        h.ui.removeCallbacks(timeout);
         h.ui.removeCallbacks(launch);
         surface.setPlayer(null);surface.setVisibility(GONE);label.setVisibility(VISIBLE);
         if(player!=null){player.release();player=null;}

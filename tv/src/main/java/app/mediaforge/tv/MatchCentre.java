@@ -315,9 +315,24 @@ final class MatchCentre {
                         if(league>=0){league=-1;open();}else display();
                 }
             }));
-            if(filter.equals(tab))active=b;
+            boolean chosen=filter.equals(tab);
+            int tint=tab.equals("Live Now")?0xffff8a93:0xff83e4ff;
+            String icon=tab.equals("My Sports")?"★":tab.equals("Live Now")?"●":tab.equals("Starting Soon")?"◷":
+                tab.equals("Follow")?"+":tab.equals("Tables")?"≡":tab.equals("Competitions")?"◆":"›";
+            b.setText(icon+"  "+tab);
+            pill(b,chosen,b.hasFocus(),tint);
+            b.setOnFocusChangeListener((v,f)->pill(b,chosen,f,tint));
+            if(chosen)active=b;
         }
         return active;
+    }
+    private void pill(TextView view,boolean active,boolean focused,int accent){
+        GradientDrawable shape=new GradientDrawable(GradientDrawable.Orientation.TL_BR,focused?
+            new int[]{0xfffff4cf,0xffffcd63}:active?new int[]{0xff23476a,0xff17324d}:new int[]{0xff18283e,0xff101b2e});
+        shape.setCornerRadius(h.dp(22));
+        shape.setStroke(h.dp(1),focused?Home.GOLD:active?accent:0xff334960);
+        view.setBackground(shape);view.setTextColor(focused?0xff101727:active?accent:0xffe3ebfa);
+        view.setTypeface(Typeface.DEFAULT_BOLD);
     }
     private TextView line(String value,int size,int color){
         TextView t=h.text(value,size,color);
@@ -490,37 +505,30 @@ final class MatchCentre {
         if(hero.getChildCount()==0)select(selectedMatch,matches,hero,rail,credit);
     }
     void coverage(Match m,List<Match> matches){
-        if(m.away.name.isEmpty()){
-            String key="League · "+m.competition;
-            new AlertDialog.Builder(h).setTitle(m.home.name).setMessage(m.competition+" · "+time(m))
-                .setPositiveButton(following.contains(key)?"Unfollow":"Follow",(d,i)->{follow(key);display();})
-                .setNegativeButton("Close",null).show();return;
-        }
-        List<LiveList.Channel> choices=new ArrayList<>();
-        long now=System.currentTimeMillis();
-        Set<LiveList.Channel> airing=new HashSet<>();
-        if(live.guide!=null)for(LiveList.Channel row:rows){
-            TreeMap<Long,XmlGuide.Show> schedule=live.guide.listings.get(live.guide.resolve(row));
-            if(schedule!=null)for(XmlGuide.Show show:schedule.values()){
-                if(show.end>now&&m.matches(show)){
-                    choices.add(row);
-                    if(show.start<=now)airing.add(row);
-                    break;
+        int revision=h.revision;
+        XmlGuide guide=live.guide;
+        h.pool.execute(()->{
+            List<BroadcastFinder.Pick> results=BroadcastFinder.find(m,rows,guide,live.health,System.currentTimeMillis());
+            h.ui.post(()->{
+                if(h.revision!=revision||h.isFinishing())return;
+                boolean single=m.away.name.isEmpty();
+                AlertDialog.Builder dialog=new AlertDialog.Builder(h).setTitle(single?m.home.name:m.home.name+" vs "+m.away.name);
+                if(results.isEmpty())dialog.setMessage(guide==null?"No matching channel labels. Load a programme guide for better results.":"No matching broadcast in the current guide window.");
+                else{
+                    List<LiveList.Channel> choices=new ArrayList<>();
+                    String[] names=new String[results.size()];
+                    for(int i=0;i<names.length;i++){
+                        var pick=results.get(i);
+                        choices.add(pick.channel);
+                        names[i]=(pick.confirmed?(pick.airing?"Confirmed · On air":"Confirmed · Upcoming"):"Possible")
+                            +"   ·   "+live.health.label(pick.channel);
+                    }
+                    dialog.setItems(names,(d,i)->live.playSport(choices,i,()->draw(matches,null)));
                 }
-            }
-        }
-        AlertDialog.Builder dialog=new AlertDialog.Builder(h).setTitle(m.home.name+" vs "+m.away.name);
-        if(choices.isEmpty())dialog.setMessage(live.guide==null?"Load sports listings in Sports Hub to match channels.":"No matching broadcast in the current guide window.");
-        else{
-            Collections.sort(choices,(a,b)->{
-                if(airing.contains(a)!=airing.contains(b))return airing.contains(a)?-1:1;
-                return Integer.compare(live.health.score(b.url),live.health.score(a.url));
+                dialog.setNeutralButton("Follow",(d,i)->manage(single?Collections.singletonList("League · "+m.competition):
+                    Arrays.asList("Team · "+m.home.name,"Team · "+m.away.name,"League · "+m.competition)));
+                dialog.setNegativeButton("Close",null).show();
             });
-            String[] names=new String[choices.size()];
-            for(int i=0;i<names.length;i++)names[i]=(airing.contains(choices.get(i))?"On air":"Upcoming")+"   ·   "+live.health.label(choices.get(i));
-            dialog.setItems(names,(d,i)->live.playSport(choices,i,()->draw(matches,null)));
-        }
-        dialog.setNeutralButton("Follow",(d,i)->manage(Arrays.asList("Team · "+m.home.name,"Team · "+m.away.name,"League · "+m.competition)));
-        dialog.setNegativeButton("Close",null).show();
+        });
     }
 }

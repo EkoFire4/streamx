@@ -182,6 +182,7 @@ public final class Home extends Activity {
         };
     }
     Landing visibleLanding;
+    LiveTv.Snapshot liveSnapshot;
     GuidePreview guidePreview;
     void stopGuidePreview(){if(guidePreview!=null){guidePreview.stop();guidePreview=null;}}
     void screen(String title,String subtitle){
@@ -859,7 +860,7 @@ public final class Home extends Activity {
         case 7:
             button(content,"Providers   ·   Playlists and playback compatibility",()->go(restore,new LiveTv(this)::manage));
             button(content,"Programme guide   ·   Auto guides and XMLTV",()->go(restore,new LiveTv(this)::guideSettings));
-            toggle("guidePreview","Muted TV guide preview",false);
+            toggle("guidePreview","Muted TV guide preview",true);
             content.addView(text("Preview starts a live stream when you pause on a channel. It uses your provider’s connection allowance.",14,MUTED));
             break;
         case 8:
