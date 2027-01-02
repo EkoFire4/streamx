@@ -31,6 +31,20 @@ final class GuideScreen {
         }catch(Exception ignored){}
     }
     void preload(){
+        LiveTv.Snapshot warm=h.liveSnapshot;
+        if(warm!=null&&warm.channels==live.all&&warm.listings!=null){
+            try{
+                String saved=Vault.read(h,key);
+                String url=saved==null?automatic:saved;
+                long age=System.currentTimeMillis()-warm.listings.cachedAt;
+                if(url!=null&&url.equals(warm.guideSource)&&age>=0&&age<GuideCache.TTL){
+                    live.guide=warm.listings;
+                    live.refreshGuideRows.run();
+                    if(age<(WorldGuide.handles(url)?7200000L:GuideCache.REFRESH))return;
+                }
+            }catch(Exception ignored){}
+        }
+        XmlGuide prior=live.guide;
         int revision=h.revision;
         List<LiveList.Channel> playlist=live.all;
         h.pool.execute(()->{
@@ -43,7 +57,7 @@ final class GuideScreen {
                 if(cached!=null){
                     h.ui.post(()->{
                         if(h.revision!=revision||live.all!=playlist||live.guide!=null)return;
-                        live.guide=cached;
+                        live.rememberGuide(cached,url);
                         live.refreshGuideRows.run();
                     });
                     if(now-cached.cachedAt<(WorldGuide.handles(url)?7200000L:GuideCache.REFRESH))return;
@@ -52,8 +66,8 @@ final class GuideScreen {
                 if(cached!=null&&result.missed>0)return;
                 GuideCache.save(h,slot,base,url,automatic,result,System.currentTimeMillis());
                 h.ui.post(()->{
-                    if(h.revision!=revision||live.all!=playlist||(live.guide!=null&&live.guide!=cached)||result.listings.isEmpty())return;
-                    live.guide=result;
+                    if(h.revision!=revision||live.all!=playlist||(live.guide!=prior&&live.guide!=cached)||result.listings.isEmpty())return;
+                    live.rememberGuide(result,url);
                     live.refreshGuideRows.run();
                 });
             }catch(Exception ignored){/* Guide setup remains available without blocking playback. */}
@@ -91,7 +105,7 @@ final class GuideScreen {
         if(external!=null)h.button(h.content,"Approve guide from "+java.net.URI.create(external).getHost(),()->load(external,true,initial));
         if(automatic!=null)h.button(h.content,"Use automatic guide",()->load(automatic,true,initial));
         h.button(h.content,"Forget custom guide",()->{
-            try{Vault.save(h,key,null);GuideCache.clear(h,slot);live.guide=null;h.onBackPressed();}
+            try{Vault.save(h,key,null);GuideCache.clear(h,slot);live.rememberGuide(null,null);h.onBackPressed();}
             catch(Exception e){h.problem(e);}
         });
         h.button(h.content,"Browse without listings",()->timeline(initial)).requestFocus();
@@ -131,7 +145,7 @@ final class GuideScreen {
                 if(fallback!=null&&liveGuideMissing){
                     h.runOnUiThread(()->{
                         if(h.revision!=rev)return;
-                        live.guide=fallback;
+                        live.rememberGuide(fallback,url);
                         present(index);
                     });
                     return;
@@ -152,7 +166,7 @@ final class GuideScreen {
                         if(result.missed>0)Toast.makeText(h,result.missed+" regional feeds unavailable",Toast.LENGTH_LONG).show();
                         if(save)Vault.save(h,key,url.equals(automatic)?null:url);
                         h.pool.execute(()->GuideCache.save(h,slot,base,url,automatic,result,System.currentTimeMillis()));
-                        live.guide=result;
+                        live.rememberGuide(result,url);
                         present(index);
                     }catch(Exception e){h.problem(e);}
                 });
@@ -233,7 +247,7 @@ final class GuideScreen {
         int rev=h.revision;
         long now=System.currentTimeMillis(),from=now-now%HALF+offset*HALF,to=from+3*HALF;
         LinearLayout top=h.line(true),details=h.line(false);
-        preview=new GuidePreview(h,live.allowHttp());h.guidePreview=preview;
+        preview=new GuidePreview(h,live);h.guidePreview=preview;
         top.addView(preview,h.dp(205),h.dp(116));
         top.addView(details,new LinearLayout.LayoutParams(0,-2,1));
         details.setPadding(h.dp(10),0,h.dp(12),0);

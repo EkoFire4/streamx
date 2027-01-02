@@ -22,6 +22,9 @@ final class LiveTv {
     private boolean alphabetical;
     private static final int PAGE=40;
     private final DataSource.Factory source;
+    DataSource.Factory previewSource(boolean compatibility){
+        return source==null?playbackSource(compatibility):source;
+    }
     LiveTv(Home home){
         this(home,null);
     }
@@ -68,6 +71,7 @@ final class LiveTv {
             if(!providers.exists(key))return;
             boolean enabled=providers.compatibility(key);
             String slot=key,expected=Vault.read(h,key);
+            h.button(h.content,"Refresh channels now",()->load(expected,false));
             Runnable toggle=()->{
                 try{
                     providers.compatibility(slot,expected,!enabled);
@@ -130,12 +134,15 @@ final class LiveTv {
     }
     void sports(){
         h.screen("Sports Hub","Opening fixtures…");
+        Snapshot warm=h.liveSnapshot;
         int revision=h.revision;
         h.pool.execute(()->{
             try{
                 String url=Vault.read(h,key);
                 if(url!=null){
-                    ChannelCache.Snapshot snapshot=ChannelCache.read(h,key,url,System.currentTimeMillis());
+                    long now=System.currentTimeMillis();
+                    boolean reuse=warm!=null&&warm.valid(key,url,"az".equals(Vault.read(h,key+"-sort")),allowHttp(),now);
+                    ChannelCache.Snapshot snapshot=reuse?new ChannelCache.Snapshot(warm.time,warm.channels):ChannelCache.read(h,key,url,now);
                     if(snapshot!=null){
                         all=snapshot.rows;
                         for(LiveList.Channel row:all)id(row);
@@ -145,7 +152,11 @@ final class LiveTv {
                             String link=all.get(0).playlistGuide;
                             guideUrl=link!=null&&LiveList.sameProvider(url,link)?link:XmlGuide.automatic(url);
                         }
-                        if(guideUrl!=null)guide=GuideCache.read(h,key,guideUrl,System.currentTimeMillis());
+                        if(guideUrl!=null){
+                            if(reuse&&guideUrl.equals(warm.guideSource)&&warm.listings!=null&&now-warm.listings.cachedAt<GuideCache.TTL)
+                                guide=warm.listings;
+                            else guide=GuideCache.read(h,key,guideUrl,now);
+                        }
                     }
                 }
             }catch(Exception ignored){/* Fixtures are independent of the TV provider. */}
@@ -154,12 +165,64 @@ final class LiveTv {
             });
         });
     }
+    // One activity-scoped list. Never retain views, players or navigation callbacks.
+    static final class Snapshot {
+        final String slot,url;
+        final boolean sorted,http;
+        final long time;
+        final List<LiveList.Channel> channels;
+        XmlGuide listings;
+        String guideSource;
+        Snapshot(String slot,String url,boolean sorted,boolean http,long time,List<LiveList.Channel> channels){
+            this.slot=slot;this.url=url;this.sorted=sorted;this.http=http;this.time=time;this.channels=channels;
+        }
+        boolean valid(String key,String saved,boolean order,boolean compatibility,long now){
+            return slot.equals(key)&&url.equals(saved)&&sorted==order&&http==compatibility&&now>=time&&now-time<3600000L;
+        }
+    }
+    void rememberGuide(XmlGuide data,String source){
+        guide=data;
+        if(data!=null&&data.cachedAt==0)data.cachedAt=System.currentTimeMillis();
+        Snapshot snap=h.liveSnapshot;
+        if(snap!=null&&snap.slot.equals(key)&&(snap.channels==all||data==null)){
+            snap.listings=data;snap.guideSource=source;
+        }
+    }
     void show(){
         try{
             alphabetical="az".equals(Vault.read(h,key+"-sort"));
             String saved=Vault.read(h,key);
             if(saved==null)setup();
-            else load(saved,false);
+            else {
+                Snapshot warm=h.liveSnapshot;
+                long now=System.currentTimeMillis();
+                if(warm!=null&&warm.valid(key,saved,alphabetical,allowHttp(),now)){
+                    all=warm.channels;cached=true;
+                    restoreHistory(readHistory(key),saved,all);
+                    browse(all,0);
+                    new GuideScreen(h,key,this,all,0).preload();
+                }else if(ChannelCache.available(h,key)){
+                    h.screen("Live TV","Opening saved channels…");
+                    int revision=h.revision;
+                    h.pool.execute(()->{
+                        ChannelCache.Snapshot disk=ChannelCache.read(h,key,saved,now);
+                        FeedHistory history=readHistory(key);
+                        if(disk!=null){
+                            if(alphabetical)Collections.sort(disk.rows,(a,b)->a.name.compareToIgnoreCase(b.name));
+                            for(var row:disk.rows)id(row);
+                        }
+                        h.ui.post(()->{
+                            if(h.revision!=revision)return;
+                            if(disk==null||now<disk.time||now-disk.time>=3600000L){load(saved,false);return;}
+                            all=disk.rows;cached=true;
+                            restoreHistory(history,saved,all);
+                            h.liveSnapshot=new Snapshot(key,saved,alphabetical,allowHttp(),disk.time,all);
+                            browse(all,0);
+                            new GuideScreen(h,key,this,all,0).preload();
+                        });
+                    });
+                }else load(saved,false);
+            }
         }catch(Exception e){setup();h.status.setText("Unable to open the saved playlist.");}
     }
     private void setup(){
@@ -271,6 +334,7 @@ final class LiveTv {
                         key=target;alphabetical=sort;cached=false;
                         h.pool.execute(()->ChannelCache.save(h,target,url,original));
                         all=channels;guide=null;category="All channels";favouritesOnly=false;
+                        h.liveSnapshot=new Snapshot(key,url,alphabetical,allowHttp(),System.currentTimeMillis(),channels);
                         browse(channels,0);
                         new GuideScreen(h,key,this,channels,0).preload();
                     }catch(Exception e){setup();h.status.setText("Could not save this playlist.");}
@@ -555,7 +619,10 @@ final class LiveTv {
         final Dialog dialog=new Dialog(h,android.R.style.Theme_Material_NoActionBar_Fullscreen);
         final PlayerView view=new PlayerView(h);
         final LivePanel banner=new LivePanel(h);
-        final ExoPlayer player=new ExoPlayer.Builder(h).setMediaSourceFactory(
+        final ExoPlayer player=new ExoPlayer.Builder(h)
+            .setLoadControl(new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(18000,45000,2500,6500).build())
+            .setMediaSourceFactory(
             new DefaultMediaSourceFactory(source!=null?source:playbackSource(providers.compatibility(key)))).build();
         GuideScreen returnGuide;
         Runnable returnSport;
