@@ -200,8 +200,11 @@ final class XmlGuide {
                 String name=code!=null?WorldGuide.clean(p.nextText(),code):names.contains("#uk")?ukName(p.nextText()):ChannelIndex.normalize(p.nextText());
                 if(name.isEmpty()||!names.contains(name))continue;
                 String prior=guide.aliases.get(name);
-                if("FR".equals(code)&&name.startsWith("canal+")&&prior!=null&&prior.equalsIgnoreCase(name+".fr"))continue;
-                if(prior==null||prior.equals(definition)||("FR".equals(code)&&name.startsWith("canal+")&&definition.equalsIgnoreCase(name+".fr"))){
+                String preferred=null;
+                if("BE".equals(code)&&name.matches("vtm[2-4]"))preferred="VTM."+name.substring(3)+".be";
+                if("FR".equals(code)&&name.startsWith("canal+"))preferred=name+".fr";
+                if(preferred!=null&&preferred.equalsIgnoreCase(prior))continue;
+                if(prior==null||prior.equals(definition)||definition.equalsIgnoreCase(preferred)){
                     guide.aliases.put(name,definition);
                     wanted.add(definition);
                 }else guide.aliases.put(name,"");

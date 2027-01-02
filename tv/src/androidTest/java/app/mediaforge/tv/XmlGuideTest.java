@@ -9,6 +9,21 @@ import java.nio.charset.StandardCharsets;
 import android.widget.*;
 
 public class XmlGuideTest {
+    @Test public void belgianGuideMatchesQualityTagsAndDuplicateVtmAliases()throws Exception{
+        String[] names={"VRT 1","VRT Canvas HD","VTM HD","VTM 2","VTM 3","VTM 4"};
+        StringBuilder xml=new StringBuilder("<tv><channel id='VTM2.be'><display-name>VTM2</display-name></channel>");
+        List<LiveList.Channel> channels=new ArrayList<>();
+        for(String name:names){
+            xml.append("<channel id='"+name.replace(" ",".")+".be'><display-name>"+name+"</display-name></channel>");
+            channels.add(new LiveList.Channel("BE | "+name.replace(" HD","")+" HD","BE | TV VLAANDEREN",""));
+        }
+        for(String name:names)xml.append("<programme channel='"+name.replace(" ",".")+".be' start='20270102140000 +0000' stop='20270102150000 +0000'><title>Show</title></programme>");
+        byte[] bytes=xml.append("</tv>").toString().getBytes(StandardCharsets.UTF_8);
+        long now=1798900200000L;
+        XmlGuide result=WorldGuide.merge(WorldGuide.WORLD,channels,(a,b,c)->true,(url,ids,labels,code)->
+            XmlGuide.parse(new ByteArrayInputStream(bytes),ids,labels,now,code));
+        for(var channel:channels)assertNotNull(channel.name,result.at(result.resolve(channel),now,false));
+    }
     @Test public void guideRedirectSecurity()throws Exception{
         assertEquals("https://guide.test/new",XmlGuide.redirect("https://guide.test/feed?private=yes","/new"));
         try{XmlGuide.redirect("https://guide.test/feed","http://host.test/token");fail();}

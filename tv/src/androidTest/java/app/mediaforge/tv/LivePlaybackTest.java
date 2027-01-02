@@ -55,6 +55,7 @@ public class LivePlaybackTest {
         }
     }
     @Test public void decodeGeneratedHls()throws Exception{decode(false,false,false);}
+    @Test public void previewUsesDirectFormatForExtensionlessTransport()throws Exception{decode(false,false,false,"previewDirect");}
     @Test public void mutedGuidePreviewRenders()throws Exception{decode(false,false,false,"preview");}
     @Test public void returnToGuideAfterSwitch()throws Exception{decode(true,false,false);}
     @Test public void recallAndQuickPicker()throws Exception{decode(false,true,false);}
@@ -196,13 +197,13 @@ public class LivePlaybackTest {
                             if(!"https://cdn.example.org/live.ts".equals(spec.uri.toString()))throw new IOException();
                             return spec.withUri(android.net.Uri.fromFile(new File(dir,"sample0.ts")));
                         }
-                        if(filename.equals("channel"))return spec.withUri(android.net.Uri.fromFile(new File(dir,"sample0.ts")));
+                        if(filename.equals("channel")||filename.equals("previewDirect"))return spec.withUri(android.net.Uri.fromFile(new File(dir,"sample0.ts")));
                         return spec;
                     });
                     LiveTv live=new LiveTv(h,filename.startsWith("redirect")?()->new LiveRedirect(factory.createDataSource()):factory);instance[0]=live;
                     live.browse(java.util.Arrays.asList(new LiveList.Channel("One","Test",url),
                         new LiveList.Channel("Two","Test",url)),0);
-                    if(filename.equals("preview")){
+                    if(filename.startsWith("preview")){
                         h.getSharedPreferences("prefs",0).edit().remove("guidePreview").apply();
                         LiveList.Channel first=live.all.get(0);
                         GuidePreview preview=new GuidePreview(h,live);
@@ -234,7 +235,7 @@ public class LivePlaybackTest {
                     });
                 });
                 assertTrue("No rendered HLS frame",frame.await(25,TimeUnit.SECONDS));
-                if(filename.equals("preview")){
+                if(filename.startsWith("preview")){
                     screen.onActivity(h->{h.stopGuidePreview();assertNull(h.guidePreview);});
                     return;
                 }
