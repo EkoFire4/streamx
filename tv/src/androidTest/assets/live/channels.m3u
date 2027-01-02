@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 group-title="Ekovia test",HLS test pattern
+sample.m3u8
+#EXTINF:-1 group-title="Ekovia test",Transport stream test pattern
+sample0.ts
