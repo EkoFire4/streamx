@@ -15,7 +15,10 @@ import java.security.MessageDigest;
 import java.util.Arrays;
 
 final class Updates {
-    private static final String BASE="https://raw.githubusercontent.com/EkoFire4/streamx/tv-apk/";
+    private static final String BASE="https://raw.githubusercontent.com/EkoFire4/streamx/";
+    static boolean beta(Context c){return "beta".equals(c.getString(R.string.update_channel));}
+    static String channel(Context c){return beta(c)?"Beta":"Stable";}
+    static String feed(boolean beta){return BASE+(beta?"ekovia-beta/":"tv-apk/");}
     private static final int MAX=64*1024*1024;
     static PackageInfo installed(Context c)throws Exception{
         return c.getPackageManager().getPackageInfo(c.getPackageName(),PackageManager.GET_SIGNATURES);
@@ -27,7 +30,7 @@ final class Updates {
     }
     static void automatic(Home h){
         SharedPreferences p=h.getSharedPreferences("prefs",0);
-        if(p.getBoolean("updates",true)&&Math.abs(System.currentTimeMillis()-p.getLong("checked",0))>=86400000L)
+        if(p.getBoolean("updates",true)&&Math.abs(System.currentTimeMillis()-p.getLong("checked"+channel(h),0))>=86400000L)
             check(h,false);
     }
     static void check(Home h,boolean manual){
@@ -35,7 +38,7 @@ final class Updates {
         int page=h.revision;
         h.pool.execute(()->{
             try{
-                JSONObject info=Api.get(BASE+"release.json");
+                JSONObject info=Api.get(feed(beta(h))+"release.json");
                 int code=info.getInt("versionCode");
                 String version=info.getString("version"),hash=info.getString("sha256");
                 if(!version.matches("[0-9]+[.][0-9]+[.][0-9]+")||!hash.matches("[a-f0-9]{64}"))throw new IOException();
@@ -43,9 +46,9 @@ final class Updates {
                 h.ui.post(()->{
                     if(h.isDestroyed()||h.isFinishing()||!Profiles.unlocked||manual&&page!=h.revision)return;
                     if(!manual&&newer&&!h.hasWindowFocus())return;
-                    h.getSharedPreferences("prefs",0).edit().putLong("checked",System.currentTimeMillis()).apply();
+                    h.getSharedPreferences("prefs",0).edit().putLong("checked"+channel(h),System.currentTimeMillis()).apply();
                     if(manual)h.status.setText(newer?"Update available":h.getString(R.string.app_name)+" TV is up to date.");
-                    if(newer)new AlertDialog.Builder(h).setTitle(h.getString(R.string.app_name)+" TV "+version)
+                    if(newer)new AlertDialog.Builder(h).setTitle(h.getString(R.string.app_name)+" "+channel(h)+" "+version)
                         .setMessage("Download and verify this update? Your TV will ask before installation.")
                         .setNegativeButton("Later",null).setPositiveButton("Download",(d,w)->download(h,code,hash)).show();
                 });
@@ -71,7 +74,7 @@ final class Updates {
         File dir=new File(c.getCacheDir(),"updates");
         if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
         File temp=new File(dir,"pending.apk");
-        HttpURLConnection conn=Api.open(BASE+"MediaForge.apk?v="+code);
+        HttpURLConnection conn=Api.open(feed(beta(c))+(beta(c)?"Ekovia.apk":"MediaForge.apk")+"?v="+code);
         try{
             if(conn.getResponseCode()!=200)throw new Api.Failure("Update unavailable. Try later.");
             MessageDigest digest=MessageDigest.getInstance("SHA-256");

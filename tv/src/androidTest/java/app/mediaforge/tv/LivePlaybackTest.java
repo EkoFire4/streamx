@@ -63,6 +63,17 @@ public class LivePlaybackTest {
         assertTrue(LiveTv.retryable(new PlaybackException("test",null,PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW)));
     }
     @Test public void remoteFormatMenuAndFrameMemory()throws Exception{decode(false,false,false,"remote");}
+    @Test public void redirectRendersFrame()throws Exception{decode(false,false,false,"redirect");}
+    @Test public void redirectAndUpdateBoundaries()throws Exception{
+        String base="https://example.org/private/start";
+        assertEquals("https://example.org/live",LiveRedirect.target(base,"../live"));
+        assertEquals("https://cdn.example.org/live?x=1",LiveRedirect.target(base,"http://cdn.example.org:80/live?x=1"));
+        for(String bad:new String[]{"file:///tmp/video","https://a:b@example.org/video","http://user@example.org:80/x",""}){
+            try{LiveRedirect.target(base,bad);fail();}catch(IOException expected){}
+        }
+        assertTrue(Updates.feed(true).endsWith("/ekovia-beta/"));
+        assertTrue(Updates.feed(false).endsWith("/tv-apk/"));
+    }
     @Test public void directTransportStream()throws Exception{decode(false,false,false,"sample0.ts");}
     @Test public void extensionlessTransportStream()throws Exception{decode(false,false,false,"channel");}
     @Test public void sportsWithoutGuide(){
@@ -104,14 +115,22 @@ public class LivePlaybackTest {
         try(ActivityScenario<Home> screen=ActivityScenario.launch(Home.class)){
             try{
                 screen.onActivity(h->{
-                    String url=new File(dir,filename.equals("remote")?"sample.m3u8":filename).toURI().toString();
+                    String url=filename.equals("redirect")?"https://example.org/start.ts":new File(dir,filename.equals("remote")?"sample.m3u8":filename).toURI().toString();
                     DataSource.Factory factory=new ResolvingDataSource.Factory(new FileDataSource.Factory(),spec->{
                         if(offline.get())throw HttpDataSourceException.createForIOException(
                             new java.net.SocketTimeoutException(),spec,HttpDataSourceException.TYPE_OPEN);
+                        if(filename.equals("redirect")){
+                            if(spec.uri.getHost().equals("example.org"))
+                                throw new androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException(
+                                    302,"Found",null,java.util.Collections.singletonMap("location",
+                                    java.util.Collections.singletonList("http://cdn.example.org/live.ts")),spec,new byte[0]);
+                            if(!"https://cdn.example.org/live.ts".equals(spec.uri.toString()))throw new IOException();
+                            return spec.withUri(android.net.Uri.fromFile(new File(dir,"sample0.ts")));
+                        }
                         if(filename.equals("channel"))return spec.withUri(android.net.Uri.fromFile(new File(dir,"sample0.ts")));
                         return spec;
                     });
-                    LiveTv live=new LiveTv(h,factory);instance[0]=live;
+                    LiveTv live=new LiveTv(h,filename.equals("redirect")?()->new LiveRedirect(factory.createDataSource()):factory);instance[0]=live;
                     live.browse(java.util.Arrays.asList(new LiveList.Channel("One","Test",url),
                         new LiveList.Channel("Two","Test",url)),0);
                     if(guide){

@@ -7,7 +7,6 @@ import android.widget.*;
 import androidx.media3.common.*;
 import androidx.media3.common.Player;
 import androidx.media3.datasource.DataSource;
-import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -24,11 +23,8 @@ final class LiveTv {
     private static final int PAGE=40;
     private final DataSource.Factory source;
     LiveTv(Home home){
-        this(home,new ResolvingDataSource.Factory(new DefaultHttpDataSource.Factory().setConnectTimeoutMs(12000).setReadTimeoutMs(20000),spec->{
-            // Check child manifests, segments and keys as well as the initial channel.
-            if(!LiveList.secure(spec.uri.toString()))throw new IOException("HTTPS required");
-            return spec;
-        }));
+        this(home,()->new LiveRedirect(new DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(12000).setReadTimeoutMs(20000).createDataSource()));
     }
     LiveTv(Home home,DataSource.Factory factory){
         h=home;source=factory;

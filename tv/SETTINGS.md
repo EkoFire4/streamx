@@ -389,3 +389,6 @@ From the channel list press Up and choose Sports Hub. Without a guide you can br
 
 ### Live TV 4.62 beta
 Press Right then OK on the current channel for Playback format. With one channel press Right only. Choose HLS or Direct for this attempt, or Auto to retry detection. A rendered frame updates the channel preference for this loaded list. No extra provider data is saved to disk.
+
+### Beta updates and redirects 4.62
+Build with -PekoviaBeta for the beta feed. Default builds still use stable. In Settings → App updates check the channel and version, enable daily checks or check manually. Android requires approval for installation. Live TV retries eligible GET redirects over HTTPS only, including attempts to upgrade HTTP destinations. HTTP-only servers remain unsupported.
