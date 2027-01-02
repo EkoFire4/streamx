@@ -20,6 +20,10 @@ public class LiveProvidersTest {
             assertEquals(a,p.target(first));
             assertEquals(b,p.target(second));
             p.add(b,second);
+            assertFalse(p.compatibility(b));
+            p.compatibility(b,second,true);
+            assertTrue(p.compatibility(b));
+            assertFalse(p.compatibility(a));
             assertEquals(b,new LiveProviders(c,profile).active());
             for(String s:new String[]{"-stars","-recent","-xmltv","-sort","-name"})assertNull(Vault.read(c,b+s));
             p.select(a);
@@ -32,6 +36,7 @@ public class LiveProvidersTest {
             assertEquals(a,p.active());
             assertEquals("original",Vault.read(c,a+"-stars"));
             p.add(b,"https://example.org/new");
+            assertFalse(p.compatibility(b));
             try{p.guide(b,second,"https://example.org/old-guide");fail();}catch(java.io.IOException expected){}
             assertNull(Vault.read(c,b+"-xmltv"));
             for(int i=2;i<LiveProviders.LIMIT;i++)p.add(p.slot(i),"https://example.org/p"+i);

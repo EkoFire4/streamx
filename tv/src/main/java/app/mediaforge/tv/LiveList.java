@@ -62,9 +62,12 @@ final class LiveList {
         return url;
     }
     static boolean secure(String url){
+        return playable(url,false);
+    }
+    static boolean playable(String url,boolean compatibility){
         try{
             URI u=new URI(url);
-            return "https".equalsIgnoreCase(u.getScheme()) && u.getHost()!=null &&
+            return ("https".equalsIgnoreCase(u.getScheme())||compatibility&&"http".equalsIgnoreCase(u.getScheme())) && u.getHost()!=null &&
                 u.getRawUserInfo()==null && u.getFragment()==null && url.length()<=8192;
         }catch(Exception ignored){return false;}
     }
@@ -73,18 +76,21 @@ final class LiveList {
         catch(IOException e){throw new InvalidPlaylist("Incomplete playlist. Retry the import.");}
     }
     static List<Channel> read(InputStream source,String base)throws IOException{
+        return read(source,base,false);
+    }
+    static List<Channel> read(InputStream source,String base,boolean compatibility)throws IOException{
         if(!secure(base))throw new IllegalArgumentException();
         BufferedInputStream raw=new BufferedInputStream(source);
         raw.mark(2);
         boolean gzip=raw.read()==31&&raw.read()==139;
         raw.reset();
         try(InputStream in=gzip?new GZIPInputStream(raw):raw){
-            return decode(in,base);
+            return decode(in,base,compatibility);
         }catch(java.util.zip.ZipException|EOFException e){
             throw new InvalidPlaylist("Damaged or incomplete playlist. Retry the import.");
         }
     }
-    private static List<Channel> decode(InputStream in,String base)throws IOException{
+    private static List<Channel> decode(InputStream in,String base,boolean compatibility)throws IOException{
         Map<String,Channel> channels=new LinkedHashMap<>();
         String name=null,group="",guideId="";
         String discovered=null;
@@ -147,7 +153,7 @@ final class LiveList {
                             name=null;continue;
                         }
                         if(url.regionMatches(true,0,"http://",0,7))http=true;
-                        if(secure(url)&&!channels.containsKey(url)){
+                        if(playable(url,compatibility)&&!channels.containsKey(url)){
                             Channel channel=new Channel(name,group,url);
                             channel.guideId=guideId;
                             channels.put(url,channel);

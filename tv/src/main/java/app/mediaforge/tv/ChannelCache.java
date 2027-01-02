@@ -70,7 +70,7 @@ final class ChannelCache {
                 List<LiveList.Channel> rows=new ArrayList<>(count);
                 for(int i=0;i<count;i++){
                     LiveList.Channel row=new LiveList.Channel(in.readUTF(),in.readUTF(),in.readUTF());
-                    if(!LiveList.secure(row.url))return null;
+                    if(!LiveList.playable(row.url,true))return null;
                     row.guideId=in.readUTF();
                     rows.add(row);
                 }

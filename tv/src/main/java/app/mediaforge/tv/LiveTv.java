@@ -23,13 +23,30 @@ final class LiveTv {
     private static final int PAGE=40;
     private final DataSource.Factory source;
     LiveTv(Home home){
-        this(home,()->new LiveRedirect(new DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (Linux; Android TV) Ekovia/4.63").setConnectTimeoutMs(12000).setReadTimeoutMs(20000).createDataSource()));
+        this(home,null);
+    }
+    static DataSource.Factory playbackSource(boolean compatibility){
+        DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory()
+            .setUserAgent(compatibility?"Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36":"Mozilla/5.0 (Linux; Android TV) Ekovia/4.65")
+            .setAllowCrossProtocolRedirects(compatibility)
+            .setConnectTimeoutMs(12000).setReadTimeoutMs(20000);
+        if(!compatibility)return ()->new LiveRedirect(http.createDataSource());
+        return new androidx.media3.datasource.ResolvingDataSource.Factory(http,spec->{
+            if(!LiveList.playable(spec.uri.toString(),true)||spec.httpMethod!=androidx.media3.datasource.DataSpec.HTTP_METHOD_GET)
+                throw new IOException("Unsupported live request");
+            return spec.buildUpon().setHttpRequestHeaders(Collections.emptyMap()).build();
+        });
     }
     LiveTv(Home home,DataSource.Factory factory){
         h=home;source=factory;
         providers=new LiveProviders(h,Profiles.active);
         key=providers.active();
+    }
+    private void confirmHttp(Runnable allow){
+        new AlertDialog.Builder(h).setTitle("Allow HTTP playback for this provider?")
+            .setMessage("Unencrypted channels and redirects may expose stream URLs, tokens or login details to others on the network. Use only with a trusted subscription and network.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Allow HTTP",(d,i)->allow.run())
+            .show().getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
     }
     private void manage(){
         h.screen("Live providers","Select a subscription to open it. Add up to six per profile.");
@@ -47,6 +64,17 @@ final class LiveTv {
             }
             h.button(h.content,"Add or manage playlist",()->h.go(this::manage,this::setup));
             if(!providers.exists(key))return;
+            boolean enabled=providers.compatibility(key);
+            String slot=key,expected=Vault.read(h,key);
+            Runnable toggle=()->{
+                try{
+                    providers.compatibility(slot,expected,!enabled);
+                    h.history.clear();new LiveTv(h).show();
+                }catch(Exception e){h.problem(e);}
+            };
+            h.button(h.content,"HTTP playback compatibility   ·   "+(enabled?"On":"Off"),()->{
+                if(enabled)toggle.run();else confirmHttp(toggle);
+            });
             h.button(h.content,"Rename current provider",()->h.go(this::manage,()->{
                 h.screen("Provider name","Use a nickname without account details.");
                 EditText name=h.input("Provider nickname",false);
@@ -151,7 +179,8 @@ final class LiveTv {
             });
         });
     }
-    private void load(String url,boolean save){
+    private void load(String url,boolean save){load(url,save,false);}
+    private void load(String url,boolean save,boolean allowHttp){
         h.history.clear();
         h.screen("Live TV","Loading channels…");
         PlaylistFetch request=new PlaylistFetch();
@@ -166,7 +195,7 @@ final class LiveTv {
                 List<LiveList.Channel> channels=request.run(url,message->{
                     if(h.revision!=revision){request.cancel();return;}
                     h.ui.post(()->{if(h.revision==revision)h.status.setText(message);});
-                });
+                },allowHttp||providers.compatibility(target));
                 List<LiveList.Channel> original=new ArrayList<>(channels);
                 if(sort&&channels.size()>1)Collections.sort(channels,(a,b)->a.name.compareToIgnoreCase(b.name));
                 for(LiveList.Channel c:channels)id(c);
@@ -174,6 +203,7 @@ final class LiveTv {
                     if(h.revision!=revision)return;
                     try{
                         if(save)providers.add(target,url);
+                        if(allowHttp)providers.compatibility(target,url,true);
                         key=target;alphabetical=sort;cached=false;
                         h.pool.execute(()->ChannelCache.save(h,target,url,original));
                         all=channels;guide=null;category="All channels";favouritesOnly=false;
@@ -184,9 +214,15 @@ final class LiveTv {
             }catch(Exception e){
                 h.runOnUiThread(()->{
                     if(h.revision!=revision)return;
+                    if(!allowHttp&&e instanceof LiveList.InvalidPlaylist&&e.getMessage().contains("HTTP streams detected")){
+                        h.screen("Live TV","This playlist only returned HTTP streams.");
+                        h.button(h.content,"HTTP playback compatibility",()->confirmHttp(()->load(url,save,true)));
+                        h.button(h.content,"Back to setup",this::setup).requestFocus();
+                        return;
+                    }
                     if(e instanceof PlaylistFetch.Timeout){
                         h.screen("Live TV",LiveList.problem(e));
-                        h.button(h.content,"Retry playlist",()->load(url,save)).requestFocus();
+                        h.button(h.content,"Retry playlist",()->load(url,save,allowHttp)).requestFocus();
                         offerSaved(url,save,request);
                         h.button(h.content,"Back to setup",this::setup);
                         return;
@@ -431,7 +467,7 @@ final class LiveTv {
         final PlayerView view=new PlayerView(h);
         final LivePanel banner=new LivePanel(h);
         final ExoPlayer player=new ExoPlayer.Builder(h).setMediaSourceFactory(
-            new DefaultMediaSourceFactory(source)).build();
+            new DefaultMediaSourceFactory(source!=null?source:playbackSource(providers.compatibility(key)))).build();
         GuideScreen returnGuide;
         Runnable returnSport;
         int index;
