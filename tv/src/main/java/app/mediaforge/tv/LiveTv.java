@@ -124,17 +124,12 @@ final class LiveTv {
     static List<LiveList.Channel> fetch(String url)throws Exception{
         if(!LiveList.secure(url))throw new IllegalArgumentException();
         HttpURLConnection c=Api.open(url);
+        c.setRequestProperty("Accept-Encoding","gzip, identity");
         try{
             int code=c.getResponseCode();
             if(code!=200)throw new Api.Failure("Playlist request failed (HTTP "+code+"). Use the final HTTPS link.");
             try(InputStream in=c.getInputStream()){
-                ByteArrayOutputStream out=new ByteArrayOutputStream();
-                byte[] buffer=new byte[16384];
-                for(int n;(n=in.read(buffer))!=-1;){
-                    if(out.size()+n>LiveList.MAX_BYTES)throw new Api.Failure("Playlist exceeds 8 MiB.");
-                    out.write(buffer,0,n);
-                }
-                return LiveList.parse(out.toByteArray(),url);
+                return LiveList.read(in,url);
             }
         }finally{c.disconnect();}
     }
