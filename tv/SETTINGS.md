@@ -407,3 +407,8 @@ Right then OK → Connection report shows up to six distinct errors for the curr
 
 ### Live compatibility 4.65 beta
 Live TV → Providers → HTTP playback compatibility → Allow HTTP enables HTTP channels and cross-protocol redirects for the selected subscription. The setting defaults off and is cleared on removal. HTTP can expose media credentials and allow tampering. Playlist downloads, Xtream login, XMLTV and updates still require HTTPS. Android cleartext permission is app-wide. Network checks in the app restrict HTTP playback to the selected Live TV providers.
+
+### Live TV 4.66 beta
+Match Centre enlarges the focused score and crests. Sports listings expand on focus.
+Auto mode checks for prolonged rebuffering and a stopped playback clock. It can switch between HLS and MPEG-TS for numeric Xtream channels. After repeated failures it can use a different URL in this playlist with the same nonempty guide ID, name and group. Manual format selection disables automatic switching until retuning.
+XMLTV supports up to five HTTPS redirects and 192 MiB of decompressed XML.

@@ -27,7 +27,7 @@ final class LiveTv {
     }
     static DataSource.Factory playbackSource(boolean compatibility){
         DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory()
-            .setUserAgent(compatibility?"Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36":"Mozilla/5.0 (Linux; Android TV) Ekovia/4.65")
+            .setUserAgent(compatibility?"Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36":"Mozilla/5.0 (Linux; Android TV) Ekovia/4.66")
             .setAllowCrossProtocolRedirects(compatibility)
             .setConnectTimeoutMs(12000).setReadTimeoutMs(20000);
         if(!compatibility)return ()->new LiveRedirect(http.createDataSource());
@@ -474,6 +474,30 @@ final class LiveTv {
         int previous=-1,cursor=-1,attempts;
         final LinkedHashSet<String> report=new LinkedHashSet<>();
         boolean recorded,pending,closed,stalled,hls,switched;
+        String backup;
+        boolean manual;
+        long lastPosition;
+        final Runnable progress=new Runnable(){
+            public void run(){
+                if(closed||pending||!player.isPlaying())return;
+                long now=player.getCurrentPosition();
+                if(now==lastPosition){
+                    player.stop();
+                    stalled=true;
+                    scheduleRetry();
+                    return;
+                }
+                lastPosition=now;
+                h.ui.postDelayed(this,12000);
+            }
+        };
+        @Override public void onIsPlayingChanged(boolean playing){
+            h.ui.removeCallbacks(progress);
+            if(playing&&!closed){
+                lastPosition=player.getCurrentPosition();
+                h.ui.postDelayed(progress,12000);
+            }
+        }
         final Runnable reconnect=()->{
             if(!closed&&pending)start();
         };
@@ -482,8 +506,8 @@ final class LiveTv {
             if(!closed&&player.getPlaybackState()==Player.STATE_BUFFERING){
                 player.stop();
                 stalled=true;
-                if(report.size()<6)report.add((hls?"HLS":"Direct")+" · Buffering for 25 seconds");
-                if(!recorded&&!switched&&hasAlternate()){
+                if(report.size()<6)report.add((hls?"HLS":"Direct")+" · Buffering timeout");
+                if(!switched&&hasAlternate()){
                     switched=true;hls=!hls;start();
                 }else scheduleRetry();
             }
@@ -548,12 +572,12 @@ final class LiveTv {
         @Override public void onRenderedFirstFrame(){
             if(!recorded&&player.getCurrentMediaItem()!=null){
                 recorded=true;
-                renderedFormats.put(channels.get(index),hls);
+                if(backup==null)renderedFormats.put(channels.get(index),hls);
                 remember(channels.get(index));
             }
         }
         void cancelTimers(){
-            h.ui.removeCallbacks(reconnect);h.ui.removeCallbacks(watchdog);h.ui.removeCallbacks(reset);
+            h.ui.removeCallbacks(progress);h.ui.removeCallbacks(reconnect);h.ui.removeCallbacks(watchdog);h.ui.removeCallbacks(reset);
             pending=false;
         }
         void formats(){
@@ -573,7 +597,7 @@ final class LiveTv {
                         renderedFormats.remove(channels.get(index));
                         tune(index);
                     }else{
-                        attempts=0;
+                        manual=true;backup=null;attempts=0;
                         switched=true;
                         hls=choice==1;
                         start();
@@ -586,7 +610,7 @@ final class LiveTv {
             cursor=-1;
             if(target!=index){report.clear();previous=index;index=target;}
             attempts=0;
-            switched=false;
+            backup=null;manual=false;switched=false;
             Boolean known=renderedFormats.get(channels.get(index));
             hls=known!=null?known:preferHls(channels.get(index).url);
             start();
@@ -609,7 +633,7 @@ final class LiveTv {
             cancelTimers();
             stalled=false;
             recorded=false;
-            player.setMediaItem(new MediaItem.Builder().setUri(LiveEndpoint.variant(channels.get(index).url,hls))
+            player.setMediaItem(new MediaItem.Builder().setUri(LiveEndpoint.variant(backup==null?channels.get(index).url:backup,hls))
                 .setMimeType(hls?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP2T).build());
             player.prepare();player.play();info();
         }
@@ -617,6 +641,17 @@ final class LiveTv {
             if(closed||pending)return;
             h.ui.removeCallbacks(watchdog);h.ui.removeCallbacks(reset);
             if(attempts<3){
+                if(recorded&&!switched&&hasAlternate()){
+                    switched=true;
+                    hls=!hls;
+                }
+                if(!manual&&attempts>=1&&backup==null){
+                    backup=LiveEndpoint.backup(channels.get(index),all);
+                    if(backup!=null){
+                        hls=preferHls(backup);
+                        switched=true;
+                    }
+                }
                 pending=true;
                 h.ui.postDelayed(reconnect,2000L<<attempts++);
             }
@@ -634,6 +669,7 @@ final class LiveTv {
             else if(!ready)hint="Connecting…";
             else hint=channels.size()==1?"→ Format    ·    Back Channels":"↑ ↓ Switch     ·     → Quick pick     ·     Back Channels"+
                 (previous<0?"":"     ·     ← "+channels.get(previous).name);
+            if(backup!=null)hint="Backup feed   ·   "+hint;
             if(!ready)hint+=(hls?"   HLS":"   Direct")+"    ·    "+(channels.size()==1?"→":"→ OK")+" Format";
             LiveList.Channel c=channels.get(index);
             Format f=player.getVideoFormat();
@@ -648,7 +684,11 @@ final class LiveTv {
         @Override public void onPlaybackStateChanged(int state){
             if(closed)return;
             h.ui.removeCallbacks(watchdog);h.ui.removeCallbacks(reset);
-            if(state==Player.STATE_BUFFERING)h.ui.postDelayed(watchdog,25000);
+            if(state==Player.STATE_BUFFERING)h.ui.postDelayed(watchdog,recorded?9000:25000);
+            if(state==Player.STATE_ENDED&&recorded&&!pending){
+                scheduleRetry();
+                return;
+            }
             if(state==Player.STATE_READY){
                 pending=false;h.ui.removeCallbacks(reconnect);
                 h.ui.postDelayed(reset,30000);
@@ -659,7 +699,7 @@ final class LiveTv {
             if(closed)return;
             if(report.size()<6)report.add(diagnostic(error,hls));
             int code=error.errorCode;
-            if(!recorded&&!switched&&((hasAlternate()&&endpointFailure(error))||code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED||
+            if(!switched&&((hasAlternate()&&endpointFailure(error))||code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED||
                     code==PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED||
                     code==PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED||
                     code==PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)){

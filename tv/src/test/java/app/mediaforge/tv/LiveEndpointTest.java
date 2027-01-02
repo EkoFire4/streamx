@@ -4,6 +4,16 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LiveEndpointTest {
+    @org.junit.Test public void backupNeedsSameStationAndDistinctFeed(){
+        var a=new LiveList.Channel("Sports","A","https://a.test/1");
+        var b=new LiveList.Channel("Sports","A","https://b.test/1");
+        var rows=java.util.Arrays.asList(a,b);
+        org.junit.Assert.assertNull(LiveEndpoint.backup(a,rows));
+        a.guideId="sports1";b.guideId="sports2";
+        org.junit.Assert.assertNull(LiveEndpoint.backup(a,rows));
+        b.guideId=a.guideId;
+        org.junit.Assert.assertEquals(b.url,LiveEndpoint.backup(a,rows));
+    }
     @Test public void keepsRawAddress(){
         String stem="https://example.org:8443/live/a%2Bb/x%2Fy/012";
         String query="?sig=a%2Fb&next=foo.m3u8";

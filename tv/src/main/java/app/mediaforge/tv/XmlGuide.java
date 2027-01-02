@@ -39,6 +39,23 @@ final class XmlGuide {
         if(user==null||pass==null)return null;
         return playlist.substring(0,playlist.indexOf('?')-7)+"xmltv.php?"+user+"&"+pass;
     }
+    static class Failure extends IOException {
+        Failure(String reason){super(reason);}
+    }
+    static String redirect(String base,String location)throws Failure{
+        if(location!=null)try{
+            String next=new URL(new URL(base),location).toString();
+            if(LiveList.secure(next))return next;
+        }catch(MalformedURLException ignored){}
+        throw new Failure("Guide redirect blocked. Use a direct HTTPS XMLTV link.");
+    }
+    static String reason(Exception e){
+        if(e instanceof Failure)return e.getMessage();
+        if(e instanceof SocketTimeoutException)return "Guide timed out. Try again or use a compressed XMLTV feed.";
+        if(e instanceof javax.net.ssl.SSLException)return "Guide secure connection failed.";
+        if(e instanceof org.xmlpull.v1.XmlPullParserException)return "Invalid XMLTV document.";
+        return "Guide download failed. Check the connection and XMLTV address.";
+    }
     static XmlGuide fetch(String url,List<LiveList.Channel> channels)throws Exception{
         if(!LiveList.secure(url))throw new IOException();
         Set<String> ids=new HashSet<>(),names=new HashSet<>();
@@ -46,18 +63,29 @@ final class XmlGuide {
             if(row.guideId.isEmpty())names.add(ChannelIndex.normalize(row.name));
             else ids.add(row.guideId);
         }
-        HttpURLConnection c=Api.open(url);
-        try{
-            if(c.getResponseCode()!=200)throw new IOException();
-            try(BufferedInputStream in=new BufferedInputStream(c.getInputStream())){
-                in.mark(2);
-                boolean gzip=in.read()==31&&in.read()==139;
-                in.reset();
-                try(InputStream data=gzip?new GZIPInputStream(in):in){
-                    return parse(data,ids,names,System.currentTimeMillis());
+        for(int hop=0;hop<=5;hop++){
+            HttpURLConnection c=Api.open(url);
+            try{
+                c.setConnectTimeout(20000);
+                c.setReadTimeout(90000);
+                c.setRequestProperty("Accept-Encoding","gzip, identity");
+                int status=c.getResponseCode();
+                if(status==301||status==302||status==303||status==307||status==308){
+                    url=redirect(url,c.getHeaderField("Location"));
+                    continue;
                 }
-            }
-        }finally{c.disconnect();}
+                if(status!=200)throw new Failure("Guide provider returned HTTP "+status+".");
+                try(BufferedInputStream in=new BufferedInputStream(c.getInputStream())){
+                    in.mark(2);
+                    boolean gzip=in.read()==31&&in.read()==139;
+                    in.reset();
+                    try(InputStream data=gzip?new GZIPInputStream(in):in){
+                        return parse(data,ids,names,System.currentTimeMillis());
+                    }
+                }
+            }finally{c.disconnect();}
+        }
+        throw new Failure("Too many guide redirects. Use a direct XMLTV link.");
     }
     private static long time(DateFormat format,String stamp){
         if(stamp==null)return -1;
@@ -79,8 +107,8 @@ final class XmlGuide {
         XmlPullParser p=Xml.newPullParser();
         p.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL,false);
         p.setInput(new FilterInputStream(data){
-            long left=64L*1024*1024;
-            void check(int n)throws IOException{if(n>0&&(left-=n)<0)throw new IOException();}
+            long left=192L*1024*1024;
+            void check(int n)throws IOException{if(n>0&&(left-=n)<0)throw new Failure("Guide exceeds 192 MiB unpacked. Choose a smaller feed.");}
             public int read()throws IOException{int b=in.read();if(b!=-1)check(1);return b;}
             public int read(byte[] b,int off,int n)throws IOException{
                 int got=in.read(b,off,n);check(got);return got;

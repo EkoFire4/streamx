@@ -9,6 +9,11 @@ import java.nio.charset.StandardCharsets;
 import android.widget.*;
 
 public class XmlGuideTest {
+    @Test public void guideRedirectSecurity()throws Exception{
+        assertEquals("https://guide.test/new",XmlGuide.redirect("https://guide.test/feed?private=yes","/new"));
+        try{XmlGuide.redirect("https://guide.test/feed","http://host.test/token");fail();}
+        catch(XmlGuide.Failure e){assertFalse(XmlGuide.reason(e).contains("token"));}
+    }
     private XmlGuide parse(String xml,long now)throws Exception{
         return XmlGuide.parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)),Collections.singleton("abc"),now);
     }
@@ -153,6 +158,9 @@ public class XmlGuideTest {
                 LinearLayout card=(LinearLayout)h.content.getChildAt(3);
                 assertTrue(card.hasFocus());
                 assertEquals(3,card.getChildCount());
+                assertTrue(card.getMinimumHeight()>=h.dp(230));
+                card.clearFocus();
+                if(!card.hasFocus())assertEquals(0,card.getMinimumHeight());
             });
         }
     }
