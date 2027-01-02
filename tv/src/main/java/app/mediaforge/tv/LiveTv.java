@@ -152,6 +152,7 @@ final class LiveTv {
                             String link=all.get(0).playlistGuide;
                             guideUrl=link!=null&&LiveList.sameProvider(url,link)?link:XmlGuide.automatic(url);
                         }
+                        if(guideUrl==null&&reuse&&warm.guideSource==null)guide=warm.listings;
                         if(guideUrl!=null){
                             if(reuse&&guideUrl.equals(warm.guideSource)&&warm.listings!=null&&now-warm.listings.cachedAt<GuideCache.TTL)
                                 guide=warm.listings;

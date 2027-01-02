@@ -17,12 +17,16 @@ final class MatchCentre {
     static final class Team {
         final String name,shortName,badge,score;
         final int color;
-        Team(String label,int tint){name=shortName=label;color=tint;badge=score="";}
+        Team(String label){
+            name=shortName=label;
+            ClubStyle style=ClubStyle.of(label);
+            color=style.color;badge=style.badge;score="";
+        }
         Team(JSONObject entry)throws Exception{
             JSONObject team=entry.getJSONObject("team");
             String hex=team.optString("color","");
             color=hex.matches("[a-fA-F0-9]{6}")?Color.parseColor("#"+hex):
-                ("home".equals(entry.optString("homeAway"))?0xff2469ab:0xff973562);
+                ClubStyle.of(team.getString("displayName")).color;
             name=team.getString("displayName").trim();
             shortName=team.optString("shortDisplayName","").trim();
             String image=team.optString("logo","");
@@ -47,7 +51,7 @@ final class MatchCentre {
         boolean dateOnly;
         Match(int index,long kickoff,String first,String second,long now){
             secondary=index;competition=LEAGUES[index];time=kickoff;logo=venue=detail="";
-            home=new Team(first,0xff2469ab);away=new Team(second,0xff973562);
+            home=new Team(first);away=new Team(second);
             state=time>now?"pre":"scheduled";
         }
         Match(JSONObject event,String competition,String logo)throws Exception{
@@ -376,19 +380,44 @@ final class MatchCentre {
         bar.addView(line(big?status(m):rank(m)==0?"LIVE":m.score(),big?14:11,rank(m)==0?0xffffb5ad:Home.GOLD));
         return bar;
     }
+    private View crest(Team team,boolean big){
+        FrameLayout frame=new FrameLayout(h);
+        TextView initials=h.text("",big?30:10,Home.WHITE);
+        StringBuilder letters=new StringBuilder();
+        for(String word:team.name.split(" +"))if(!word.isEmpty()&&letters.length()<3)letters.append(word.charAt(0));
+        initials.setText(letters.toString().toUpperCase(Locale.ROOT));
+        initials.setGravity(Gravity.CENTER);
+        GradientDrawable disc=new GradientDrawable();
+        disc.setColor(shade(team.color,.52f));disc.setShape(GradientDrawable.OVAL);
+        disc.setStroke(h.dp(1),0x88ffffff);initials.setBackground(disc);
+        int size=h.dp(big?84:20);
+        frame.addView(initials,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
+        if(!team.badge.isEmpty()){
+            ImageView image=new ImageView(h){
+                @Override public void setImageBitmap(android.graphics.Bitmap bitmap){
+                    super.setImageBitmap(bitmap);
+                    initials.setVisibility(bitmap==null?View.VISIBLE:View.GONE);
+                }
+            };
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            frame.addView(image,-1,-1);
+            h.posters.fetch(image,team.badge);
+        }
+        return frame;
+    }
     private LinearLayout team(Team team,boolean big,boolean showScore){
         LinearLayout side=h.line(!big);side.setGravity(Gravity.CENTER);
         TextView name=line(team.name,big?24:12,Home.WHITE);
         if(big){
             name.setGravity(Gravity.CENTER);
             name.setSingleLine(false);name.setMaxLines(2);
-            side.addView(logo(team.badge),new LinearLayout.LayoutParams(-1,0,1));
+            side.addView(crest(team,true),new LinearLayout.LayoutParams(-1,0,1));
             side.addView(name,-1,-2);
         }else{
             side.setPadding(h.dp(5),0,h.dp(4),0);
             side.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{shade(team.color,.49f),shade(team.color,.24f)}));
-            side.addView(logo(team.badge),h.dp(20),h.dp(20));
+            side.addView(crest(team,false),h.dp(20),h.dp(20));
             side.addView(name,new LinearLayout.LayoutParams(0,-1,1));
             if(!"–".equals(team.score)&&!team.score.isEmpty()&&showScore)
                 side.addView(line(team.score,12,Home.WHITE));

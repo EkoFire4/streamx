@@ -37,10 +37,10 @@ final class GuideScreen {
                 String saved=Vault.read(h,key);
                 String url=saved==null?automatic:saved;
                 long age=System.currentTimeMillis()-warm.listings.cachedAt;
-                if(url!=null&&url.equals(warm.guideSource)&&age>=0&&age<GuideCache.TTL){
+                if(Objects.equals(url,warm.guideSource)&&age>=0&&age<GuideCache.TTL){
                     live.guide=warm.listings;
                     live.refreshGuideRows.run();
-                    if(age<(WorldGuide.handles(url)?7200000L:GuideCache.REFRESH))return;
+                    if(url==null||age<(WorldGuide.handles(url)?7200000L:GuideCache.REFRESH))return;
                 }
             }catch(Exception ignored){}
         }
@@ -158,6 +158,7 @@ final class GuideScreen {
                 h.runOnUiThread(()->{
                     if(h.revision!=rev)return;
                     if(result.listings.isEmpty()){
+                        if(!save&&!sports&&live.guide==null){timeline(index);return;}
                         if(save||live.guide==null)edit("No matching programmes in the next six hours. Check channel IDs.");
                         else{draw(index);Toast.makeText(h,"No new matches. Keeping previous listings.",Toast.LENGTH_LONG).show();}
                         return;
@@ -172,6 +173,9 @@ final class GuideScreen {
                 });
             }catch(Exception e){
                 h.runOnUiThread(()->{if(h.revision!=rev)return;
+                    if(!save&&!sports&&live.guide==null){
+                        Toast.makeText(h,XmlGuide.reason(e),Toast.LENGTH_SHORT).show();timeline(index);return;
+                    }
                     if(save||live.guide==null)edit(XmlGuide.reason(e));
                     else{
                         draw(index);
@@ -327,7 +331,52 @@ final class GuideScreen {
                 area.postDelayed(this,30000);
             }
         });
-        root.addView(guideText("↑ ↓ Channels    ·    ← → Programmes    ·    OK Watch live    ·    "+(start+1)+"–"+Math.min(shown.size(),start+6)+" / "+shown.size(),12,MUTED),-1,h.dp(26));
+        String hint="↑ ↓ Channels    ·    ← → Programmes    ·    OK Watch live    ·    "+(start+1)+"–"+Math.min(shown.size(),start+6)+" / "+shown.size();
+        TextView footer=guideText(hint,12,MUTED);
+        root.addView(footer,-1,h.dp(26));
+        if(offset==0&&base!=null&&h.getSharedPreferences("prefs",0).getBoolean("regionalGuide",true))
+            fillMissing(start,rev,footer,hint);
+    }
+    private final Map<String,Long> attempted=new HashMap<>();
+    private void fillMissing(int start,int rev,TextView footer,String hint){
+        long now=System.currentTimeMillis();
+        Set<String> regions=new LinkedHashSet<>();
+        for(int i=start;i<Math.min(start+6,shown.size());i++){
+            var c=shown.get(i);
+            if(live.guide!=null&&live.guide.at(live.guide.resolve(c),now,false)!=null)continue;
+            String code=WorldGuide.region(c);
+            if(code!=null&&(!attempted.containsKey(code)||now-attempted.get(code)>60000L))regions.add(code);
+        }
+        if(regions.isEmpty())return;
+        List<LiveList.Channel> playlist=live.all==null?rows:live.all;
+        footer.setText("Finding listings   ·   "+TextUtils.join(" / ",regions));
+        h.ui.postDelayed(()->{
+            if(h.revision!=rev)return;
+            h.pool.execute(()->{
+                try{
+                    List<LiveList.Channel> local=new ArrayList<>();
+                    for(var c:playlist)if(regions.contains(WorldGuide.region(c)))local.add(c);
+                    XmlGuide part=XmlGuide.fetch(WorldGuide.WORLD,local,(country,n,total)->{
+                        if(h.revision!=rev)return false;
+                        h.ui.post(()->{if(h.revision==rev)footer.setText("Loading guide   ·   "+country+"   "+n+" / "+total);});
+                        return true;
+                    });
+                    String custom=Vault.read(h,key);
+                    h.ui.post(()->{
+                        if(h.revision!=rev)return;
+                        for(String code:regions)attempted.put(code,System.currentTimeMillis());
+                        XmlGuide merged=live.guide==null?new XmlGuide():live.guide;
+                        int count=merged.supplement(part,local,System.currentTimeMillis());
+                        if(count==0){footer.setText("No regional matches   ·   Choose another source in Guide settings");return;}
+                        live.rememberGuide(merged,custom==null?automatic:custom);
+                        if(h.liveDialog==null)grid(selected);
+                        else footer.setText(hint);
+                    });
+                }catch(Exception error){
+                    h.ui.post(()->{if(h.revision==rev)footer.setText(XmlGuide.reason(error)+"   ·   Guide settings");});
+                }
+            });
+        },500);
     }
     private void programme(LinearLayout row,int position,XmlGuide.Show show,float weight,boolean first,int index,
                            TextView channel,TextView title,TextView info){

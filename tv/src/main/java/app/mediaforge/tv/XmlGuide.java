@@ -30,7 +30,24 @@ final class XmlGuide {
     int missed;
     long cachedAt;
     final Map<String,String> aliases=new HashMap<>();
+    // Add only missing schedules. Do not change provider-wide ID or name matching.
+    int supplement(XmlGuide part,List<LiveList.Channel> channels,long now){
+        int added=0;
+        for(var row:channels){
+            String id=part.resolve(row);
+            if(id==null||!part.listings.containsKey(id))continue;
+            String existing=resolve(row);
+            if(existing!=null&&(at(existing,now,false)!=null||at(existing,now,true)!=null))continue;
+            String local="#regional:"+id;
+            listings.put(local,part.listings.get(id));
+            aliases.put("#regional:"+WorldGuide.key(row),local);
+            added++;
+        }
+        return added;
+    }
     String resolve(LiveList.Channel c){
+        String extra=aliases.get("#regional:"+WorldGuide.key(c));
+        if(extra!=null)return extra;
         if(aliases.containsKey("#world"))return aliases.get(WorldGuide.key(c));
         if(!c.guideId.isEmpty()&&listings.containsKey(c.guideId))return c.guideId;
         if(aliases.containsKey("#uk"))return aliases.get(ukName(c.name));
